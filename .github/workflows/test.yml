@@ -36,8 +36,19 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CI: '1'
+      # e2e/apps.spec.ts runs each machine's real hermes-ripple plugin (apps-host/test/e2e/peer_server.py)
+      RIPPLE_EUI: ${{ github.workspace }}/ephemeral-ui
+      RIPPLE_PYTHON: /home/runner/.venvs/ripple/bin/python
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: kvnloo/ephemeral-ui
+          path: ephemeral-ui
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - run: python -m venv ~/.venvs/ripple && ~/.venvs/ripple/bin/pip install -r plugin/tests/requirements.txt
       - uses: actions/setup-node@v6
         with:
           node-version: '26'
@@ -50,6 +61,8 @@ jobs:
         working-directory: sync
       - run: npm ci
         working-directory: canvas
+      - run: npm ci
+        working-directory: apps-host
       - run: npx vitest run
         working-directory: canvas
       - run: npx playwright install --with-deps chromium

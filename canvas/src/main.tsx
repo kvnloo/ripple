@@ -3,7 +3,9 @@ import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { openRoom, optionsFromUrl } from "./ripple/boot";
 import { Ripple } from "./ripple/Ripple";
-import { openServed, servedByReview } from "./ripple/served";
+import { hostedByHermes, linkHermes, tellHost } from "./ripple/hermes";
+import { channelOf, openServed, servedByReview } from "./ripple/served";
+import { TalkBar } from "./ripple/TalkBar";
 
 /**
  * The Ripple page. Default transport: sync's RoomSession (P2P, host authority).
@@ -28,10 +30,17 @@ const fit = o.channel === "dash";
 const cull = cullParam === null ? null : cullParam === "1";
 
 const start = servedByReview()
-  ? openServed({ ...o, roomLink: undefined }).then((s) => {
-    createRoot(rootEl).render(
-      <Ripple boot={s.boot} mode={mode} fit={fit} sequencer={s.sequencer} onRippleEvent={s.post} test={q.has("test")} cull={cull} />,
-    );
+  ? openServed({ ...o, roomLink: undefined, agent: hostedByHermes() ? "hermes" : undefined }).then((s) => {
+    const link = hostedByHermes() ? linkHermes(s.boot, channelOf(location.search)) : null;
+    // A dock answered (declare or gate): an ephemeral Hermes widget closes itself.
+    const post = link ? (e: Parameters<typeof s.post>[0]) => {
+      s.post(e);
+      if (e.event_type === "utterance" || e.event_type === "decision_pick") tellHost({ ripple: "resolved", kind: e.event_type });
+    } : s.post;
+    createRoot(rootEl).render(<>
+      <Ripple boot={s.boot} mode={mode} fit={fit} focus={o.focus} sequencer={s.sequencer} onRippleEvent={post} test={q.has("test")} cull={cull} />
+      {link && mode === "canvas" && <TalkBar link={link} />}
+    </>);
   })
   : openRoom(o).then((boot) => {
     // keep the invite secret in the fragment so a reload rejoins (the host stays the host)

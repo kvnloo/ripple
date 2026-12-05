@@ -3,8 +3,15 @@
 #   uv venv -p /usr/bin/python3 ~/.local/share/ripple/stt-venv && uv pip install -p ~/.local/share/ripple/stt-venv/bin/python faster-whisper==1.2.1 av==18.1.0)
 # One command: rebuild the ACE review manifest from disk (fresh pointers, hashes,
 # ID masks), build the surface, and serve it on 127.0.0.1.
-#   bin/ripple-review [session_dir] [--port N] [--no-whisper] [--host <tailnet ip>]
-# --host: serve on the tailnet for Dash's stage (token-gated; link in <session>/DASH-LINK.txt).
+#   bin/ripple-review [session_dir] [--port N] [--no-whisper] [--host <tailnet ip>] [--relay wss://…]
+#                     [--tls-cert F --tls-key F [--public-host box.tailnet.ts.net]]
+# --host: serve on the tailnet for Dash's stage (token-gated; review link in <session>/DASH-LINK.txt).
+# --tls-cert/--tls-key (e.g. `tailscale cert`): https, which the canvas needs off loopback (WebCrypto
+#   is secure-context only); then DASH-DOCK.txt and DASH-CANVAS.txt hold the canvas at its two sizes.
+#   --public-host: the certificate's name for the links (the server still binds --host).
+# --relay: Nostr relay(s) the canvas signals through (default: Trystero's public list; use wss://
+#   or loopback from an https page).
+# The canvas (canvas/dist) is rebuilt here when canvas/node_modules exists; RIPPLE_CANVAS_BUILD=0 skips it.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 SESSION=${1:?usage: bin/ripple-review /abs/session-dir [--port N] [--no-whisper]}
@@ -19,4 +26,11 @@ else
   echo "RIPPLE_ACE_RUN unset: serving the existing $SESSION/manifest.json" >&2
 fi
 bun build web/app.ts --outdir web/dist --target browser --minify-whitespace >/dev/null
+if [ "${RIPPLE_CANVAS_BUILD:-1}" != 0 ]; then
+  if [ -d canvas/node_modules ]; then
+    (cd canvas && npx vite build --logLevel error)
+  else
+    echo "canvas/node_modules missing (npm ci in sync/ and canvas/): the dock and canvas links answer 503" >&2
+  fi
+fi
 exec bun server/serve.ts --session "$SESSION" "$@"

@@ -1,6 +1,6 @@
 /**
  * Minimal copies of the CONTRACT §2/§3/§4 types this package needs. L1 owns the
- * full generated model in room/web/src/model/; these must stay structurally
+ * full generated model in canvas/src/model/; these must stay structurally
  * compatible with it.
  */
 export type CardType = 'sticky' | 'text' | 'stroke' | 'frame' | 'image' | 'video' | 'link' | 'code'

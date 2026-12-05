@@ -1,7 +1,7 @@
 /**
- * RoomTransport: what the Room page (L1, room/web) needs from sync.
+ * RoomTransport: what the Room page (L1, canvas) needs from sync.
  *
- * room/web/src/model/transport.ts did not exist on `room/contract` when L2 was
+ * canvas/src/model/transport.ts did not exist on `room/contract` when L2 was
  * built, so the interface is defined here (as the lane brief specifies). If L1
  * lands its own copy it should be structurally identical; `RoomSession`
  * implements this.

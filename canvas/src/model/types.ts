@@ -1,9 +1,9 @@
 /**
- * Room document types, transcribed from room/CONTRACT.md §2-§5, §7 (CONTRACT_VERSION = 0).
+ * Room document types, transcribed from docs/CONTRACT.md §2-§5, §7 (CONTRACT_VERSION = 0).
  *
  * This file is shared by lane L1 (canvas) and lane L2 (sync). Keep it a pure
  * transcription of the contract: anything that is an L1 choice the contract
- * does not pin down is marked "L1:" and listed in room/CONTRACT-QUESTIONS-L1.md.
+ * does not pin down is marked "L1:" and listed in docs/CONTRACT-QUESTIONS-L1.md.
  */
 
 export const CONTRACT_VERSION = 0 as const;

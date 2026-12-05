@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const ALLOWED = new Set(["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MPL-2.0", "0BSD"]);
+// ripple is MIT: production dependencies must be permissive (MIT, Apache-2.0, BSD, ISC).
+const ALLOWED = new Set(["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "0BSD"]);
 const root = join(import.meta.dirname, "..");
 
 function prodTree(): Map<string, string> {
@@ -22,9 +23,9 @@ function prodTree(): Map<string, string> {
   return seen;
 }
 
-describe("dependency licences (repo is GPL-3.0-only)", () => {
+describe("dependency licences (ripple is MIT)", () => {
   const tree = prodTree();
-  it("every production dependency is permissive / GPL-compatible", () => {
+  it("every production dependency is permissive", () => {
     const bad = [...tree].filter(([, lic]) => !lic.replace(/[()]/g, "").split(/\s+OR\s+/).some((l) => ALLOWED.has(l.trim())));
     expect(bad).toEqual([]);
     expect(tree.size).toBeGreaterThan(3);

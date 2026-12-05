@@ -7,7 +7,7 @@ const fake = (res: () => Response | Promise<Response>) => {
   return { f, urls }
 }
 
-describe('fetchIceServers (client of room/turn-worker)', () => {
+describe('fetchIceServers (client of turn-worker)', () => {
   it('GETs /turn?room=<roomId> and returns the ICE servers', async () => {
     const { f, urls } = fake(() => Response.json({ iceServers: [{ urls: ['turn:t:3478'], username: 'u', credential: 'c' }, { bogus: 1 }], ttl: 60 }))
     expect(await fetchIceServers('https://turn.example/', 'IZZeE1hGPAD-_ZY_X5PwgO', { fetch: f }))

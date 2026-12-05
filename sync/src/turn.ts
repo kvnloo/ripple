@@ -1,4 +1,4 @@
-/** Fetch short-lived TURN ICE servers from room/turn-worker (`GET <base>/turn?room=<roomId>`). */
+/** Fetch short-lived TURN ICE servers from turn-worker (`GET <base>/turn?room=<roomId>`). */
 export async function fetchIceServers(base: string, roomId: string, opts: { timeoutMs?: number; fetch?: typeof fetch } = {}): Promise<RTCIceServer[]> {
   const f = opts.fetch ?? fetch
   const ctl = new AbortController()

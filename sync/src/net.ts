@@ -46,7 +46,7 @@ export type TrysteroOptions = {
   relayUrls?: string[]
   /** Replace Trystero's default public STUN list (tests pass []). */
   iceServers?: RTCIceServer[]
-  /** Appended TURN servers (Cloudflare Realtime TURN from room/turn-worker). */
+  /** Appended TURN servers (Cloudflare Realtime TURN from turn-worker). */
   turnServers?: RTCIceServer[]
   /** "relay" forces TURN (privacy mode / tests). Default "all": direct first, relay as fallback. */
   iceTransportPolicy?: RTCIceTransportPolicy

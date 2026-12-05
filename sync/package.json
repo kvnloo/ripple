@@ -1,8 +1,9 @@
 {
-  "name": "@hermes-room/sync",
+  "name": "@kvnloo/ripple-sync",
   "version": "0.0.0",
+  "description": "Ripple sync: Loro room doc over Trystero P2P, Ed25519 identities, host authority, blobs.",
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",

@@ -1,6 +1,6 @@
 /**
  * Perf spike: 2,000 stickies + 30 live artifact iframes. Records pan/zoom FPS and
- * paint times into room/web/PERF.md with the machine spec. Run: npm run test:perf
+ * paint times into canvas/PERF.md with the machine spec. Run: npm run test:perf
  */
 import { expect, test, type Page } from "@playwright/test";
 import { execSync } from "node:child_process";

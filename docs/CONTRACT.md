@@ -9,17 +9,23 @@ Change it only in its own PR, and bump `CONTRACT_VERSION`.
 
 v1 (from L4 findings): one agent session per owner per room across several page connections (`hello.role`); invite secret may pass through a host shell's own activity state (Meet), disclosed in the UI.
 
-## 1. Layout in this repo
+## 1. Layout
+
+The Room moved from kvnloo/hermes-meetings `room/` into kvnloo/ripple (tracking:
+kvnloo/hermes-meetings#11). Ripple is the canvas: one object at two sizes, the
+**dock** (inside Dash) and the **canvas** (the Room).
 
 ```
-room/
-  CONTRACT.md          this file
-  web/                 the Room page (Vite + React + @xyflow/react 13), lane L1
-  web/src/model/       TypeScript types generated from §2 (shared by L1, L2)
+kvnloo/ripple
+  docs/CONTRACT.md     this file
+  canvas/              the Room page (Vite + React + @xyflow/react 13), lane L1; also exports <Ripple mode="dock"|"canvas">
   sync/                Loro doc + P2P transport + blobs + host authority, lane L2
+  sync/src/model/      TypeScript types from §2 and the §2 page rules (shared by canvas and the host authority)
+  sync/src/transport.ts  the one RoomTransport interface (canvas imports it)
   turn-worker/         Cloudflare Worker minting TURN credentials, lane L2
-  bridge/              hermes-room plugin: localhost bridge to the owner's Hermes, lane L3
-  shells/meet/         Google Meet add-on shell, lane L4
+kvnloo/hermes-meetings (unchanged)
+  room/bridge/         hermes-room plugin: localhost bridge to the owner's Hermes, lane L3
+  room/shells/meet/    Google Meet add-on shell, lane L4
 ```
 
 Stack (decided): React Flow 13 (MIT) as the canvas; MIT tldraw primitives only
@@ -127,7 +133,7 @@ approvals. Headless: `hermes room join <link>` runs the same protocol without a 
 
 ## 6. Shells (lane L4)
 
-The same `room/web` build runs everywhere; `?shell=` selects chrome.
+The same `canvas` build runs everywhere; `?shell=` selects chrome.
 - `own`: mic/camera + mesh call + optional conductor voice (z0live) that speaks only when addressed.
 - `meet`: Meet add-ons SDK. Main stage = the Room; side panel = My Agent dock.
   The room secret travels in the activity starting state. Agents never hear Meet

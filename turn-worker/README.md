@@ -1,4 +1,4 @@
-# room/turn-worker
+# turn-worker
 
 Cloudflare Worker that mints short-lived Cloudflare Realtime TURN credentials
 for the Room (CONTRACT §4). **Not deployed by this repo.**
@@ -19,7 +19,7 @@ GET /turn?room=<22-char roomId>   (Origin must be in ALLOWED_ORIGINS)
   a relayed call longer than the TTL loses its relay when the allocation refreshes.
 - Upstream errors → 502 with a generic message (the token is never echoed).
 
-Client side: `room/sync` `RoomOptions.turnUrl` fetches this and appends the servers to Trystero's
+Client side: `sync` `RoomOptions.turnUrl` fetches this and appends the servers to Trystero's
 `turnConfig`, so ICE still tries direct (host/STUN) candidates first and only relays as a fallback.
 
 ## Test

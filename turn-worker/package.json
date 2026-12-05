@@ -1,8 +1,9 @@
 {
-  "name": "@hermes-room/turn-worker",
+  "name": "@kvnloo/ripple-turn-worker",
   "version": "0.0.0",
+  "description": "Cloudflare Worker minting short-lived TURN credentials for Ripple rooms (not deployed).",
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "vitest run",

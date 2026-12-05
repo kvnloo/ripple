@@ -10,7 +10,7 @@ Each item: what the contract leaves open, and the reading L2 implemented
    secret bytes, L = 32 bytes for both; `roomId = base64url(okm)[:22]`;
    `password = base64url(okm)` (43 chars). Test vector (secret = bytes 0..31,
    `AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8`): roomId `IZZeE1hGPAD-_ZY_X5PwgO`,
-   password `r-gwmDAhc8qMRUJwqdo1LtkSvvRmNMaz6HRUgJBN4BM` (room/sync/test/unit/invite.test.ts).
+   password `r-gwmDAhc8qMRUJwqdo1LtkSvvRmNMaz6HRUgJBN4BM` (sync/test/unit/invite.test.ts).
 
 2. **Agent sub-identity signature (§4).** `{agentPub, ownerPub, sig}` — what is signed?
    *Implemented:* `sig = Ed25519(ownerKey, utf8("hermes-room/agent/v0\n") || agentPub(32 raw bytes))`,
@@ -62,5 +62,5 @@ Each item: what the contract leaves open, and the reading L2 implemented
     exceed the session. *Implemented:* default 4 h, configurable, clamped 5 min–24 h.
 
 12. **Trystero action names / wire format** are not in the contract. L2's are
-    documented in room/sync/README.md (`hello`, `doc`, `sync`, `agentup`,
+    documented in sync/README.md (`hello`, `doc`, `sync`, `agentup`,
     `presence`, `blobq`, `blobc`). A headless `hermes room join` (L3) must speak them.

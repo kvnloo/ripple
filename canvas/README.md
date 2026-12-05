@@ -1,7 +1,7 @@
-# Hermes Room — canvas page (`room/web`, lane L1)
+# Ripple canvas: the Room page (`canvas/`, lane L1)
 
 Vite + React 19 + TypeScript + `@xyflow/react` 13 + `loro-crdt` + `perfect-freehand`.
-Spec: [`../CONTRACT.md`](../CONTRACT.md); open questions: [`../CONTRACT-QUESTIONS-L1.md`](../CONTRACT-QUESTIONS-L1.md).
+Spec: [`../docs/CONTRACT.md`](../docs/CONTRACT.md); open questions: [`../docs/CONTRACT-QUESTIONS-L1.md`](../docs/CONTRACT-QUESTIONS-L1.md).
 
 ```sh
 npm ci

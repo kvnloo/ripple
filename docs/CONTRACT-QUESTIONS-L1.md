@@ -1,7 +1,7 @@
 # Contract questions from lane L1 (canvas)
 
 `CONTRACT.md` was not changed. Where it is silent or ambiguous, L1 picked the most
-conservative reading below and implemented it in `room/web`. Each item names the code
+conservative reading below and implemented it in `canvas`. Each item names the code
 that encodes the choice so a contract PR can flip it in one place.
 
 1. **Card storage layout in Loro.** §2 says `cards: LoroMap<id, Card>` without saying

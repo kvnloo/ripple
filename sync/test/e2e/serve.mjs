@@ -25,7 +25,7 @@ http.createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname
   if (p === '/turn-available') { res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify({ turn: hasTurn })) }
   if (p === '/turn') {
-    // Same response shape as room/turn-worker, pointing at the local coturn.
+    // Same response shape as turn-worker, pointing at the local coturn.
     res.setHeader('content-type', 'application/json')
     return res.end(JSON.stringify({ ttl: 600, iceServers: [{ urls: [`turn:127.0.0.1:${TURN_PORT}?transport=udp`], username: 'hm', credential: 'hm-test-pw' }] }))
   }

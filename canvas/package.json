@@ -1,8 +1,9 @@
 {
-  "name": "hermes-room-web",
+  "name": "@kvnloo/ripple-canvas",
   "private": true,
   "version": "0.0.0",
-  "license": "GPL-3.0-only",
+  "description": "Ripple canvas: the infinite multiplayer Room (React Flow 13) and <Ripple mode=\"dock\"|\"canvas\">.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",

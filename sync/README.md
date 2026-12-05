@@ -1,14 +1,14 @@
-# room/sync — Room P2P sync, identity, blobs (lane L2)
+# sync — Room P2P sync, identity, blobs (lane L2)
 
-TypeScript package consumed by `room/web` (L1). Implements CONTRACT §2 (host-enforced
+TypeScript package consumed by `canvas` (L1). Implements CONTRACT §2 (host-enforced
 agent rules) and §4 (transport, identity, TURN, sync, presence, mesh call).
 
 ```ts
-import { createRoom, joinRoom, loadOrCreateAgentIdentity, createMesh } from '@hermes-room/sync'
+import { createRoom, joinRoom, loadOrCreateAgentIdentity, createMesh } from '@kvnloo/ripple-sync'
 
 const room = await createRoom()                 // host; room.link(location.origin) -> https://…/r#<secret>
 const room = await joinRoom(location.href, {    // guest (or the host again after a reload)
-  turnUrl: 'https://turn.example',              // room/turn-worker; optional
+  turnUrl: 'https://turn.example',              // turn-worker; optional
 })
 const doc = room.getDoc()                       // one LoroDoc for the session; call doc.commit() after edits
 room.onStatus(s => …)                           // {isHost, readOnly, hostPresent, peers, synced, …}
@@ -23,14 +23,14 @@ await agent.commit(d => d.getMap('cards').set(id, ghostCard))  // -> {ok:true} |
 
 `RoomSession` implements `RoomTransport` (`src/transport.ts`): `getDoc()`, `onPresence(cb)`,
 `setPresence(p)`, `putBlob(bytes, mime)`, `getBlob(ref)`, `isHost`, `readOnly`, `onStatus(cb)`.
-`room/web/src/model/transport.ts` did not exist on `room/contract`, so the interface lives here;
+`canvas/src/model/transport.ts` did not exist on `room/contract`, so the interface lives here;
 an L1 copy must stay structurally identical.
 
 ## What it does
 
 | Piece | Where | Notes |
 |---|---|---|
-| Invite secret, `roomId`, Trystero password | `src/invite.ts` | HKDF-SHA256, details + test vector in `room/CONTRACT-QUESTIONS-L2.md` |
+| Invite secret, `roomId`, Trystero password | `src/invite.ts` | HKDF-SHA256, details + test vector in `docs/CONTRACT-QUESTIONS-L2.md` |
 | Ed25519 identities | `src/identity.ts` | WebCrypto, non-extractable private key in IndexedDB, `peerId = b64u(pub)[:16]` |
 | Agent sub-identity | `src/identity.ts` | `{agentPub, ownerPub, sig}`; `signAgentCert` also certifies keys made by a headless Hermes |
 | Host rules for agent updates | `src/rules.ts` | fork + diff; pure, unit-tested |

@@ -1,4 +1,4 @@
-# room/sync — notes, limits, things we hit
+# sync — notes, limits, things we hit
 
 ## Trystero
 - Pinned to **trystero 0.27.0** (MIT). 0.27 is a large rewrite vs. the 0.2x API most examples

@@ -33,7 +33,7 @@ export type RoomOptions = {
   relayUrls?: string[]
   /** Override the default public STUN list. */
   iceServers?: RTCIceServer[]
-  /** Base URL of room/turn-worker; when set, TURN servers are fetched and appended. */
+  /** Base URL of turn-worker; when set, TURN servers are fetched and appended. */
   turnUrl?: string
   /** "relay" forces TURN-only ICE. Default: direct first, TURN fallback. */
   iceTransportPolicy?: RTCIceTransportPolicy

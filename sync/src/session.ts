@@ -357,11 +357,11 @@ export class RoomSession implements RoomTransport {
     c.push(this.net.onPeerJoin((tid) => void this.sendHello(tid)))
     c.push(this.net.onPeerLeave((tid) => this.onLeave(tid)))
     c.push(ch.hello.onMessage((d, from) => void this.onHello(d, from)))
-    c.push(ch.doc.onMessage((d, from, m) => void this.onDoc(d, from, m)))
+    c.push(ch.doc.onMessage((d, from, m) => void this.inOrder(from, () => this.onDoc(d, from, m))))
     c.push(ch.sync.onMessage((d, from) => this.onSync(d, from)))
     c.push(ch.presence.onMessage((d, from) => this.onPresenceMsg(d, from)))
-    c.push(ch.agentup.onRequest((d, _from, m) => this.onAgentUpdate(d, m)))
-    c.push(ch.appup.onRequest((d, _from, m) => this.onAppUpdate(d, m)))
+    c.push(ch.agentup.onRequest((d, from, m) => this.inOrder(from, () => this.onAgentUpdate(d, m))))
+    c.push(ch.appup.onRequest((d, from, m) => this.inOrder(from, () => this.onAppUpdate(d, m))))
     c.push(ch.intent.onMessage((d, from) => this.onIntentMsg(d, from)))
     c.push(ch.blobq.onRequest(async (d) => ({ has: await this.blobs.has(String((d as { sha?: unknown })?.sha)) })))
     c.push(ch.blobc.onRequest(async (d) => {
@@ -474,6 +474,20 @@ export class RoomSession implements RoomTransport {
     }
     this.safeImport(bytes)
   }
+
+  /**
+   * One sender's doc, agent and app writes are handled in the order they arrived. Signature checks are async
+   * (WebCrypto runs off-thread), so without this an agent write sent right after a human edit can finish its
+   * check first and be refused for history the host has not imported yet.
+   */
+  private inOrder<T>(from: string, fn: () => Promise<T>): Promise<T> {
+    const run = (this.inbound.get(from) ?? Promise.resolve()).then(fn)
+    const tail = run.catch(() => {})
+    this.inbound.set(from, tail)
+    void tail.then(() => { if (this.inbound.get(from) === tail) this.inbound.delete(from) })
+    return run
+  }
+  private inbound = new Map<string, Promise<unknown>>()
 
   private safeImport(bytes: Uint8Array) {
     try { this.doc.import(bytes) } catch (e) { console.warn('[hermes-room] bad update dropped', e) }

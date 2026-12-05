@@ -5,6 +5,10 @@
   "description": "Ripple canvas: the infinite multiplayer Room (React Flow 13) and <Ripple mode=\"dock\"|\"canvas\">.",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",

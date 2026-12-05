@@ -1,12 +1,17 @@
-# aodl-ui
+# Ripple
 
-The **intent surface** Dash mounts: one contextually aware object whose job is to get **declared intent** out of a person quickly.
+**Ripple is the ephemeral canvas.** It is one object at two sizes:
 
-AODL ([kvnloo/aodl](https://github.com/kvnloo/aodl)) owns the language and the intent/participation contract. This repo owns the interaction. It consumes AODL as data (declared text, visual ids, harness catalog ids). It does not own HOTL schema or `tests/validate.py`.
+- **Dock**: the small surface Dash mounts on the chat/composer path. Its job is to get **declared intent** out of a person quickly. The IntentSurface is Ripple's smallest size.
+- **Canvas**: the infinite multiplayer canvas (the Room). 2–6 people each bring their own Hermes agent. Agents run code on their owner's machine and put only artifacts on the board.
+
+Zooming out from the docked node lands you on the full canvas. Zooming into a canvas card brings you back to the dock. There is one codebase, one card model (`sync/src/model`) and one doc (a Loro doc per room) behind both sizes.
+
+AODL ([kvnloo/aodl](https://github.com/kvnloo/aodl)) owns the language and the intent/participation contract. This repo owns the interaction. It consumes AODL as data (declared text, visual ids, harness catalog ids). It does not own the HOTL schema or `tests/validate.py`.
 
 ## Why this exists
 
-A ChatGPT thread proposed an **ephemeral intent surface**: a live projection of unresolved intent that disappears as context arrives, with multimodal input (type, draw, talk). Kevin course-corrected: that UI does **not** belong in AODL. AODL stays IR. Dash is the phone. This package is the object in between.
+A ChatGPT thread proposed an **ephemeral intent surface**: a live projection of unresolved intent that disappears as context arrives, with multimodal input (type, draw, talk). Kevin course-corrected: that UI does **not** belong in AODL. AODL stays IR. Dash is the phone. This package is the object in between. The Room (kvnloo/hermes-meetings#11) is the same object seen from farther out, so it lives here too.
 
 It is not:
 
@@ -14,32 +19,65 @@ It is not:
 - spinning orbs / OpenAvatar
 - a catalog of $\mathcal{O}_t$
 - a scheduler
+- a whiteboard clone (no tldraw SDK; cards show their checks, agents never re-layout, ghosts wait for Drop)
 
 ## First-class export
 
 ```ts
-import { IntentSurface } from "@kvnloo/aodl-ui";
+import { Ripple } from "@kvnloo/aodl-ui/canvas";   // = canvas/src/index.ts
+import "@xyflow/react/dist/style.css";
+import "@kvnloo/aodl-ui/canvas/styles.css";
 
-<KeyboardDock>
-  <IntentSurface harnessId="omp" docked onDeclare={(doc) => send(doc.declared)}>
-    <Composer onSend={onSend} />
-  </IntentSurface>
-</KeyboardDock>
+<Ripple mode="dock" roomLink={invite} onModeChange={(m) => resizeHost(m)} onRippleEvent={(e) => queue(e)} />
 ```
 
-Dash (`kvnloo/dash`) imports `@kvnloo/aodl-ui` and mounts `IntentSurface` on the chat/composer path — the main human↔AI interaction — not Orchestra.
+`mode` is `"dock" | "canvas"`. `roomLink` is an invite (`…#<secret>`); without one, Ripple creates a room and this tab hosts it. Both sizes render the same session, doc and `Room`. Changing `mode` animates between them.
+
+Dash (`kvnloo/dash`) mounts the dock on the chat/composer path, not Orchestra. In Dash's WebView the page is `canvas/` built with `?mode=dock`. Ripple posts `{ripple: "mode", mode}` and `{ripple: "event", event}` to `window.ReactNativeWebView` when it exists, so Dash can grow the WebView and queue events for the agent. React Native stays an optional peer; nothing in `canvas/` imports it.
+
+The native React Native IntentSurface (`IntentSurface` / `Ripple` in `src/Ripple.tsx`) is still on the unmerged branch `incomplete/cursor/intent-surface-e30f`. The dock is a DOM port of its strip, documented in [docs/canvas.md](docs/canvas.md).
 
 ## Zoom language
 
-One node. Three depths, same object:
+One node. Three depths, same object, and then the room it sits in:
 
 | Level | What you see |
 |---|---|
 | unit | Large declared-intent unit (the sentence) |
 | pattern | Dots and wires **inside** that node |
 | node | Still a node (not a new orb, not a silhouette picker) |
+| room | Zoom out of the node: the full canvas, with the node's card where it was |
+| card | Zoom into one canvas card: back to the dock, focused on that card |
+
+The dock ↔ canvas transition is one continuous zoom with no page swap and no reload: the stage clip and the canvas viewport move on one clock. Trigger it with pinch or the ⤢ button, and go back with ⤓ Dock or by pinching past max zoom on a card.
 
 Visual topology ids (`solo`, `mesh`, …) are opaque data from AODL `encodings/visual.json`. They are not a picker in this UI.
+
+## Ripple events on the canvas
+
+The canvas does not get a second UI protocol. Ripple's own events (`annotation`, `gate`, `declare`, carried by the `ripple.review/v1` envelope in `src/review/events.ts`) are applied to cards:
+
+| Ripple action | Event | On the canvas |
+|---|---|---|
+| `annotation` | `annotation_delta` (owner) | ink on the target card (`data.ink`) |
+| `annotation` | `annotation_delta` (agent, `suggested`) | an ink **patch proposal** beside the target (host-checked); owner Applies |
+| `gate` | `decision_pick` | approve/decline the agent's `run_request` (logs `hand_outcome`); or mark a variant / vote a poll |
+| `declare` | `utterance` (confirmed) | the **Finish Line** (`capture_id: "finish-line"`) or a **decision** (card + shared decision log) |
+
+Agent-origin `gate` and `declare` are refused. Code: `canvas/src/ripple/events.ts`.
+
+## Layout
+
+```
+src/          intent-surface core: visual review (src/review), fast controls, native views
+web/ server/  visual-review desktop surface + loopback server
+canvas/       the Room canvas (Vite + React 19 + @xyflow/react 13) and <Ripple mode="dock"|"canvas">   own package.json + lockfile
+sync/         Loro doc over Trystero P2P, Ed25519 identities, host authority, blobs; the one model, rules and RoomTransport
+turn-worker/  Cloudflare Worker minting TURN credentials (not deployed)
+docs/CONTRACT.md  the Room contract (v1), plus CONTRACT-QUESTIONS-{L1,L2,RIPPLE}.md
+```
+
+Moved from kvnloo/hermes-meetings with history: `room/web` @ `fc45a66` (#14), `room/sync` + `room/turn-worker` @ `19239ee` (#13), `room/CONTRACT.md` @ `653f493`.
 
 ## S-Pen (Galaxy S25 Ultra)
 
@@ -72,7 +110,11 @@ Small questions an agent asks while it works (a choice, a slider, a confirm, a p
 ## Develop
 
 ```bash
-bun test src
+bun test src                                              # intent-surface core (visual review, fast controls)
+(cd sync && npm ci && npx vitest run && npx playwright test)        # sync: unit + 3-browser P2P e2e (local Nostr relay)
+(cd turn-worker && npm ci && npx vitest run)                        # TURN credential worker (Miniflare)
+(cd canvas && npm ci && npx vitest run && npx playwright test)      # canvas + dock: unit + e2e (needs sync's npm ci for the relay)
+(cd canvas && npm run dev)                                          # http://<host>:5173/?mode=dock   (P2P; ?t=bc&room=x for one machine)
 ```
 
-Workers never merge `main`.
+No CI: run the commands above. Workers never merge `main`.

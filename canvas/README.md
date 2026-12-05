@@ -3,9 +3,12 @@
 Vite + React 19 + TypeScript + `@xyflow/react` 13 + `loro-crdt` + `perfect-freehand`.
 Spec: [`../docs/CONTRACT.md`](../docs/CONTRACT.md); open questions: [`../docs/CONTRACT-QUESTIONS-L1.md`](../docs/CONTRACT-QUESTIONS-L1.md).
 
+**Ripple.** This package is also `<Ripple mode="dock"|"canvas" roomLink? />` (`src/ripple/`), the same room at two sizes. The design is in [`../docs/canvas.md`](../docs/canvas.md). The transport is sync's `RoomSession` by default (`../sync`, linked as `file:../sync`; run `npm ci` there first). The model, the §2 rules and `RoomTransport` are imported from `@kvnloo/ripple-sync`. The older e2e specs pass `?t=bc` to drive the UI over the local BroadcastChannel transport. `e2e/ripple.spec.ts` uses the P2P default through sync's local Nostr relay, which the Playwright config starts.
+
 ```sh
 npm ci
-npm run dev                 # http://<host>:5173/?room=demo&name=Ana   (open a 2nd tab with name=Bo)
+npm run dev                 # http://<host>:5173/?mode=dock  (P2P; the invite is the URL with its #secret)
+                            # one machine, no network: /?t=bc&room=demo&name=Ana (2nd tab: name=Bo)
 npm test                    # Vitest: model, rules, transports, export, node mapping, licences
 npx playwright install chromium
 npm run test:e2e            # Playwright, headless: two-tab sync, Drop, sandbox, echo, video, ...

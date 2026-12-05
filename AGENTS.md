@@ -1,6 +1,6 @@
 # Ripple (aodl-ui): notes for agents
 
-This repository is **Ripple, the ephemeral canvas**: one object, two sizes. The **dock** is the human↔AI intent surface Dash mounts. The **canvas** is the infinite multiplayer Room. AODL stays language + intent contract.
+This repository is **Ripple, the canvas app**: one object, two sizes. The **dock** is the human↔AI intent surface Dash mounts. The **canvas** is the infinite multiplayer Room. AODL stays language + intent contract.
 
 ## Own
 

@@ -185,6 +185,35 @@ describe('RoomSession over an in-memory network', () => {
     await waitFor(() => !seen.at(-1)!.some((p) => p.name === 'Ada'), 3000, 'presence removed on leave')
   })
 
+  it('agent presence sent right after registration is not lost (it can overtake the hello naming the agent)', async () => {
+    const { host, g1 } = await threePeers()
+    const seen: any[][] = []
+    host.onPresence((l) => seen.push(l))
+    const a = g1.agent(await createAgentIdentity(g1.identity))
+    a.setPresence({ name: 'eager', status: { text: 'right away', checks: { passed: 1, total: 1 } } })
+    await waitFor(() => seen.at(-1)?.some((p) => p.kind === 'agent' && p.name === 'eager'), 3000, 'agent presence after hello')
+    // only certified agents: a presence for an agent no hello ever names stays out
+    await g1.getNet().message('presence').send({ peerId: 'neverCertified00', kind: 'agent', name: 'ghost', color: '#000', cursor: null, selection: [], viewport: null, status: { text: '' }, headsDown: false })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(seen.at(-1)!.some((p) => p.name === 'ghost')).toBe(false)
+  })
+
+  it('RoomTransport: own records are in onPresence, own agent via setPresence, agentCommit is host-checked', async () => {
+    const { host, g1 } = await threePeers()
+    let mine: any[] = []
+    g1.onPresence((l) => (mine = l))
+    const id = await createAgentIdentity(g1.identity)
+    g1.agent(id)
+    g1.setPresence({ peerId: id.peerId, kind: 'agent', name: 'via setPresence' })
+    expect(mine.slice(0, 2).map((p) => p.peerId)).toEqual([g1.peerId, id.peerId]) // own records first, then the other peers
+    expect(g1.self).toMatchObject({ peerId: g1.peerId })
+    const me = agentAuthor(id.peerId, g1.peerId)
+    expect(await g1.agentCommit(me, (d) => d.getMap('cards').set('ag1', card('ag1', me, { state: 'ghost' })))).toEqual({ ok: true })
+    await waitFor(() => 'ag1' in cards(host), 3000)
+    expect(await g1.agentCommit(me, (d) => d.getMap('cards').set('ag2', card('ag2', me, { state: 'live' })))).toMatchObject({ ok: false, reason: expect.stringMatching(/ghost/) })
+    expect(await g1.agentCommit(agentAuthor('unregistered0000', g1.peerId), () => {})).toMatchObject({ ok: false, reason: expect.stringMatching(/not registered/) })
+  })
+
   it('forged doc updates (bad signature) are ignored', async () => {
     const { host, g1 } = await threePeers()
     const evil = (await import('loro-crdt')).LoroDoc

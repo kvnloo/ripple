@@ -81,6 +81,8 @@ export class RoomSession implements RoomTransport {
   private hostTid: string | null = null
   private synced: boolean
   private presences = new Map<string, { p: Presence; tid: string }>()
+  /** agent presence that arrived before the hello carrying its certificate was verified (key: tid|agentPeerId) */
+  private pendingAgentPresence = new Map<string, Presence>()
   private me: Presence
   /** presence records of this tab's own agents (published through this tab) */
   private ownAgents = new Map<string, Presence>()
@@ -312,6 +314,12 @@ export class RoomSession implements RoomTransport {
     if (this.closed) return
     const first = !this.peers.has(from)
     this.peers.set(from, { tid: from, peerId: peerIdFromPub(h.pub), pub: h.pub, host: !!h.host, agents })
+    let late = false
+    for (const a of agents) {
+      const p = this.pendingAgentPresence.get(`${from}|${a}`)
+      if (p) { this.pendingAgentPresence.delete(`${from}|${a}`); this.presences.set(a, { p, tid: from }); late = true }
+    }
+    if (late) this.emitPresence()
     if (first) {
       // The host answers every new connection with a full snapshot; the guest
       // only treats a peer as host once that signed snapshot arrives (onDoc).
@@ -324,6 +332,7 @@ export class RoomSession implements RoomTransport {
 
   private onLeave(tid: string) {
     this.peers.delete(tid)
+    for (const k of this.pendingAgentPresence.keys()) if (k.startsWith(`${tid}|`)) this.pendingAgentPresence.delete(k)
     let changed = false
     for (const [k, v] of this.presences) if (v.tid === tid) { this.presences.delete(k); changed = true }
     if (changed) this.emitPresence()
@@ -441,7 +450,11 @@ export class RoomSession implements RoomTransport {
     const p = d as unknown as Presence
     if (!sender || !p || typeof p !== 'object' || typeof p.peerId !== 'string' || typeof p.name !== 'string') return
     const ok = (p.kind === 'human' && p.peerId === sender.peerId) || (p.kind === 'agent' && sender.agents.has(p.peerId))
-    if (!ok) return
+    if (!ok) {
+      // an agent registered a moment ago: its presence can overtake the (async-verified) hello naming it
+      if (p.kind === 'agent' && this.pendingAgentPresence.size < 64) this.pendingAgentPresence.set(`${from}|${p.peerId}`, p)
+      return
+    }
     this.presences.set(p.peerId, { p, tid: from })
     this.emitPresence()
   }

@@ -77,14 +77,14 @@ export function clipInset(r: Rect, W: number, H: number, e: number, radius = 14)
   return `inset(${top.toFixed(1)}px ${right.toFixed(1)}px ${bottom.toFixed(1)}px ${left.toFixed(1)}px round ${(radius * k).toFixed(1)}px)`;
 }
 
-/** Expand target: the whole board in the full stage, never closer than where we start (it is a zoom out). */
+/**
+ * Expand target: the whole board in the full stage at most at 100%, and always farther out than
+ * where we start (the dock view is one card fitted into the dock), so expanding is a zoom out.
+ */
 export function expandTarget(board: Rect | null, focus: Rect | null, stage: Rect, start: Viewport): Viewport {
   const b = board ?? focus;
-  if (!b) return { ...start, zoom: start.zoom };
-  const fit = viewportFor(b, stage, 0.08, 1.5);
-  if (fit.zoom <= start.zoom) return fit;
-  // a tiny board: keep the start zoom but centre the board
-  const z = start.zoom;
+  const z = Math.max(MIN_ZOOM, Math.min(b ? viewportFor(b, stage, 0.08, 1).zoom : start.zoom, start.zoom * 0.85));
+  if (!b) return { zoom: z, x: start.x, y: start.y };
   return { zoom: z, x: stage.x + stage.w / 2 - (b.x + b.w / 2) * z, y: stage.y + stage.h / 2 - (b.y + b.h / 2) * z };
 }
 

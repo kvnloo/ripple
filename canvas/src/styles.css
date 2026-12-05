@@ -133,8 +133,8 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .ripple-stage { position: absolute; inset: 0; background: #fff; will-change: clip-path; }
 .ripple[data-mode="dock"][data-anim=""] .ripple-stage { visibility: hidden; pointer-events: none; }
 .ripple-dock { position: relative; z-index: 5; margin: 8px; max-height: calc(100% - 16px); overflow: auto; }
-.ripple-anim-in .ripple-dock { opacity: 0; }
-.ripple-anim-out .ripple-dock, .ripple-anim-in .ripple-dock { pointer-events: none; }
+.ripple--anim-in .ripple-dock { opacity: 0; }
+.ripple--anim-out .ripple-dock, .ripple--anim-in .ripple-dock { pointer-events: none; }
 .ripple-dock-body { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; touch-action: none; }
 .ripple-strip { display: flex; align-items: center; gap: 8px; }
 .ripple-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none; }

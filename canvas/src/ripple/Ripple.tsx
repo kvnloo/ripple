@@ -152,10 +152,9 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
       anim.resolve();
     };
     if (anim.dir === "out") {
-      const shown = dockCards(boot.room.cards(), boot.room.phase(), focusId);
-      const focus = bbox(shown);
+      const focus = dockCards(boot.room.cards(), boot.room.phase(), focusId)[0] ?? null;
       const board = bbox([...boot.room.cards().values()].filter((c) => c.state !== "folded"));
-      const from = focus ? viewportFor(focus, dockR, 0.05) : rf.getViewport();
+      const from = focus ? viewportFor(focus, dockR, 0.05) : rf.getViewport(); // = the parked viewport
       const to = expandTarget(board, focus, full, from);
       void rf.setViewport(from);
       run(from, dockR, to, full, (e) => clipInset(dockR, full.w, full.h, e), (e) => Math.max(0, 1 - e * 2.2), () => { setFocusId(null); finish("canvas"); });
@@ -175,16 +174,29 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
     void (props.mode === "canvas" ? expand() : collapse());
   }, [props.mode, expand, collapse]);
 
-  // keep the docked stage clip in step with the dock's size
+  // While docked, the (hidden) canvas is parked exactly behind the dock: clipped to its rect and
+  // zoomed onto the cards it lists. Expanding then starts from what the dock shows, with no jump.
   useEffect(() => {
     if (mode !== "dock" || anim) return;
-    const apply = () => { const { full, dockR } = rects(); if (stage.current) stage.current.style.clipPath = clipInset(dockR, full.w, full.h, 0); };
+    let raf = 0;
+    const apply = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (busy.current) return;
+        const { full, dockR } = rects();
+        if (stage.current) stage.current.style.clipPath = clipInset(dockR, full.w, full.h, 0);
+        // the docked node: the dock's first card (focus, else newest) fitted into the dock
+        const focus = dockCards(boot.room.cards(), boot.room.phase(), focusId)[0];
+        if (focus) void rf.setViewport(viewportFor(focus, dockR, 0.05));
+      });
+    };
     apply();
     const ro = new ResizeObserver(apply);
     if (root.current) ro.observe(root.current);
     if (dock.current) ro.observe(dock.current);
-    return () => ro.disconnect();
-  }, [mode, anim, rects]);
+    const off = boot.room.subscribe(apply);
+    return () => { ro.disconnect(); off(); cancelAnimationFrame(raf); };
+  }, [mode, anim, rects, boot, focusId, rf]);
 
   // ------------------------------------------------------------ Ripple events
   const ingest = useCallback(async (raw: unknown): Promise<Applied> => {
@@ -224,7 +236,7 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
   const showDock = mode === "dock" || !!anim;
   const hidden = mode === "dock" && !anim;
   return (
-    <div ref={root} className={`ripple ripple-${mode}${anim ? ` ripple-anim-${anim.dir}` : ""}`} data-testid="ripple" data-mode={mode} data-anim={anim?.dir ?? ""}>
+    <div ref={root} className={`ripple ripple--${mode}${anim ? ` ripple--anim-${anim.dir}` : ""}`} data-testid="ripple" data-mode={mode} data-anim={anim?.dir ?? ""}>
       <div ref={stage} className="ripple-stage" data-testid="ripple-stage" aria-hidden={hidden || undefined}>
         <RoomApp room={boot.room} transport={boot.transport} me={boot.me} agent={boot.agent} cull={props.cull ?? null} test={!!props.test}
           hidden={hidden} collapse={(id) => void collapse(id)} inviteLink={boot.inviteLink?.(location.origin + location.pathname + location.search)} />

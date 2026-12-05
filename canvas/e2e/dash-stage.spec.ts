@@ -75,7 +75,8 @@ const events = async () => (await getJson("/api/events")) as any[];
 
 test.beforeAll(async () => {
   const certDir = mkdtempSync(join(tmpdir(), "ripple-dash-cert-"));
-  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "1",
+  // named_curve: macOS's LibreSSL otherwise writes explicit curve parameters, which Bun's BoringSSL rejects
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-pkeyopt", "ec_param_enc:named_curve", "-nodes", "-days", "1",
     "-subj", "/CN=ripple-e2e", "-addext", `subjectAltName=IP:${HOST}`, "-keyout", join(certDir, "key.pem"), "-out", join(certDir, "cert.pem")], { stdio: "ignore" });
   srv = await startServer(43470, ["--relay", RELAY, "--tls-cert", join(certDir, "cert.pem"), "--tls-key", join(certDir, "key.pem")], "DASH-CANVAS.txt");
   plain = await startServer(43490, [], "DASH-LINK.txt");

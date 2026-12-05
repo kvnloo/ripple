@@ -45,8 +45,9 @@ def installed(tmp_path_factory):
     home.mkdir()
     (tmp / "user").mkdir()
     done = run(home, "plugins", "install", f"file://{repo}#plugin", "--enable", "--yes-deps", stdin="y\ny\ny\n")
-    assert (home / "plugins" / "hermes-ripple" / "plugin.yaml").exists(), done.stdout[-4000:] + done.stderr[-4000:]
-    assert (home / "plugins" / "hermes-ripple" / "web" / "sandbox" / "sandbox.js").exists(), "the built canvas ships"
+    assert (home / "plugins" / "ripple" / "plugin.yaml").exists(), done.stdout[-4000:] + done.stderr[-4000:]
+    assert (home / "plugins" / "ripple" / "web" / "sandbox" / "sandbox.js").exists(), "the built canvas ships"
+    assert (home / "plugins" / "ripple" / "desktop" / "plugin.js").exists(), "the desktop half ships"
     config = home / "config.yaml"
     text = config.read_text() if config.exists() else ""
     counter = {"command": PYTHON, "args": [str(FIXTURE)],
@@ -54,7 +55,7 @@ def installed(tmp_path_factory):
     config.write_text(text + "\nmcp_servers:\n  counter: " + json.dumps(counter) + "\n")
     for key, value in (("owner_only", "true"), ("ripple_shared_apps", '[{"app": "mcp:counter", "auto_read_only": true}]'),
                        ("ripple_machine_name", "Kevin's Studio")):
-        done = run(home, "config", "set", f"plugins.entries.hermes-ripple.settings.{key}", value)
+        done = run(home, "config", "set", f"plugins.entries.ripple.settings.{key}", value)
         assert done.returncode == 0, done.stdout + done.stderr
     return home, tmp
 

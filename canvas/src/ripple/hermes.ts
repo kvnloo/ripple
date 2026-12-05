@@ -1,5 +1,5 @@
 /**
- * Ripple hosted by the Hermes plugin (hermes-plugin/canvas_server.py marks the page
+ * Ripple hosted by the Hermes plugin (plugin/canvas_server.py marks the page
  * `<meta name="ripple-host" content="hermes">`). One room, any number of panes:
  *
  * - talk(text): the owner's typed or spoken turn. It lands on the canvas as the owner's text
@@ -9,10 +9,11 @@
  *   by this tab, because the owner asked for it. Every open pane may write it: the card id is the
  *   reply's seq (`te-hermes-<seq>`), a key in the room's map, so concurrent writes converge on one
  *   card and a reload never adds a second.
- * - The framing desktop pane hears `{ripple: "close"}` (Esc) and `{ripple: "resolved"}` (a
- *   declare or gate from the dock), and closes an ephemeral widget.
+ * - The framing host (../host/protocol.ts) hears `{ripple: "close"}` (Esc) and
+ *   `{ripple: "resolved"}` (a declare or gate from the dock), and closes an ephemeral widget.
  */
 import type { Card } from "@kvnloo/ripple-sync/model";
+import { ask, onHost } from "../host/frame";
 import { agentWrite } from "../model/agentWrite";
 import type { RoomBoot } from "./boot";
 
@@ -39,17 +40,16 @@ function nextRow(cards: ReadonlyMap<string, Card>): { x: number; y: number } {
   return { x: Number.isFinite(x) ? x : 0, y };
 }
 
-/** Message the framing Hermes pane, if any (a browser tab or Dash has no parent). */
-export function tellHost(msg: { ripple: "close" | "resolved"; kind?: string }) {
-  if (window.parent !== window) window.parent.postMessage(msg, "*");
-}
-
 export type HermesLink = { talk(text: string): Promise<void>; stop(): void };
 
 export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
   const { room, transport, me, agent } = boot;
   let after = -1;
   let busy = false;
+  // A hidden pane (host said so: tab away, zone minimized) stops polling; any other open pane on
+  // the doc still places replies, and this one catches up from `after` when it shows again.
+  let hidden = false;
+  const offHost = onHost((m) => { if (m.ripple === "visible") { hidden = !m.on; if (m.on) void poll(); } });
   const place = async (r: Reply) => {
     const id = `te-hermes-${r.seq}`;
     if (room.card(id) || !agent) return;
@@ -61,7 +61,7 @@ export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
     room.accept(me, id);
   };
   const poll = async () => {
-    if (busy) return;
+    if (busy || hidden) return;
     busy = true;
     try {
       const res = await fetch(`/api/agent?after=${after}`);
@@ -76,7 +76,7 @@ export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
   void poll();
   const timer = window.setInterval(() => void poll(), 1000);
 
-  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") tellHost({ ripple: "close" }); };
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ask({ ripple: "close" }); };
   window.addEventListener("keydown", onKey);
 
   return {
@@ -86,6 +86,6 @@ export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
       const r = await fetch("/api/turn", { method: "POST", headers: write, body: JSON.stringify({ id: turn, text, channel }) });
       if (!r.ok) throw new Error(`could not reach Hermes: HTTP ${r.status}`);
     },
-    stop() { window.clearInterval(timer); window.removeEventListener("keydown", onKey); },
+    stop() { window.clearInterval(timer); window.removeEventListener("keydown", onKey); offHost(); },
   };
 }

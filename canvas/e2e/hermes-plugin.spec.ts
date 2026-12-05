@@ -1,6 +1,6 @@
 /**
  * Ripple's Hermes plugin as a web app, end to end against its real server
- * (hermes-plugin/canvas_server.py) serving the built canvas, with a scratch HERMES_HOME.
+ * (plugin/canvas_server.py) serving the built canvas, with a scratch HERMES_HOME.
  *
  * - The fullscreen canvas (`?mode=canvas&channel=web`) shows the talk bar; a typed turn lands on
  *   the canvas as the owner's card and reaches the server as a Hermes turn (turns.jsonl).
@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 const REPO = join(import.meta.dirname, "..", "..");
-const PLUGIN = join(REPO, "hermes-plugin");
+const PLUGIN = join(REPO, "plugin");
 const PORT = 43480;
 const BASE = `http://127.0.0.1:${PORT}`;
 
@@ -37,7 +37,7 @@ function hermesAnswers(userMessage: string, reply: string) {
 spec = importlib.util.spec_from_file_location("ripple_plugin", sys.argv[1], submodule_search_locations=[])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 m.on_post_llm_call(user_message=sys.argv[2], assistant_response=sys.argv[3])`;
-  const r = spawnSync("python3", ["-c", code, join(PLUGIN, "__init__.py"), userMessage, reply], { env: { ...process.env, HERMES_HOME: home }, encoding: "utf8" });
+  const r = spawnSync("python3", ["-c", code, join(PLUGIN, "canvas_tools.py"), userMessage, reply], { env: { ...process.env, HERMES_HOME: home }, encoding: "utf8" });
   if (r.status !== 0) throw new Error(r.stderr);
 }
 

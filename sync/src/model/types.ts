@@ -51,6 +51,12 @@ export type StickyData = { text: string; color?: string };
 export type TextData = StickyData;
 /** points: [x, y, pressure][] relative to the card's x/y (L1). */
 export type StrokeData = { points: [number, number, number][]; color: string; size: number };
+/**
+ * Ripple: annotation ink on any card, `card.data.ink?: InkStroke[]` (points in the
+ * card's own pixels). Written by a Ripple `annotation` event: directly by the owner,
+ * or as a patch proposal by an agent. See docs/CONTRACT-QUESTIONS-RIPPLE.md.
+ */
+export type InkStroke = { id: string; points: [number, number, number][]; color: string; size: number; by: string };
 /** L1: frames carry an optional title; the contract gives frames no data fields. */
 export type FrameData = { title?: string };
 export type ImageData = { blob: BlobRef; alt?: string };

@@ -20,6 +20,12 @@ export type RoomCtx = {
   undo: (redo: boolean) => void;
   /** pending end-of-speech timestamps per echo card (local, not in doc) */
   eos: Map<string, number>;
+  /** Ripple: the canvas is mounted but the dock is showing (no keyboard shortcuts, no presence cursor). */
+  hidden: boolean;
+  /** Ripple: zoom into a card and collapse to the dock (absent when the canvas is not hosted by <Ripple>). */
+  collapse?: (cardId?: string) => void;
+  /** Invite link for this room (P2P transport only). */
+  inviteLink?: string;
 };
 
 export const Ctx = createContext<RoomCtx | null>(null);

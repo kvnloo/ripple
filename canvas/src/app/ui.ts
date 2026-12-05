@@ -12,9 +12,11 @@ export type UiState = {
   fullId: string | null;
   reelOpen: boolean;
   runRequests: { id: string; summary: string; estSec: number; cardId?: string }[];
+  /** Ripple `gate` answers to run requests (this tab, newest last). */
+  runOutcomes: { id: string; summary: string; approved: boolean }[];
 };
 
-let state: UiState = { tool: "select", editingId: null, instruction: null, applied: [], fullId: null, reelOpen: false, runRequests: [] };
+let state: UiState = { tool: "select", editingId: null, instruction: null, applied: [], fullId: null, reelOpen: false, runRequests: [], runOutcomes: [] };
 const subs = new Set<() => void>();
 export const ui = {
   get: () => state,

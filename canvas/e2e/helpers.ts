@@ -5,7 +5,8 @@ export const uniq = (p: string) => `${p}-${Date.now()}-${Math.random().toString(
 export async function openTab(ctx: BrowserContext, room: string, name: string, extra = ""): Promise<Page> {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.error(`[${name}] pageerror`, e));
-  await page.goto(`/?room=${room}&name=${name}&peer=${name.toLowerCase()}&test=1${extra}`);
+  // t=bc: these specs drive the canvas UI over the local BroadcastChannel transport (P2P: ripple.spec.ts)
+  await page.goto(`/?t=bc&room=${room}&name=${name}&peer=${name.toLowerCase()}&test=1${extra}`);
   await expect(page.getByTestId("canvas")).toBeVisible();
   await page.waitForFunction(() => !!(window as any).__room);
   return page;

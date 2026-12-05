@@ -2,6 +2,7 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { UndoManager } from "loro-crdt";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, type CanvasApi } from "../canvas/Canvas";
+import { agentWrite } from "../model/agentWrite";
 import { defaultSize, freeSpot, newId, type Room } from "../model/room";
 import type { RoomTransport } from "@kvnloo/ripple-sync/transport";
 import type { AgentToPage, Author, Card, Presence } from "@kvnloo/ripple-sync/model";
@@ -20,6 +21,11 @@ export type AppProps = {
   /** onlyRenderVisibleElements: null = auto (on above 400 cards) */
   cull: boolean | null;
   test: boolean;
+  /** Ripple dock is showing: keep the canvas mounted (agent bridge, presence) but inert. */
+  hidden?: boolean;
+  /** Ripple: "zoom into card" collapses the canvas back into the dock. */
+  collapse?: (cardId?: string) => void;
+  inviteLink?: string;
 };
 
 export function App(props: AppProps) {
@@ -30,6 +36,9 @@ export function App(props: AppProps) {
   );
 }
 
+/** The canvas without its own ReactFlowProvider (<Ripple> provides one so the dock transition can drive the viewport). */
+export const RoomApp = (props: AppProps) => <Inner {...props} />;
+
 function b64ToBytes(b64: string): Uint8Array {
   const s = atob(b64);
   const out = new Uint8Array(s.length);
@@ -37,7 +46,7 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-function Inner({ room, transport, me, agent, cull, test }: AppProps) {
+function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink }: AppProps) {
   const [presences, setPresences] = useState<Presence[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const api = useRef<CanvasApi | null>(null);
@@ -68,13 +77,13 @@ function Inner({ room, transport, me, agent, cull, test }: AppProps) {
   }, []);
 
   const ctx: RoomCtx = useMemo(() => ({
-    room, transport, me, agent, presences, toast, eos,
+    room, transport, me, agent, presences, toast, eos, hidden, collapse, inviteLink,
     setOpen: (id, o) => { if (o) open.current.add(id); else open.current.delete(id); pushPresence(); },
     focusCard: (id) => focusFn.current(id),
     registerFocus: (fn) => { focusFn.current = fn; },
     publish: (p) => { last.current = p; pushPresence(); },
     undo: (redo) => { if (redo) undoMgr.redo(); else undoMgr.undo(); },
-  }), [room, transport, me, agent, presences, toast, eos, pushPresence, undoMgr]);
+  }), [room, transport, me, agent, presences, toast, eos, pushPresence, undoMgr, hidden, collapse, inviteLink]);
 
   // ---------------------------------------------------------------- echo / point-echo-patch
   const stageEcho = useCallback((heard: string, cardIds: string[], revs: Record<string, number>, intent: string, eosAt: number): Card | undefined => {
@@ -144,11 +153,11 @@ function Inner({ room, transport, me, agent, cull, test }: AppProps) {
               const tgt = room.card(m.patch.cardId);
               if (!tgt) throw new Error("patch target missing");
               if (tgt.rev !== m.patch.baseRev) { toast(`agent patch is stale (rev ${m.patch.baseRev} → ${tgt.rev})`, "error"); break; }
-              room.proposePatch(agent, m.patch);
+              await agentWrite(room, transport, agent, (r) => r.proposePatch(agent, m.patch!));
             } else if (m.card) {
               const { author: _a, createdAt: _c, rev: _r, ...rest } = m.card;
               void _a; void _c; void _r;
-              room.create(agent, { ...rest, state: "ghost" });
+              await agentWrite(room, transport, agent, (r) => r.create(agent, { ...rest, state: "ghost" }));
             }
             break;
           case "artifact": {
@@ -161,7 +170,7 @@ function Inner({ room, transport, me, agent, cull, test }: AppProps) {
             }
             const { author: _a, createdAt: _c, rev: _r, ...rest } = m.card;
             void _a; void _c; void _r;
-            room.create(agent, { ...rest, type: "artifact", state: "ghost" });
+            await agentWrite(room, transport, agent, (r) => r.create(agent, { ...rest, type: "artifact", state: "ghost" }));
             break;
           }
           case "run_request":
@@ -180,6 +189,7 @@ function Inner({ room, transport, me, agent, cull, test }: AppProps) {
   useEffect(() => {
     if (!test) return;
     (window as unknown as Record<string, unknown>).__room = {
+      // __room.room is the same Room instance in dock and canvas (Ripple keeps one per page)
       room, transport, me, agent, bridge: transport.bridge, ui, rf, api, eos,
       transcript: (text: string, final: boolean, ts = Date.now()) => {
         if (final) lastEos.current = ts;
@@ -190,7 +200,7 @@ function Inner({ room, transport, me, agent, cull, test }: AppProps) {
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className="app" onDragOver={(e) => e.preventDefault()} onDrop={async (e) => {
+      <div className="app" data-hidden={hidden || undefined} onDragOver={(e) => e.preventDefault()} onDrop={async (e) => {
         e.preventDefault();
         const f = e.dataTransfer.files?.[0];
         if (f) await addFile(ctx, api, f, rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }));

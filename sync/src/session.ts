@@ -23,7 +23,7 @@ import type { Author, BlobRef, Presence } from './model'
 import { trysteroNet, type Json, type Net } from './net'
 import { checkAgentUpdate } from './rules'
 import { defaultStore, type KV } from './store'
-import type { AgentVerdict, RoomStatus, RoomTransport } from './transport'
+import type { AgentVerdict, BridgeClient, RoomStatus, RoomTransport } from './transport'
 import { fetchIceServers } from './turn'
 
 export type RoomOptions = {
@@ -75,6 +75,8 @@ export async function joinRoom(link: string, opts: RoomOptions = {}): Promise<Ro
 export class RoomSession implements RoomTransport {
   readonly doc = new LoroDoc()
   readonly blobs: BlobStore
+  /** The tab's own owner's Hermes, when paired (CONTRACT §5); set by the page. */
+  bridge?: BridgeClient
   private peers = new Map<string, PeerInfo>()
   private hostTid: string | null = null
   private synced: boolean

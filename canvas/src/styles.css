@@ -119,3 +119,54 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .toolrail button { font-size: 10px; }
 .linklike { border: 0; background: transparent; padding: 0; text-align: left; }
 .undo-bar { position: fixed; right: 280px; bottom: 12px; background: #1d1d1f; color: #fff; border-radius: 10px; padding: 6px 10px; display: flex; gap: 8px; align-items: center; z-index: 40; }
+
+/* Ripple annotation ink (data.ink) and its patch preview */
+.card { position: relative; }
+.ink-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ink-fresh { filter: drop-shadow(0 0 2px rgba(122, 90, 248, .8)); }
+.patch-ink { display: flex; flex-direction: column; gap: 4px; }
+.patch-ink-target { position: relative; width: 100%; max-height: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; overflow: hidden; }
+.patch-ink-label { padding: 4px 6px; font-size: 12px; color: #333; }
+
+/* ---------------------------------------------------------------- Ripple: one object, two sizes */
+.ripple { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: transparent; }
+.ripple-stage { position: absolute; inset: 0; background: #fff; will-change: clip-path; }
+.ripple[data-mode="dock"][data-anim=""] .ripple-stage { visibility: hidden; pointer-events: none; }
+.ripple-dock { position: relative; z-index: 5; margin: 8px; max-height: calc(100% - 16px); overflow: auto; }
+.ripple-anim-in .ripple-dock { opacity: 0; }
+.ripple-anim-out .ripple-dock, .ripple-anim-in .ripple-dock { pointer-events: none; }
+.ripple-dock-body { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; touch-action: none; }
+.ripple-strip { display: flex; align-items: center; gap: 8px; }
+.ripple-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none; }
+.ripple-node .unit { width: 14px; height: 14px; border-radius: 50%; background: #1d1d1f; }
+.ripple-node .unit.node { transform: scale(.78); }
+.ripple-node .pattern { display: flex; gap: 4px; align-items: center; }
+.ripple-node .dot { width: 5px; height: 5px; border-radius: 50%; background: #1d1d1f; box-shadow: 4px 0 0 -2px #999; }
+.ripple-declare { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ripple-declare input { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; }
+.ripple-chips { display: flex; gap: 6px; }
+.ripple-chip { border-radius: 999px; font-size: 12px; color: var(--muted); }
+.ripple-preview { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ripple-expand { width: 40px; height: 40px; border-radius: 50%; font-size: 18px; flex: none; }
+.ripple-live { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.ripple-fl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ripple-fl .dw { color: var(--muted); }
+.ripple-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ripple-phase { padding: 1px 8px; border: 1px solid #1d1d1f; }
+.ripple-ro { color: #b42318; }
+.ripple-status { color: #b42318; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ripple-halos { display: flex; gap: 8px; flex-wrap: wrap; }
+.ripple-halo { display: inline-flex; gap: 3px; align-items: center; }
+.ripple-halo .avatar { width: 18px; height: 18px; font-size: 10px; border-color: var(--agent); color: var(--agent); }
+.ripple-halo.working .avatar { box-shadow: 0 0 0 2px #a6e3b8; }
+.ripple-halo.heads-down .avatar { box-shadow: 0 0 0 2px #ffd27a; }
+.ripple-halo .checks { font-variant-numeric: tabular-nums; }
+.ripple-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ripple-cards li { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ripple-cards li.focus { border-color: var(--accent); }
+.ripple-cards .type { color: var(--muted); font-size: 11px; }
+.ripple-cards .empty { color: var(--muted); border-style: dashed; }
+.ripple-run { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: #faf8ff; border: 1px dashed var(--agent); border-radius: 6px; padding: 4px 6px; }
+.ripple-run-outcome { color: var(--muted); }
+.ripple-loading, .ripple-error { padding: 12px; color: var(--muted); }
+.app[data-hidden] { pointer-events: none; }

@@ -73,6 +73,14 @@ export function TopBar() {
         if (n) ctx.toast(`Dropped ${n} card${n === 1 ? "" : "s"}`);
       }}>Drop{ghosts ? ` (${ghosts})` : ""}</button>
       <button className="end" data-testid="end" onClick={end}>End</button>
+      {ctx.inviteLink && (
+        <button className="invite" data-testid="invite" title={ctx.inviteLink}
+          onClick={() => { void navigator.clipboard?.writeText(ctx.inviteLink!).catch(() => {}); ctx.toast("invite link copied"); }}>Invite</button>
+      )}
+      {ctx.collapse && (
+        <button className="ripple-collapse" data-testid="ripple-collapse" title="Zoom into the selected card (or the newest) and dock"
+          onClick={() => ctx.collapse!()}>⤓ Dock</button>
+      )}
     </header>
   );
 }

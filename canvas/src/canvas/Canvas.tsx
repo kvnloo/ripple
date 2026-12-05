@@ -116,7 +116,7 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
   // ---------------------------------------------------------------- keyboard
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e.target) || ui.get().editingId) return;
+      if (ctx.hidden || isTyping(e.target) || ui.get().editingId) return;
       if (e.ctrlKey || e.metaKey) {
         if (e.key.toLowerCase() === "z") { e.preventDefault(); ctx.undo(e.shiftKey); }
         return;
@@ -157,6 +157,12 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
 
   return (
     <div ref={wrap} className={`canvas tool-${tool}`} data-testid="canvas"
+      onWheelCapture={(e) => {
+        // Ripple: pinch/ctrl-wheel further into a card at max zoom collapses into the dock on that card
+        if (!ctx.collapse || !e.ctrlKey || e.deltaY >= 0 || rf.getViewport().zoom < 3.9) return;
+        const id = (document.elementFromPoint(e.clientX, e.clientY)?.closest(".react-flow__node") as HTMLElement | null)?.dataset.id;
+        if (id) ctx.collapse(id);
+      }}
       onPointerMove={(e) => { cursor.current = rf.screenToFlowPosition({ x: e.clientX, y: e.clientY }); pubCursor(); }}>
       <ReactFlow<FlowNode>
         nodes={nodes}

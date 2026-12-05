@@ -63,10 +63,12 @@ const anyShown = (...ids: string[]) => ids.some((id) => host.paneVisibility?.(id
 const CHROME: { action: string; showing: () => boolean }[] = [
   { action: "view.toggleSidebar", showing: () => anyShown("sessions", "chat-sidebar") },
   { action: "view.toggleRightSidebar", showing: () => anyShown("portal-overview", "files", "review", "terminal", "file-browser") },
-  { action: "view.toggleStatusbar", showing: () => statusbarMounts > 0 },
+  { action: "view.toggleStatusbar", showing: () => statusbarMounts > 0 || document.documentElement.hasAttribute("data-portal-status-bar") },
 ];
-/** The status bar has no public visibility read, but the app mounts its items only while it shows,
- *  so an item that renders nothing counts that. */
+/** The status bar has no public visibility read. The classic bar mounts its items only while it
+ *  shows, so an item that renders nothing counts that. The redesigned shell's bar keeps its frame
+ *  and drops the probe item, but marks <html data-portal-status-bar> while open (an app attribute,
+ *  not SDK: a missing attribute only leaves the bar unfolded). */
 let statusbarMounts = 0;
 function StatusbarProbe() {
   useEffect(() => { statusbarMounts++; return () => { statusbarMounts--; }; }, []);

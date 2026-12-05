@@ -65,6 +65,14 @@ export async function trysteroNet(o: TrysteroOptions): Promise<Net> {
       ? { rtcConfig: { ...(o.iceServers ? { iceServers: o.iceServers } : {}), ...(o.iceTransportPolicy ? { iceTransportPolicy: o.iceTransportPolicy } : {}) } }
       : {}),
     ...(o.turnServers?.length ? { turnConfig: o.turnServers as never } : {}),
+    // Relay-only: send candidates inside the offer/answer, not trickled. Trystero 0.27 drops a
+    // trickled candidate that lands while the answerer is still decrypting the offer
+    // (signal-handler handleCandidate gates on answer state before handleOffer's await creates
+    // it). Relay-only has one candidate per side, so that drop is a dead pair (measured: 5/60
+    // CI runs, each with a drop, none in the 55 that passed). Non-trickle waits only for that
+    // relay candidate (+150 ms). Other policies keep trickle: several candidates, and a
+    // non-trickle offer there can wait out an unreachable STUN.
+    ...(o.iceTransportPolicy === 'relay' ? { trickleIce: false } : {}),
   }, o.roomId)
   const self = await room.getSelf()
   const peers = new Set<string>()

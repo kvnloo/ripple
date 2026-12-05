@@ -10337,7 +10337,8 @@ async function trysteroNet(o) {
 			...o.iceServers ? { iceServers: o.iceServers } : {},
 			...o.iceTransportPolicy ? { iceTransportPolicy: o.iceTransportPolicy } : {}
 		} } : {},
-		...o.turnServers?.length ? { turnConfig: o.turnServers } : {}
+		...o.turnServers?.length ? { turnConfig: o.turnServers } : {},
+		...o.iceTransportPolicy === "relay" ? { trickleIce: false } : {}
 	}, o.roomId);
 	const self = await room.getSelf();
 	const peers = /* @__PURE__ */ new Set();

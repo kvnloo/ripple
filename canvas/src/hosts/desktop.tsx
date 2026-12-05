@@ -30,7 +30,22 @@ type Launch = { origin: string; token: string; session_id: string };
 let ctx: PluginContext;
 let launch: Promise<Launch> | null = null;
 let core: Core | null = null;
-const loadLaunch = () => (launch ??= ctx.rest<Launch>("/launch").catch((e) => { launch = null; throw e; }));
+/** The package switch turns both halves on at once, but this half loads in the renderer while the
+ *  agent half's enable is still a gateway round trip, so the first /launch can meet the backend's
+ *  "Plugin not found" gate (measured: a fresh install, switch clicked, inline card asked at once).
+ *  Wait that out, bounded; any other failure is real. */
+const ENABLE_WAIT_MS = 30_000;
+async function fetchLaunch(): Promise<Launch> {
+  for (const until = Date.now() + ENABLE_WAIT_MS; ;) {
+    try {
+      return await ctx.rest<Launch>("/launch");
+    } catch (e) {
+      if (!/^404\b/.test(String((e as Error)?.message ?? e)) || Date.now() > until) throw e;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+}
+const loadLaunch = () => (launch ??= fetchLaunch().catch((e) => { launch = null; throw e; }));
 const getCore = async () => (core ??= createCore(desktopHost, (await loadLaunch()).session_id));
 
 const workspaceId = (id: string) => `plugin-workspace:${id}`;

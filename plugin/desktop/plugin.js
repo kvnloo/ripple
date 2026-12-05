@@ -246,7 +246,20 @@ var MAX_AUDIO = 6 << 20;
 var ctx;
 var launch = null;
 var core = null;
-var loadLaunch = () => launch ??= ctx.rest("/launch").catch((e) => {
+/** The package switch turns both halves on at once, but this half loads in the renderer while the
+*  agent half's enable is still a gateway round trip, so the first /launch can meet the backend's
+*  "Plugin not found" gate (measured: a fresh install, switch clicked, inline card asked at once).
+*  Wait that out, bounded; any other failure is real. */
+var ENABLE_WAIT_MS = 3e4;
+async function fetchLaunch() {
+	for (const until = Date.now() + ENABLE_WAIT_MS;;) try {
+		return await ctx.rest("/launch");
+	} catch (e) {
+		if (!/^404\b/.test(String(e?.message ?? e)) || Date.now() > until) throw e;
+		await new Promise((r) => setTimeout(r, 500));
+	}
+}
+var loadLaunch = () => launch ??= fetchLaunch().catch((e) => {
 	launch = null;
 	throw e;
 });

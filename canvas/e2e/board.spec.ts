@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { card, createCard, openTab, R, uniq } from "./helpers";
+import { card, cardsOfType, createCard, openTab, R, uniq } from "./helpers";
 
 test("variant_set: three variants side by side with assumption labels, per-person marks, cross A with C → bridge", async ({ context }) => {
   const room = uniq("var");
@@ -83,7 +83,7 @@ test("End folds and opens the Reel: JSON Canvas (spec shape) + decisions markdow
   await expect(resume).toContainText("open: Which onboarding ships?");
   await R(a, (r) => r.rf.setViewport({ x: -4000, y: -4000, zoom: 1 }));
   await resume.getByRole("button", { name: "jump →" }).click();
-  await expect.poll(() => R(a, (r) => r.rf.getViewport().x)).toBeGreaterThan(-1000);
+  await expect(cardsOfType(a, "decision")).toBeInViewport({ ratio: 1 });
 
   await a.getByTestId("end").click();
   const reel = a.getByTestId("reel");

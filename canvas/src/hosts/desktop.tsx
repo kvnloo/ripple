@@ -54,10 +54,15 @@ const disposers = new Map<string, () => void>();
 
 // ------------------------------------------------------------------ chrome
 /** The chrome fullscreen folds, each with how to tell it is on screen. Actions are toggles, so
- *  only what was showing is folded, and exactly that is unfolded on close. */
+ *  only what was showing is folded, and exactly that is unfolded on close.
+ *  Each read names the core panes its toggle flips. The tree id of the sessions column is `sessions`
+ *  in both shells. The right toggle folds the tool panel in the redesigned shell (Overview, files,
+ *  review, terminal) and the file tree in the classic one; when nothing is there it OPENS one, so
+ *  it must not run on Ripple's own widgets. */
+const anyShown = (...ids: string[]) => ids.some((id) => host.paneVisibility?.(id).get() ?? false);
 const CHROME: { action: string; showing: () => boolean }[] = [
-  { action: "view.toggleSidebar", showing: () => host.paneVisibility?.("chat-sidebar").get() ?? false },
-  { action: "view.toggleRightSidebar", showing: () => (core?.panes() ?? []).some((p) => p.mode === "widget" && paneShown(p.id)) || (host.paneVisibility?.("file-browser").get() ?? false) },
+  { action: "view.toggleSidebar", showing: () => anyShown("sessions", "chat-sidebar") },
+  { action: "view.toggleRightSidebar", showing: () => anyShown("portal-overview", "files", "review", "terminal", "file-browser") },
   { action: "view.toggleStatusbar", showing: () => statusbarMounts > 0 },
 ];
 /** The status bar has no public visibility read, but the app mounts its items only while it shows,
@@ -68,7 +73,6 @@ function StatusbarProbe() {
   return null;
 }
 let folded: string[] = [];
-const paneShown = (id: string) => host.paneVisibility?.(workspaceId(id)).get() ?? true;
 
 function fullscreen(on: boolean) {
   if (!ctx.runAction) return;

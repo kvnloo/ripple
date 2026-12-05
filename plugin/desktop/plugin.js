@@ -268,15 +268,20 @@ var workspaceId = (id) => `plugin-workspace:${id}`;
 var frames = /* @__PURE__ */ new Map();
 var disposers = /* @__PURE__ */ new Map();
 /** The chrome fullscreen folds, each with how to tell it is on screen. Actions are toggles, so
-*  only what was showing is folded, and exactly that is unfolded on close. */
+*  only what was showing is folded, and exactly that is unfolded on close.
+*  Each read names the core panes its toggle flips. The tree id of the sessions column is `sessions`
+*  in both shells. The right toggle folds the tool panel in the redesigned shell (Overview, files,
+*  review, terminal) and the file tree in the classic one; when nothing is there it OPENS one, so
+*  it must not run on Ripple's own widgets. */
+var anyShown = (...ids) => ids.some((id) => host.paneVisibility?.(id).get() ?? false);
 var CHROME = [
 	{
 		action: "view.toggleSidebar",
-		showing: () => host.paneVisibility?.("chat-sidebar").get() ?? false
+		showing: () => anyShown("sessions", "chat-sidebar")
 	},
 	{
 		action: "view.toggleRightSidebar",
-		showing: () => (core?.panes() ?? []).some((p) => p.mode === "widget" && paneShown(p.id)) || (host.paneVisibility?.("file-browser").get() ?? false)
+		showing: () => anyShown("portal-overview", "files", "review", "terminal", "file-browser")
 	},
 	{
 		action: "view.toggleStatusbar",
@@ -296,7 +301,6 @@ function StatusbarProbe() {
 	return null;
 }
 var folded = [];
-var paneShown = (id) => host.paneVisibility?.(workspaceId(id)).get() ?? true;
 function fullscreen(on) {
 	if (!ctx.runAction) return;
 	if (on) {

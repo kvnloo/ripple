@@ -9,6 +9,7 @@ import { nodeTypes } from "../cards";
 import { strokePath } from "../cards/basic";
 import type { Card } from "@kvnloo/ripple-sync/model";
 import { buildNodes, canvasCards, dragMoves, type FlowNode } from "./nodes";
+import { useAppCards } from "../apps";
 
 export type CanvasApi = {
   createAt: (type: Card["type"], data: Record<string, unknown>, at?: { x: number; y: number }, extra?: Partial<Card>) => Card | undefined;
@@ -37,7 +38,8 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
   const cursor = useRef<{ x: number; y: number } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
 
-  const list = useMemo(() => canvasCards(room.cards(), phase), [room, ver, phase]);
+  const appCards = useAppCards(ctx.apps?.room);
+  const list = useMemo(() => [...canvasCards(room.cards(), phase), ...(appCards as unknown as Card[])], [room, ver, phase, appCards]);
   const cull = cullProp ?? list.length > 400;
   const nodes = useMemo(() => buildNodes(list, selected, overrides, cache.current, editingId), [list, selected, overrides, editingId]);
   const edges = useMemo<RFEdge[]>(() => docEdges.map((e) => ({
@@ -94,8 +96,15 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
   }, [selected, overrides]);
 
   const onNodeDragStop = useCallback<OnNodeDrag<FlowNode>>((_e, _n, dragged) => {
-    const moves = dragMoves(dragged.map((d) => ({ id: d.id, position: d.position, parentId: d.parentId })), room.cards());
-    tryRule(ctx, () => room.move(me, moves));
+    // app cards live in the room's `appCards` (anyone may move one; the host checks it)
+    const apps = ctx.apps?.room;
+    const isApp = (id: string) => !!apps?.card(id);
+    for (const d of dragged) {
+      const c = isApp(d.id) ? apps!.card(d.id)! : null;
+      if (c) tryRule(ctx, () => apps!.putCard({ ...c, x: Math.round(d.position.x), y: Math.round(d.position.y) }));
+    }
+    const moves = dragMoves(dragged.filter((d) => !isApp(d.id)).map((d) => ({ id: d.id, position: d.position, parentId: d.parentId })), room.cards());
+    if (moves.length) tryRule(ctx, () => room.move(me, moves));
     setOverrides(new Map());
   }, [ctx, room, me]);
 

@@ -14,7 +14,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
-    launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
+    // PW_CHROMIUM: an already-installed Chromium instead of Playwright's download
+    launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"], executablePath: process.env.PW_CHROMIUM || undefined },
   },
   webServer: [
     {

@@ -101,13 +101,55 @@ class SeenCalls:
             return True
 
 
+class Grants:
+    """The owner's yes per (room, app, tool), kept on disk so a Hermes restart does not ask again (Q6).
+
+    Scoped to one room: a new room asks again. Agent requests are never granted here (they ask every time).
+    Revoke by deleting ``app-grants.json`` in the plugin's state directory.
+    """
+
+    def __init__(self, path: Callable[[], Path]):
+        self._path = path
+        self._keys: Optional[set[tuple]] = None
+
+    def _load(self) -> set[tuple]:
+        if self._keys is None:
+            self._keys = set()
+            try:
+                data = json.loads(self._path().read_text())
+                for item in data if isinstance(data, list) else []:
+                    if isinstance(item, list) and len(item) == 3 and all(isinstance(x, str) for x in item):
+                        self._keys.add(tuple(item))
+            except (OSError, ValueError):
+                pass
+        return self._keys
+
+    def __contains__(self, key: tuple) -> bool:
+        return key in self._load()
+
+    def add(self, key: tuple) -> None:
+        keys = self._load()
+        if key in keys:
+            return
+        keys.add(key)
+        try:
+            path = self._path()
+            path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(sorted(list(k) for k in keys)))
+            tmp.chmod(0o600)
+            tmp.replace(path)
+        except OSError as exc:
+            logger.warning("hermes-ripple: cannot persist app grants (%s)", type(exc).__name__)
+
+
 class AppCalls:
     def __init__(self, service):
         self.service = service
         self.seen = SeenCalls(lambda: service.state_dir() / "seen-calls.json")
         self._queue: "queue.Queue[tuple]" = queue.Queue(MAX_QUEUE)
         self._pending: "OrderedDict[str, Pending]" = OrderedDict()
-        self._granted: set[tuple] = set()
+        self._granted = Grants(lambda: service.state_dir() / "app-grants.json")
         self._denied: dict[tuple, float] = {}
         self._lock = threading.Lock()
         self._worker: Optional[threading.Thread] = None
@@ -240,7 +282,7 @@ class AppCalls:
             else:
                 description = (f"Room {room_id}: {who} clicked {call['tool']} ({kind}) in your {published.title} "
                                f"({published.server}); it runs on this machine. Arguments: {args}. Approving allows "
-                               f"{call['tool']} from anyone in this room until Hermes restarts.")
+                               f"{call['tool']} from anyone in this room (kept on disk for this room).")
                 rule_key = f"hermes-ripple:app:{room_id}:{published.app}:{call['tool']}"
             try:
                 decision = approver.approve("ripple_app_call", description, rule_key)

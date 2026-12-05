@@ -12,6 +12,7 @@
  * same room the canvas shows. Pinch (two fingers closing, or ctrl+wheel out) or
  * the ⤢ button expands to the canvas.
  */
+import { appLine, useAppCards } from "../apps";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checksLabel, receiptLine, type Card, type Presence } from "@kvnloo/ripple-sync/model";
 import type { RoomStatus } from "@kvnloo/ripple-sync/transport";
@@ -56,6 +57,7 @@ export function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }: Doc
   const outcomes = useUi((s) => s.runOutcomes);
   const phase = meta.phase ?? "diverge";
   const cards = useMemo(() => dockCards(room.cards(), phase, focusId), [room, ver, phase, focusId]);
+  const appCards = useAppCards(boot.apps?.room);
   const agents = presences.filter((p) => p.kind === "agent");
   const fl = meta.finishLine;
 
@@ -159,7 +161,12 @@ export function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }: Doc
               {c.checks ? <span className="checks"> · {checksLabel(c.checks)}</span> : null}
             </li>
           ))}
-          {cards.length === 0 && <li className="empty">No cards yet</li>}
+          {appCards.map((c) => (
+            <li key={c.id} data-testid="dock-card" data-card-id={c.id} data-card-type="app" className="app">
+              <span className="type">app</span> <span className="line" data-testid="dock-app-line">{appLine(c)}</span>
+            </li>
+          ))}
+          {cards.length + appCards.length === 0 && <li className="empty">No cards yet</li>}
         </ol>
         {runs.map((r) => (
           <div key={r.id} className="ripple-run" data-testid="dock-run" data-run-id={r.id}>

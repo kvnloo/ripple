@@ -98,7 +98,10 @@ def export_html(kit: str, app: str, kind: str, *, esbuild: str = "", timeout: fl
         except subprocess.TimeoutExpired:
             raise CatalogError("the ephemeral-ui export timed out") from None
         if done.returncode != 0 or not out.is_file():
-            raise CatalogError("the ephemeral-ui export failed: " + (done.stderr.strip().splitlines() or ["?"])[-1][:200])
+            # the thrown error, not Node's version footer that ends every uncaught-exception trace
+            lines = [ln for ln in done.stderr.strip().splitlines() if ln.strip() and not ln.startswith("Node.js v")]
+            why = next((ln for ln in reversed(lines) if "Error" in ln), lines[-1] if lines else "?")
+            raise CatalogError("the ephemeral-ui export failed: " + why.strip()[:200])
         data = out.read_bytes()
     if len(data) > MAX_EXPORT_BYTES:
         raise CatalogError("the ephemeral-ui export is too large")

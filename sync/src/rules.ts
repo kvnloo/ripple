@@ -18,6 +18,7 @@ import type { LoroDoc } from 'loro-crdt'
 import {
   checkCardChange, checkContainerChange, checkEdgeChange, checkMetaChange, deepEqual, isObj,
   MAX_VISIBLE_GHOSTS_PER_AGENT, RuleViolation, type Author, type Card, type Edge,
+  APP_CALLS, APP_CARDS, checkCall, checkCard, type AppCall, type AppCard,
 } from './model'
 
 export { deepEqual }
@@ -92,4 +93,51 @@ export function checkAgentUpdate(doc: LoroDoc, update: Uint8Array, agent: AgentR
   if (!bc || !ac || !be || !ae) return { ok: false, reason: 'cards/edges must be maps' }
   const reason = checkCards(bc, ac, agent) ?? checkEdges(be, ae, agent)
   return reason ? { ok: false, reason } : { ok: true, fork }
+}
+
+// ---------------------------------------------------------------- app cards and calls (CONTRACT v2, docs/APPS.md §3)
+const APP_CONTAINERS = new Set<string>([APP_CARDS, APP_CALLS])
+
+/** Does importing `update` change `appCards` or `appCalls`? (Peers drop such updates unless the host signed them.) */
+export function touchesApps(doc: LoroDoc, update: Uint8Array): boolean {
+  const before = doc.toJSON() as J
+  const fork = doc.fork()
+  try { fork.import(update) } catch { return false } // malformed: the normal import path drops it
+  const after = fork.toJSON() as J
+  return [...APP_CONTAINERS].some((k) => !deepEqual(before[k], after[k]))
+}
+
+/**
+ * Host: one human's app write (`appup`). Only `appCards`/`appCalls` may change, nothing is deleted, and
+ * every changed card and call passes the v2 rules with `writer` = the peer whose key signed the update.
+ */
+export function checkAppUpdate(doc: LoroDoc, update: Uint8Array, writer: string): RuleResult {
+  if (update.byteLength > MAX_AGENT_UPDATE_BYTES) return { ok: false, reason: 'update too large' }
+  const before = doc.toJSON() as J
+  const fork = doc.fork()
+  try {
+    if (fork.import(update).pending) return { ok: false, reason: 'update depends on history the host does not have' }
+  } catch (e) {
+    return { ok: false, reason: `malformed update: ${String(e).slice(0, 120)}` }
+  }
+  const after = fork.toJSON() as J
+  for (const k of changedKeys(before, after)) if (!APP_CONTAINERS.has(k)) return { ok: false, reason: `an app write may not change "${k}"` }
+  const asObj = (v: unknown) => (v === undefined ? {} : isObj(v) ? v : null)
+  const bc = asObj(before[APP_CARDS]), ac = asObj(after[APP_CARDS]), bl = asObj(before[APP_CALLS]), al = asObj(after[APP_CALLS])
+  if (!bc || !ac || !bl || !al) return { ok: false, reason: 'appCards/appCalls must be maps' }
+  for (const id of changedKeys(bc, ac)) {
+    const next = ac[id] as AppCard | undefined
+    if (!isObj(next)) return { ok: false, reason: `app card ${id}: cards are not deleted` }
+    if (next.id !== id) return { ok: false, reason: `app card ${id}: id field must equal its key` }
+    const v = checkCard(bc[id] as AppCard | undefined, next, writer)
+    if (!v.ok) return { ok: false, reason: `app card ${id}: ${v.why}` }
+  }
+  for (const id of changedKeys(bl, al)) {
+    const next = al[id] as AppCall | undefined
+    if (!isObj(next)) return { ok: false, reason: `call ${id}: calls are not deleted` }
+    if (next.id !== id) return { ok: false, reason: `call ${id}: id field must equal its key` }
+    const v = checkCall(bl[id] as AppCall | undefined, next, writer, ac[String(next.cardId)] as AppCard | undefined)
+    if (!v.ok) return { ok: false, reason: `call ${id}: ${v.why}` }
+  }
+  return { ok: true, fork }
 }

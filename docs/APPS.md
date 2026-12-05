@@ -102,8 +102,9 @@ Everything is decided on the owner's machine from **local** state; the room only
 4. **Decision**:
    - `readOnlyHint` tools of an app shared with `auto_read_only: true` run at once (human callers only).
    - Everything else asks the owner **once per tool per room** through Hermes's approval path. Yes holds for
-     that tool in that room until Hermes restarts; no declines that call, every call waiting behind it for the
-     same tool, and new ones for 60 s.
+     that tool in that room, across Hermes restarts (`app-grants.json` in the plugin state dir; delete it to
+     revoke; a new room asks again). No declines that call, every call waiting behind it for the same tool,
+     and new ones for 60 s.
    - A call an **agent** asked for (`app_request`, `source: agent:…`) asks every time, approves only that call,
      and never uses the auto-allow or an earlier yes.
 5. **Showing** an app (`ripple_show`) runs its UI tool on the owner's machine: read-only tools need no prompt,
@@ -150,12 +151,31 @@ Everything is decided on the owner's machine from **local** state; the room only
   on the machine named in the header (e2e: the dock's click logs on A's server).
 - `app_result` is mirrored to every v2 connection of the owner, so the dock shows outcomes even without the
   canvas page in front.
+- **Two people.** `hermes ripple open` prints `hermes ripple join <link>`. The friend's `join` opens that room
+  on the friend's own canvas and sandbox origins, with the friend's own Hermes. Only the link's relays and
+  secret are kept, and the secret is never printed. Each machine's page links only to its own bridge, so a
+  click anywhere runs on the card's owner. The phone dock joins through the `ripple-review` stage link
+  (`DASH-DOCK.txt`) and shows `<app> · <tool> · runs on: <machine>`.
+- **Ephemeral-ui intents from peers (Q7).** A peer's intent goes peer-to-peer to the card owner's page over
+  `sync/` (`RoomSession.sendIntent`, ≤ 8 KiB, never written to the doc). The sender is the peerId its signed
+  hello proved, not anything in the payload. The owner's page forwards it to the owner's agent as untrusted
+  `peer_content` (`source: peer:<id>`). It is context for the agent, never an approval.
 
-## 8. What is a stand-in
+## 8. Room and canvas
 
-- **Canvas**: e2e runs on `apps-host/harness` (built into `plugin/web/`, served by `hermes ripple open`), not R1's
-  canvas. `origin/canvas/room` is not on `main`. Integration = register `AppCardNode` as node type `app` and
-  implement `AppRoom` over the Loro doc (`cards`, new `appCalls`, blob store).
-- **Room transport**: the loopback relay in `plugin/web.py` (self-declared peer ids, last-writer-wins) stands in
-  for `sync/`. Pages apply §2.1 to everything they receive. A real room needs the host-authoritative
-  check in `sync/` as well.
+- **Canvas**: the real Room canvas (`canvas/`) registers `AppCardNode` as node type `app`. `canvas/src/apps/appRoom.ts`
+  implements `AppRoom` over the Loro doc (`cards`, `appCalls`, blob store). `apps-host/harness` stays only for
+  the apps-host unit e2e.
+- **Room transport**: `sync/` applies §2.1 (`src/model/apps.ts`). Humans write app calls through `appup`,
+  unsigned app updates are dropped, and status changes must follow the call's chain. The loopback relay in
+  `plugin/web.py` is used only by the harness canvas.
+- **Proof**: `canvas/e2e/apps.spec.ts` (two owners plus a phone dock over canvas/ and sync/ with a real Nostr
+  relay, no harness). `canvas/e2e/two-host.mjs` runs the same room across two real machines over a tailnet `wss`
+  relay (header has the runbook).
+
+## 9. Out of scope
+
+- **Native GUI apps with no MCP App UI** (an app that is only a macOS/Linux window) cannot appear as cards.
+  An app is in scope when it exposes `_meta.ui` through the owner's Hermes MCP config or an opted-in local
+  server, or is an ephemeral-ui catalog kind. Streaming a native window would need a new capture-and-input
+  path with a different threat model.

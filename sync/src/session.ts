@@ -7,6 +7,9 @@
  *  doc      bytes + metadata {k: "u"|"snap", pub, sig}            Loro update / host snapshot, signed by a human key
  *  sync     JSON  {vv, reply}                                      version-vector anti-entropy (reconnect/resync)
  *  agentup  request: bytes + {cert, sig} -> {ok, reason?}          agent update, sent only to the host
+ *  appup    request: bytes + {pub, sig} -> {ok, reason?}           a human's app card / call write, only to the host
+ *                                                                 (v2 rules, docs/APPS.md §3; peers drop any other
+ *                                                                 update that changes appCards/appCalls)
  *  presence JSON  Presence                                         not in the doc
  *  blobq    request {sha} -> {has}                                 blob holder discovery
  *  blobc    request {sha, i} -> bytes                              one 64 KiB chunk
@@ -21,7 +24,7 @@ import {
 import { APP_ID, deriveRoomKeys, inviteLink, newSecret, parseInvite, type RoomKeys } from './invite'
 import type { Author, BlobRef, Presence } from './model'
 import { trysteroNet, type Json, type Net } from './net'
-import { checkAgentUpdate } from './rules'
+import { checkAgentUpdate, checkAppUpdate, touchesApps } from './rules'
 import { defaultStore, type KV } from './store'
 import type { AgentVerdict, BridgeClient, RoomStatus, RoomTransport } from './transport'
 import { fetchIceServers } from './turn'
@@ -58,6 +61,7 @@ type HelloMsg = { v: 0; tid: string; pub: string; host: boolean; agents: AgentCe
 const DOC_DOMAIN = 'hermes-room/doc/v0'
 const AGENT_DOMAIN = 'hermes-room/agent-update/v0'
 const HELLO_DOMAIN = 'hermes-room/hello/v0'
+const APP_DOMAIN = 'hermes-room/app-update/v0'
 
 const hostKey = (roomId: string) => `room/${roomId}/host`
 const pinKey = (roomId: string) => `room/${roomId}/pin`
@@ -205,6 +209,53 @@ export class RoomSession implements RoomTransport {
     return this.submitAgentUpdate(identity, fork.export({ mode: 'update', from: this.doc.oplogVersion() }))
   }
 
+  /**
+   * App cards and calls (docs/APPS.md §3): apply `fn` to a fork and send the delta to the host, which checks
+   * the v2 rules with this tab's peer as the writer. The local doc changes only when the host accepts.
+   */
+  async appCommit(fn: (doc: LoroDoc) => void): Promise<AgentVerdict> {
+    if (this.readOnly) return { ok: false, reason: 'host offline: room is read-only' }
+    const fork = this.doc.fork()
+    fn(fork)
+    fork.commit()
+    const update = fork.export({ mode: 'update', from: this.doc.oplogVersion() })
+    const sig = toB64u(await this.identity.sign(this.appBytes(update)))
+    const meta = { pub: this.identity.pub, sig } as unknown as Json
+    if (this.isHost) return (await this.onAppUpdate(update, meta)) as AgentVerdict
+    if (!this.hostTid) return { ok: false, reason: 'host offline: room is read-only' }
+    await this.sendChain
+    let r: AgentVerdict
+    try { r = (await this.ch.appup.request(update, { target: this.hostTid, metadata: meta, timeoutMs: 10_000 })) as AgentVerdict }
+    catch (e) { return { ok: false, reason: `host unreachable: ${String((e as Error)?.message ?? e)}` } }
+    if (r?.ok) this.safeImport(update)
+    return r?.ok ? { ok: true } : { ok: false, reason: String((r as { reason?: unknown })?.reason ?? 'rejected') }
+  }
+
+  private appBytes(update: Uint8Array) { return concatBytes(utf8(`${APP_DOMAIN}\n${this.roomId}\n`), update) }
+
+  /** Host: verify the human signature, then the v2 rules with the signer as the writer, then apply + relay. */
+  private async onAppUpdate(bytes: Uint8Array, m?: Json): Promise<Json> {
+    if (!this.isHost) return { ok: false, reason: 'not the host' }
+    const { pub, sig } = (m ?? {}) as { pub?: unknown; sig?: unknown }
+    if (!(bytes instanceof Uint8Array) || typeof pub !== 'string' || typeof sig !== 'string') return { ok: false, reason: 'malformed app update' }
+    if (!(await verify(pub, sig, this.appBytes(bytes)))) return { ok: false, reason: 'bad signature' }
+    const writer = peerIdFromPub(pub)
+    const res = checkAppUpdate(this.doc, bytes, writer)
+    if (!res.ok) {
+      this.appRejects.push({ writer, reason: res.reason, at: Date.now() })
+      this.appRejectCbs.forEach((cb) => cb({ writer, reason: res.reason, at: Date.now() }))
+      return { ok: false, reason: res.reason }
+    }
+    this.doc.import(bytes)
+    void this.broadcastUpdate(bytes)
+    return { ok: true }
+  }
+
+  /** Host only: app writes the host refused (who signed, which v2 rule). */
+  readonly appRejects: { writer: string; reason: string; at: number }[] = []
+  private appRejectCbs = new Set<(r: { writer: string; reason: string; at: number }) => void>()
+  onAppReject(cb: (r: { writer: string; reason: string; at: number }) => void) { this.appRejectCbs.add(cb); return () => { this.appRejectCbs.delete(cb) } }
+
   private setAgentPresence(agentPeerId: string, p: Partial<Presence>) {
     const prev = this.ownAgents.get(agentPeerId)
     const rec: Presence = {
@@ -257,6 +308,7 @@ export class RoomSession implements RoomTransport {
       sync: n.message<Json>('sync'),
       presence: n.message<Json>('presence'),
       agentup: n.request<Uint8Array, Json>('agentup'),
+      appup: n.request<Uint8Array, Json>('appup'),
       blobq: n.request<Json, Json>('blobq'),
       blobc: n.request<Json, Uint8Array>('blobc'),
     }
@@ -274,6 +326,7 @@ export class RoomSession implements RoomTransport {
     c.push(ch.sync.onMessage((d, from) => this.onSync(d, from)))
     c.push(ch.presence.onMessage((d, from) => this.onPresenceMsg(d, from)))
     c.push(ch.agentup.onRequest((d, _from, m) => this.onAgentUpdate(d, m)))
+    c.push(ch.appup.onRequest((d, _from, m) => this.onAppUpdate(d, m)))
     c.push(ch.blobq.onRequest(async (d) => ({ has: await this.blobs.has(String((d as { sha?: unknown })?.sha)) })))
     c.push(ch.blobc.onRequest(async (d) => {
       const { sha, i } = (d ?? {}) as { sha?: unknown; i?: unknown }
@@ -377,6 +430,11 @@ export class RoomSession implements RoomTransport {
       this.hostTid = from
       this.emitStatus()
       return
+    }
+    // App cards and calls change only through the host's `appup` check (docs/APPS.md §3): an update that
+    // touches them is imported only when the host signed it, i.e. after the host accepted it.
+    if (signer !== this.hostPeerId || this.isHost) {
+      if (touchesApps(this.doc, bytes)) { console.warn('[hermes-room] app write not via the host dropped', signer); return }
     }
     this.safeImport(bytes)
   }

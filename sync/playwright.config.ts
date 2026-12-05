@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-const PAGE_PORT = 4317
+const PAGE_PORT = 4417 // not 4317: that is the OTLP gRPC port a local OpenTelemetry collector holds
 const RELAY_PORT = 7447
 export default defineConfig({
   testDir: 'test/e2e',

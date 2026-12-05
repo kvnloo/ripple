@@ -182,8 +182,9 @@ class Site:
 class Relay:
     """A loopback stand-in for the room document: app cards, blobs and app calls, last-writer-wins.
 
-    Only the canvas origins may connect. It enforces nothing but sizes; each page applies the v2 rules (``apps-host/src/rules.ts``) to what it
-    receives, as canvas pages do with the Loro doc. Identities are self-declared: test/harness use only.
+    Only the canvas origins may connect. It enforces nothing but sizes and stamps each write with the writer's
+    peer id; each page applies the v2 rules (``apps-host/src/rules.ts``) to what it receives, as canvas pages
+    do with the Loro doc. Peer ids are self-declared at join: test/harness use only, not a room.
     """
 
     MAX_FRAME = 8 * 1024 * 1024
@@ -227,7 +228,7 @@ class Relay:
             self._thread.join(5)
 
     async def _handle(self, ws):
-        room = None
+        room, peer = None, ""
         try:
             async for raw in ws:
                 try:
@@ -238,6 +239,7 @@ class Relay:
                     continue
                 op = msg.get("op")
                 if op == "join" and isinstance(msg.get("room"), str) and room is None:
+                    peer = str(msg.get("peer", ""))[:64]
                     room = self.rooms.setdefault(msg["room"][:64], {"cards": {}, "calls": {}, "blobs": {},
                                                                      "peers": set()})
                     room["peers"].add(ws)
@@ -246,14 +248,15 @@ class Relay:
                     continue
                 if room is None:
                     continue
+                # Every write is stamped with its writer's peer id (self-declared at join: harness only).
                 if op == "card" and isinstance(msg.get("card"), dict) and isinstance(msg["card"].get("id"), str):
                     if len(room["cards"]) < self.MAX_ITEMS or msg["card"]["id"] in room["cards"]:
-                        room["cards"][msg["card"]["id"]] = msg["card"]
-                        await self._fan(room, ws, {"op": "card", "card": msg["card"]})
+                        room["cards"][msg["card"]["id"]] = {"from": peer, "card": msg["card"]}
+                        await self._fan(room, ws, {"op": "card", "card": msg["card"], "from": peer})
                 elif op == "call" and isinstance(msg.get("call"), dict) and isinstance(msg["call"].get("id"), str):
                     if len(room["calls"]) < self.MAX_ITEMS or msg["call"]["id"] in room["calls"]:
-                        room["calls"][msg["call"]["id"]] = msg["call"]
-                        await self._fan(room, ws, {"op": "call", "call": msg["call"]})
+                        room["calls"][msg["call"]["id"]] = {"from": peer, "call": msg["call"]}
+                        await self._fan(room, ws, {"op": "call", "call": msg["call"], "from": peer})
                 elif op == "blob_put" and isinstance(msg.get("sha256"), str) and isinstance(msg.get("b64"), str):
                     if len(room["blobs"]) < self.MAX_ITEMS:
                         room["blobs"][msg["sha256"]] = {"mime": str(msg.get("mime", ""))[:100], "b64": msg["b64"]}

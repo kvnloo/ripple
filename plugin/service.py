@@ -94,6 +94,9 @@ class RippleService(RoomService):
 
     def load_catalog(self) -> dict:
         path = str(self.config("ripple_catalog_path", "") or "")
+        kit = str(self.config("ripple_eui_path", "") or "")
+        if not path and kit:
+            path = str(Path(kit).expanduser() / "catalog" / "catalog.json")
         with self._catalog_lock:
             try:
                 mtime = Path(path).expanduser().stat().st_mtime if path else 0.0
@@ -176,11 +179,12 @@ class RippleService(RoomService):
         if self.shares.get(app) is None:
             raise ValueError(f"{app} is not shared. Only your owner can share it: add it (or eui:*) to "
                              "ripple_shared_apps.")
-        html = catalog.card_html(kind, fixture, str(data_catalog.get("version") or "")).encode("utf-8")
+        html = catalog.export_html(str(self.config("ripple_eui_path", "") or ""), catalog.card_app(kind, fixture),
+                                   kind["kind"], esbuild=str(self.config("ripple_esbuild", "") or ""))
         data = cards.app_card_data(
             title=str(args.get("title") or catalog.card_title(kind, fixture)), source="ephemeral-ui", html_ref={},
             ui={"csp": {}}, tool_input={}, tool_result=None, tools=[], runs_on=self.runs_on(room),
-            app={"id": app, "kind": kind["kind"], "fixture": str(fixture.get("id") or ""),
+            app={"id": app, "kind": kind["kind"], "fixture": str(fixture.get("id") or "")[:128],
                  "catalogVersion": str(data_catalog.get("version") or "")})
         card = self._publish(room, args, data, html, None)
         return {"ok": True, "cardId": card["id"], "state": "ghost", "fixture": data["app"]["fixture"]}

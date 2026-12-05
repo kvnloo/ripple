@@ -36,7 +36,9 @@ config_schema:
   ripple_owner_name: {type: str, default: "", description: "Your name as app cards show it."}
   ripple_shared_apps: {type: list, default: [], description: "Apps that may be shown in rooms. Entries: mcp:<server>, {app: mcp:<server>, auto_read_only: true, tools: [...]}, eui:<kind> or eui:*. Default: nothing is shared."}
   ripple_local_servers: {type: dict, default: {}, description: "Local MCP servers for Ripple only (same shape as mcp_servers). Hermes's own mcp_servers are always listed."}
-  ripple_catalog_path: {type: str, default: "", description: "Path to an ephemeral-ui catalog/catalog.json (a vendored, tagged copy)."}
+  ripple_eui_path: {type: str, default: "", description: "Your ephemeral-ui checkout (as RIPPLE_EUI for bin/ripple-cards): its catalog lists the cards and its tools/export-cards.mjs renders them. Needs Node.js."}
+  ripple_catalog_path: {type: str, default: "", description: "Another ephemeral-ui catalog/catalog.json to list (default: the one in ripple_eui_path)."}
+  ripple_esbuild: {type: str, default: "", description: "esbuild binary for the kit's export tool, if the kit has no node_modules (as ESBUILD for bin/ripple-cards)."}
   ripple_canvas_dir: {type: str, default: "", description: "Built canvas directory for hermes ripple open (default: the apps-host build next to this plugin)."}
   ripple_canvas_port: {type: int, default: 8798, description: "Loopback port hermes ripple open serves the canvas on."}
   ripple_sandbox_port: {type: int, default: 8799, description: "Loopback port of the app sandbox origin (must differ from the canvas port)."}

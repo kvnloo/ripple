@@ -15,7 +15,11 @@ export default defineConfig({
       "@ripple/web": fileURLToPath(new URL("../web", import.meta.url)),
     },
   },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    // index.html: the canvas (every pane frames it); app.html: the web app host around it (src/hosts/web.tsx)
+    rollupOptions: { input: { index: fileURLToPath(new URL("index.html", import.meta.url)), app: fileURLToPath(new URL("app.html", import.meta.url)) } },
+  },
   server: { port: 5173, strictPort: true, fs: { allow: [".."] } },
   preview: { port: 4173, strictPort: true },
   test: {

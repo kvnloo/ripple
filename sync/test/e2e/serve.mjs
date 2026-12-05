@@ -11,7 +11,9 @@ const TURN_PORT = Number(process.env.TURN_PORT ?? 3479)
 const hasTurn = spawnSync('which', ['turnserver']).status === 0
 if (hasTurn) {
   const t = spawn('turnserver', ['-n', '--listening-ip=127.0.0.1', '--relay-ip=127.0.0.1', `--listening-port=${TURN_PORT}`,
-    '--min-port=49160', '--max-port=49200', '--lt-cred-mech', '--user=hm:hm-test-pw', '--realm=hermes-room.test',
+    // Relay ports below every OS's ephemeral range (Linux 32768+, macOS 49152+), so the browsers' own
+    // UDP sockets never take them and a relay-only peer always gets its allocation.
+    `--min-port=${process.env.TURN_MIN ?? 30000}`, `--max-port=${process.env.TURN_MAX ?? 30999}`, '--lt-cred-mech', '--user=hm:hm-test-pw', '--realm=hermes-room.test',
     '--no-tls', '--no-cli', '--allow-loopback-peers', '--log-file=stdout', '--simple-log'], { stdio: ['ignore', 'pipe', 'pipe'] })
   t.stdout.on('data', (d) => { if (process.env.TURN_LOG) process.stdout.write(d) })
   process.on('exit', () => t.kill())

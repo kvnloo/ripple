@@ -1,6 +1,1346 @@
 import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CxI9IX4R.js";
-// ../sync/src/b64.ts
+// ../sync/src/model/apps.ts
+var TERMINAL = /* @__PURE__ */ new Set([
+	"ok",
+	"declined",
+	"error",
+	"expired"
+]);
+/** Room doc containers (LoroMap, one JSON value per id, last writer wins). Written only through the host. */
+var APP_CARDS = "appCards";
+var APP_CALLS = "appCalls";
+var ORDER = {
+	pending: 0,
+	pending_approval: 1,
+	running: 2,
+	ok: 3,
+	declined: 3,
+	error: 3,
+	expired: 3
+};
+var ID = /^[A-Za-z0-9_-]{16,64}$/;
+var TOOL = /^[A-Za-z0-9_.:/-]{1,128}$/;
+function ownerOf(card) {
+	return card.data?.runsOn?.peerId || card.author.ownerPeerId || card.author.peerId;
+}
+var no$1 = (why) => ({
+	ok: false,
+	why
+});
+var yes = { ok: true };
+function checkCard(prev, next, writer) {
+	if (!next || next.type !== "app" || typeof next.id !== "string") return no$1("not an app card");
+	if (!prev) return ownerOf(next) === writer ? yes : no$1("only the machine that runs an app can put its card on the canvas");
+	if (ownerOf(prev) !== ownerOf(next)) return no$1("runsOn cannot change");
+	if (JSON.stringify(prev.data) !== JSON.stringify(next.data) && writer !== ownerOf(prev)) return no$1("only the app's owner changes its card data");
+	if (prev.author.peerId !== next.author.peerId) return no$1("author cannot change");
+	if (prev.state === "live" && next.state === "ghost") return no$1("a placed card does not go back to the tray");
+	return yes;
+}
+function checkCall(prev, next, writer, card) {
+	if (!next || !ID.test(next.id) || !TOOL.test(next.tool)) return no$1("malformed call");
+	if (!card) return no$1("unknown card");
+	if (!prev) {
+		if (next.status !== "pending" || next.result !== void 0) return no$1("a new call is pending with no result");
+		if (!(next.by?.peerId === writer || next.by?.ownerPeerId === writer)) return no$1("a call is requested by its own caller");
+		if (JSON.stringify(next.arguments ?? {}).length > 65536) return no$1("arguments too large");
+		return yes;
+	}
+	if (writer !== ownerOf(card)) return no$1("only the app's owner answers a call");
+	for (const k of [
+		"cardId",
+		"tool",
+		"at"
+	]) if (prev[k] !== next[k]) return no$1(`${k} cannot change`);
+	if (JSON.stringify(prev.arguments) !== JSON.stringify(next.arguments) || prev.by.peerId !== next.by.peerId) return no$1("request cannot change");
+	if (TERMINAL.has(prev.status)) return no$1("call already finished");
+	if (ORDER[next.status] < ORDER[prev.status]) return no$1("status cannot go back");
+	return yes;
+}
+function newCallId() {
+	const b = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(18));
+	return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+// ../src/review/cards.ts
+var import_react = /* @__PURE__ */ __toESM$1(require_react(), 1);
 var import_client = require_client();
+/**
+* ephemeral-ui cards hosted inside Ripple.
+*
+* An agent drops a self-contained ephemeral-ui export (`tools/export-cards.mjs` in the kit) into
+* `<session>/cards/<doc>.html`. Ripple shows it in a sandboxed iframe (opaque origin, no network)
+* beside the review stage. The kit's cards already mirror their events to the parent frame:
+*
+*   { type: "eui:ready",  cards, failed }                       once, after every card mounted
+*   { type: "eui:intent", detail: { v:0, kind, app, action, label, ids:["type:id"…], entities, text?, at } }
+*   { type: "eui:size",   height }                              Ripple's own injected reporter
+*
+* This module is the boundary: messages arrive as `unknown` from a frame we do not trust, and
+* leave as a typed `card_intent` payload plus one agent-queue line. A card intent is context for
+* the agent, never an approval: `authority` is always "none", whatever the card's action says.
+*/
+var DOC_RE = /^[A-Za-z0-9][\w.-]{0,95}\.html$/;
+var TOKEN_RE = /^[\w.:@#/-]{1,64}$/;
+var ID_RE = /^[\w.:\-@#/ ]{1,160}$/;
+var LIMITS = {
+	ids: 24,
+	label: 500,
+	text: 2e3,
+	entityTypes: 16,
+	html: 2097152
+};
+var isDocName = (v) => typeof v === "string" && DOC_RE.test(v) && !v.includes("..");
+var tok = (v) => typeof v === "string" && TOKEN_RE.test(v) ? v : null;
+var clip = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]+/g, " ").trim().slice(0, n) : "";
+/** Typed ids → the kit's "type:id" list; unsafe ids are dropped (same rule as the kit's idsOf). */
+function idsFrom(entities) {
+	const out = [];
+	for (const [t, list] of Object.entries(entities)) for (const id of list) out.push(`${t}:${id}`);
+	return [...new Set(out)].slice(0, LIMITS.ids);
+}
+function parseEntities(raw) {
+	const out = {};
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+	for (const [t, v] of Object.entries(raw).slice(0, LIMITS.entityTypes)) {
+		if (!TOKEN_RE.test(t)) continue;
+		const list = [].concat(v).filter((x) => (typeof x === "string" || typeof x === "number") && ID_RE.test(String(x))).map(String);
+		if (list.length) out[t] = [...new Set(list)].slice(0, LIMITS.ids);
+	}
+	return out;
+}
+/** Boundary parser for a postMessage from a card frame. Anything else returns null. */
+function parseEuiMessage(raw) {
+	if (!raw || typeof raw !== "object") return null;
+	const m = raw;
+	if (m.type === "eui:ready") {
+		const cards = Number(m.cards), failed = Number(m.failed);
+		if (!Number.isInteger(cards) || !Number.isInteger(failed) || cards < 0 || failed < 0 || cards > 500 || failed > 500) return null;
+		return {
+			type: "ready",
+			cards,
+			failed
+		};
+	}
+	if (m.type === "eui:size") {
+		const h = Number(m.height);
+		return Number.isFinite(h) && h > 0 ? {
+			type: "size",
+			height: Math.min(6e3, Math.max(80, Math.round(h)))
+		} : null;
+	}
+	if (m.type !== "eui:intent" || !m.detail || typeof m.detail !== "object") return null;
+	const d = m.detail;
+	const kind = tok(d.kind), app = tok(d.app), action = tok(d.action);
+	if (!kind || !app || !action) return null;
+	const label = clip(d.label, LIMITS.label);
+	if (!label) return null;
+	const entities = parseEntities(d.entities);
+	let ids = idsFrom(entities);
+	if (!ids.length && Array.isArray(d.ids)) ids = [...new Set(d.ids.filter((s) => typeof s === "string" && s.includes(":") && ID_RE.test(s)))].slice(0, LIMITS.ids);
+	const text = clip(d.text, LIMITS.text);
+	const at = typeof d.at === "number" && Number.isFinite(d.at) ? d.at : null;
+	return {
+		type: "intent",
+		detail: {
+			v: 0,
+			kind,
+			app,
+			action,
+			label,
+			ids,
+			entities,
+			...text ? { text } : {},
+			at
+		}
+	};
+}
+/**
+* Host-side size reporter, appended to each served export: an opaque-origin frame cannot be
+* measured by its parent, so the document reports its own height. No kit change needed.
+*/
+var SIZE_REPORTER = "<script>(()=>{if(parent===window)return;let l=0;const s=()=>{const h=Math.ceil(document.documentElement.scrollHeight);if(Math.abs(h-l)>2){l=h;parent.postMessage({type:\"eui:size\",height:h},\"*\")}};new ResizeObserver(s).observe(document.documentElement);addEventListener(\"load\",s);s()})()<\/script>";
+function withSizeReporter(html) {
+	const i = html.toLowerCase().lastIndexOf("</body>");
+	return i < 0 ? html + SIZE_REPORTER : html.slice(0, i) + SIZE_REPORTER + html.slice(i);
+}
+// ../apps-host/src/csp.ts
+var KEYS = [
+	"connectDomains",
+	"resourceDomains",
+	"frameDomains",
+	"baseUriDomains"
+];
+var MAX_DOMAINS = 32;
+var LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+var DOMAIN = new RegExp(`^(?:(?:https|wss)://(?:\\*\\.)?${LABEL}(?:\\.${LABEL})*|(?:http|ws)://(?:localhost|127\\.0\\.0\\.1|\\[::1\\]))(?::[0-9]{1,5})?$`);
+function cleanDomains(value) {
+	if (!Array.isArray(value)) return [];
+	const out = [];
+	for (const item of value) {
+		if (typeof item !== "string" || item.length > 253) continue;
+		const d = item.toLowerCase();
+		if (DOMAIN.test(d) && !out.includes(d)) out.push(d);
+	}
+	return out.slice(0, MAX_DOMAINS);
+}
+function cleanCsp(meta) {
+	const m = meta && typeof meta === "object" && !Array.isArray(meta) ? meta : {};
+	const out = {};
+	for (const k of KEYS) {
+		const v = cleanDomains(m[k]);
+		if (v.length) out[k] = v;
+	}
+	return out;
+}
+/** Origins a View may reach over the network, for the card header ("network: …"). */
+function networkOrigins(meta) {
+	return cleanCsp(meta).connectDomains ?? [];
+}
+// ../apps-host/src/jsonrpc.ts
+var ERR = {
+	parse: -32700,
+	invalidRequest: -32600,
+	methodNotFound: -32601,
+	invalidParams: -32602,
+	internal: -32603,
+	denied: -32e3,
+	declined: -32001
+};
+var METHOD = /^[A-Za-z][\w/.-]{0,99}$/;
+function isId(v) {
+	return typeof v === "string" && v.length <= 128 || typeof v === "number" && Number.isSafeInteger(v);
+}
+function isParams(v) {
+	return v === void 0 || typeof v === "object" && v !== null && !Array.isArray(v);
+}
+/** Anything that is not a well-formed JSON-RPC 2.0 message returns null (and is dropped). */
+function parseInbound(raw) {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const m = raw;
+	if (m.jsonrpc !== "2.0") return null;
+	if (typeof m.method === "string") {
+		if (!METHOD.test(m.method) || !isParams(m.params)) return null;
+		const params = m.params;
+		if ("id" in m) return isId(m.id) ? {
+			kind: "request",
+			msg: {
+				jsonrpc: "2.0",
+				id: m.id,
+				method: m.method,
+				params
+			}
+		} : null;
+		return {
+			kind: "notification",
+			msg: {
+				jsonrpc: "2.0",
+				method: m.method,
+				params
+			}
+		};
+	}
+	if (isId(m.id) && ("result" in m || "error" in m)) return {
+		kind: "response",
+		msg: m
+	};
+	return null;
+}
+var ok = (id, result) => ({
+	jsonrpc: "2.0",
+	id,
+	result
+});
+var fail$1 = (id, code, message) => ({
+	jsonrpc: "2.0",
+	id,
+	error: {
+		code,
+		message
+	}
+});
+var note = (method, params = {}) => ({
+	jsonrpc: "2.0",
+	method,
+	params
+});
+// ../apps-host/src/host.ts
+/**
+* A spec-compliant MCP Apps host for one View (SEP-1865, 2026-01-26), with no framework.
+*
+* The View runs behind a sandbox proxy on a *different origin* (`sandboxOrigin`). Everything it sends is
+* untrusted: messages are accepted only from that proxy's window and origin, parsed by `parseInbound`, and
+* answered only for the methods below. `tools/call` never reaches an MCP server from here: it goes to
+* `onToolCall`, which (in Ripple) writes a call into the room for the machine that runs the app.
+*
+* ephemeral-ui cards are not MCP Apps: they speak the kit's `eui:*` messages, parsed by the same boundary
+* parser Ripple's review surface uses (`src/review/cards.ts`), with the same injected size reporter.
+*/
+var PROTOCOL_VERSION = "2026-01-26";
+var HOST_INFO = {
+	name: "ripple",
+	version: "0.1.0"
+};
+var MAX_HEIGHT = 2400;
+var DeclinedError = class extends Error {};
+var AppView = class {
+	opts;
+	frame;
+	initialized = false;
+	torn = false;
+	nextId = 1;
+	waiting = /* @__PURE__ */ new Map();
+	lastResult;
+	csp;
+	listener = (e) => this.receive(e);
+	constructor(container, opts) {
+		this.opts = opts;
+		if (new URL(opts.sandboxOrigin).origin === location.origin) throw new Error("the app sandbox must be a different origin");
+		this.csp = cleanCsp(opts.csp);
+		const src = new URL("/sandbox.html", opts.sandboxOrigin);
+		src.searchParams.set("csp", JSON.stringify(this.csp));
+		src.searchParams.set("host", location.origin);
+		const frame = document.createElement("iframe");
+		frame.setAttribute("sandbox", "allow-scripts allow-same-origin");
+		frame.setAttribute("referrerpolicy", "no-referrer");
+		frame.className = "ripple-app-frame nodrag nowheel";
+		frame.title = "app";
+		frame.src = src.toString();
+		this.frame = frame;
+		window.addEventListener("message", this.listener);
+		container.appendChild(frame);
+	}
+	/** The card's latest result (from the room): every device's View shows the same state. */
+	setToolResult(result) {
+		if (!result || JSON.stringify(result) === JSON.stringify(this.lastResult)) return;
+		this.lastResult = result;
+		if (this.initialized) this.post(note("ui/notifications/tool-result", result));
+	}
+	async teardown() {
+		if (this.torn) return;
+		this.torn = true;
+		if (this.initialized && this.opts.kind === "mcp") {
+			const id = `teardown-${this.nextId++}`;
+			await Promise.race([new Promise((r) => {
+				this.waiting.set(id, r);
+				this.post({
+					jsonrpc: "2.0",
+					id,
+					method: "ui/resource-teardown",
+					params: {}
+				});
+			}), new Promise((r) => setTimeout(r, 500))]);
+		}
+		window.removeEventListener("message", this.listener);
+		this.frame.remove();
+	}
+	post(message) {
+		this.frame.contentWindow?.postMessage(message, this.opts.sandboxOrigin);
+	}
+	receive(event) {
+		if (event.source !== this.frame.contentWindow || event.origin !== new URL(this.opts.sandboxOrigin).origin) return;
+		const raw = event.data;
+		if (raw && raw.method === "ui/notifications/sandbox-proxy-ready") {
+			const html = this.opts.kind === "ephemeral-ui" ? withSizeReporter(this.opts.html) : this.opts.html;
+			this.post(note("ui/notifications/sandbox-resource-ready", {
+				html,
+				csp: this.csp
+			}));
+			return;
+		}
+		if (this.opts.kind === "ephemeral-ui") return this.receiveEui(raw);
+		const msg = parseInbound(raw);
+		if (!msg) return;
+		if (msg.kind === "response") {
+			const done = this.waiting.get(msg.msg.id);
+			if (done) {
+				this.waiting.delete(msg.msg.id);
+				done(msg.msg.result);
+			}
+			return;
+		}
+		if (msg.kind === "notification") return this.notification(msg.msg.method, msg.msg.params ?? {});
+		this.request(msg.msg.id, msg.msg.method, msg.msg.params ?? {});
+	}
+	receiveEui(raw) {
+		const m = parseEuiMessage(raw);
+		if (!m) return;
+		if (m.type === "size") this.opts.onSize?.(Math.min(m.height, MAX_HEIGHT));
+		else if (m.type === "ready") {
+			this.initialized = true;
+			this.opts.onReady?.();
+		} else this.opts.onIntent?.(m.detail);
+	}
+	notification(method, params) {
+		switch (method) {
+			case "ui/notifications/initialized":
+				if (this.initialized) return;
+				this.initialized = true;
+				this.post(note("ui/notifications/tool-input", { arguments: this.opts.toolInput ?? {} }));
+				if (this.opts.toolResult) this.setToolResultNow(this.opts.toolResult);
+				this.opts.onReady?.();
+				return;
+			case "ui/notifications/size-changed": {
+				const h = Number(params.height);
+				if (Number.isFinite(h) && h > 0) this.opts.onSize?.(Math.min(Math.round(h), MAX_HEIGHT));
+				return;
+			}
+			case "notifications/message":
+				this.opts.onLog?.({
+					level: String(params.level ?? "info").slice(0, 16),
+					data: params.data
+				});
+				return;
+			default: return;
+		}
+	}
+	setToolResultNow(result) {
+		this.lastResult = result;
+		this.post(note("ui/notifications/tool-result", result));
+	}
+	async request(id, method, params) {
+		switch (method) {
+			case "ui/initialize": return this.post(ok(id, {
+				protocolVersion: PROTOCOL_VERSION,
+				hostInfo: HOST_INFO,
+				hostCapabilities: {
+					serverTools: {},
+					logging: {},
+					sandbox: { csp: this.csp }
+				},
+				hostContext: {
+					theme: this.opts.theme ?? "dark",
+					displayMode: "inline",
+					availableDisplayModes: ["inline"],
+					platform: this.opts.platform ?? "web",
+					containerDimensions: {
+						width: this.opts.width ?? 400,
+						maxHeight: MAX_HEIGHT
+					},
+					locale: navigator.language,
+					...this.opts.toolName ? { toolInfo: { tool: {
+						name: this.opts.toolName,
+						inputSchema: { type: "object" }
+					} } } : {}
+				}
+			}));
+			case "ping": return this.post(ok(id, {}));
+			case "ui/request-display-mode": return this.post(ok(id, { mode: "inline" }));
+			case "tools/call": {
+				if (!this.initialized) return this.post(fail$1(id, ERR.invalidRequest, "not initialized"));
+				const name = params.name;
+				const args = params.arguments ?? {};
+				if (typeof name !== "string" || typeof args !== "object" || args === null || Array.isArray(args)) return this.post(fail$1(id, ERR.invalidParams, "tools/call needs name and an arguments object"));
+				if (!this.opts.tools.some((t) => t.name === name)) return this.post(fail$1(id, ERR.denied, `${name} is not a tool this app may call here`));
+				try {
+					const result = await this.opts.onToolCall(name, args);
+					if (!this.torn) this.post(ok(id, result));
+				} catch (err) {
+					if (this.torn) return;
+					if (err instanceof DeclinedError) this.post(fail$1(id, ERR.declined, `declined: ${err.message}`));
+					else this.post(fail$1(id, ERR.internal, err instanceof Error ? err.message.slice(0, 300) : "failed"));
+				}
+				return;
+			}
+			default: return this.post(fail$1(id, ERR.methodNotFound, `${method.slice(0, 60)} is not supported by Ripple`));
+		}
+	}
+};
+// ../apps-host/src/calls.ts
+/**
+* Proxied app calls over the room (docs/APPS.md §3-§4).
+*
+* - `requestCall`: any device, any person. A View's `tools/call` becomes a `pending` AppCall in the room,
+*   and the promise settles when the machine that runs the app writes a terminal status.
+* - `OwnerLink`: only the owner's canvas page. It holds the owner's bridge connection (CONTRACT v1/v2 over
+*   loopback WebSocket): `app` messages put the owner's cards on the canvas, pending calls for those cards go
+*   to the bridge inside the untrusted envelope, and `app_result`s are written back to the room. Nothing here
+*   decides whether a call runs: the bridge does, from local state, after the owner's policy.
+*/
+var CALL_TIMEOUT_MS = 6e5;
+function authorOf(viewer) {
+	return {
+		peerId: viewer.peerId,
+		ownerPeerId: viewer.ownerPeerId,
+		kind: "human",
+		name: viewer.name,
+		device: viewer.device
+	};
+}
+function requestCall(room, card, tool, args, by = authorOf(room.viewer), extra = {}) {
+	const call = {
+		id: newCallId(),
+		cardId: card.id,
+		tool,
+		arguments: args,
+		at: Date.now(),
+		by,
+		status: "pending",
+		...extra
+	};
+	const verdict = checkCall(void 0, call, room.viewer.peerId, card);
+	let off = () => {};
+	const promise = new Promise((resolve, reject) => {
+		if (!verdict.ok) return reject(new Error(verdict.why));
+		const timer = setTimeout(() => {
+			off();
+			reject(/* @__PURE__ */ new Error("no answer from the app's machine"));
+		}, CALL_TIMEOUT_MS);
+		const settle = (c) => {
+			if (c.id !== call.id || !TERMINAL.has(c.status)) return;
+			clearTimeout(timer);
+			off();
+			if (c.status === "ok") resolve(c.result ?? {});
+			else if (c.status === "declined") reject(new DeclinedError(c.error || "declined by the owner"));
+			else reject(new Error(c.error || c.status));
+		};
+		off = room.onCall(settle);
+		room.putCall(call);
+	});
+	return Object.assign(promise, { callId: call.id });
+}
+/** The owner's page ↔ the owner's Hermes bridge. One per owner device; only role "room" forwards calls. */
+var OwnerLink = class {
+	room;
+	opts;
+	ws = null;
+	token = "";
+	forwarded = /* @__PURE__ */ new Set();
+	offs = [];
+	status = "connecting";
+	constructor(room, opts) {
+		this.room = room;
+		this.opts = opts;
+	}
+	start() {
+		const ws = new (this.opts.WebSocketImpl ?? WebSocket)(this.opts.bridgeUrl);
+		this.ws = ws;
+		ws.onopen = () => {
+			this.raw({
+				v: 2,
+				type: "hello",
+				roomId: this.opts.roomId,
+				peerId: this.room.viewer.peerId,
+				origin: location.origin,
+				shell: this.opts.shell ?? "own",
+				role: this.room.viewer.role
+			});
+			this.setStatus("waiting_consent");
+		};
+		ws.onmessage = (e) => {
+			try {
+				this.receive(JSON.parse(String(e.data)));
+			} catch {}
+		};
+		ws.onclose = () => this.setStatus(this.status === "denied" ? "denied" : "closed");
+		this.offs.push(this.room.onCall((c) => this.maybeForward(c)));
+	}
+	stop() {
+		this.offs.forEach((f) => f());
+		this.ws?.close();
+	}
+	setStatus(s) {
+		this.status = s;
+		this.opts.onStatus?.(s);
+	}
+	raw(body) {
+		if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(body));
+	}
+	send(body) {
+		this.raw({
+			v: 2,
+			token: this.token,
+			...body
+		});
+	}
+	mine(card) {
+		return !!card && ownerOf(card) === this.room.viewer.ownerPeerId;
+	}
+	/** A pending call for one of this owner's cards goes to the owner's bridge, once, from the canvas device. */
+	maybeForward(call) {
+		if (this.status !== "granted" || this.room.viewer.role !== "room") return;
+		if (call.status !== "pending" || this.forwarded.has(call.id)) return;
+		const card = this.room.card(call.cardId);
+		if (!this.mine(card)) return;
+		this.forwarded.add(call.id);
+		const by = call.by ?? {};
+		const self = by.ownerPeerId === this.room.viewer.ownerPeerId && by.kind !== "agent";
+		const source = by.kind === "agent" ? `agent:${by.ownerPeerId ?? by.peerId}` : self ? "self" : `peer:${by.peerId}`;
+		const author = {
+			peerId: String(by.peerId),
+			kind: by.kind === "agent" ? "agent" : "human",
+			name: String(by.name ?? "").slice(0, 200),
+			...by.ownerPeerId ? { ownerPeerId: String(by.ownerPeerId) } : {}
+		};
+		const request = {
+			id: call.id,
+			cardId: call.cardId,
+			tool: call.tool,
+			arguments: call.arguments ?? {},
+			at: call.at,
+			by: author
+		};
+		this.send({
+			type: "app_call",
+			envelope: {
+				untrusted: true,
+				source,
+				call: request
+			}
+		});
+	}
+	/**
+	* Q7: an ephemeral-ui intent from inside one of this owner's cards (raised on any device, by `fromPeerId`) reaches
+	* the owner's agent as untrusted `peer_content`: context it may act on, never an approval.
+	*/
+	forwardIntent(cardId, fromPeerId, intent) {
+		const card = this.room.card(cardId);
+		if (this.status !== "granted" || this.room.viewer.role !== "room" || !this.mine(card)) return false;
+		if (!/^[A-Za-z0-9_.:\-]{1,128}$/.test(fromPeerId)) return false;
+		const self = fromPeerId === this.room.viewer.peerId;
+		const note = {
+			...card,
+			data: {
+				title: card.data.title,
+				app: card.data.app,
+				intent
+			}
+		};
+		this.send({
+			type: "peer_content",
+			envelope: {
+				untrusted: true,
+				source: `peer:${self ? "self" : fromPeerId}`,
+				cards: [note]
+			}
+		});
+		return true;
+	}
+	async receive(m) {
+		if (!m || typeof m !== "object" || typeof m.type !== "string") return;
+		switch (m.type) {
+			case "consent":
+				if (m.granted === true && typeof m.token === "string") {
+					this.token = m.token;
+					this.setStatus("granted");
+					for (const c of this.room.calls()) this.maybeForward(c);
+				} else this.setStatus("denied");
+				return;
+			case "app": return this.receiveApp(m);
+			case "app_result": return this.receiveResult(m);
+			case "app_request": return this.receiveRequest(m);
+			default: return;
+		}
+	}
+	async receiveApp(m) {
+		const card = m.card;
+		const blobs = m.blobs ?? {};
+		if (!card || card.type !== "app" || card.data?.runsOn?.peerId !== this.room.viewer.ownerPeerId) return;
+		for (const [sha, b64] of Object.entries(blobs)) {
+			const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+			if ((await this.room.putBlob(bytes, card.data.html.mime)).sha256 !== sha) return;
+		}
+		const prev = this.room.card(card.id);
+		this.room.putCard(prev ? {
+			...card,
+			x: prev.x,
+			y: prev.y,
+			w: prev.w,
+			h: prev.h,
+			state: prev.state === "live" ? "live" : card.state
+		} : card);
+	}
+	receiveResult(m) {
+		const prev = this.room.call(String(m.callId));
+		const card = this.room.card(String(m.cardId));
+		if (!prev || !this.mine(card) || prev.cardId !== card.id) return;
+		const next = {
+			...prev,
+			status: m.status,
+			updatedAt: Date.now(),
+			...m.result ? { result: m.result } : {},
+			...m.error ? { error: String(m.error) } : {}
+		};
+		if (!checkCall(prev, next, this.room.viewer.ownerPeerId, card).ok) return;
+		this.room.putCall(next);
+		if (next.status === "ok" && next.result) {
+			const summary = {
+				id: next.id,
+				tool: next.tool,
+				by: next.by.name,
+				status: next.status,
+				at: next.at
+			};
+			this.room.putCard({
+				...card,
+				rev: card.rev + 1,
+				data: {
+					...card.data,
+					toolResult: next.result,
+					calls: [...card.data.calls, summary].slice(-20)
+				}
+			});
+		}
+	}
+	/** This owner's agent asks another person's app card to run a tool: a request card the other owner approves. */
+	receiveRequest(m) {
+		const call = m.call;
+		const card = this.room.card(call?.cardId);
+		if (!call || !card || this.mine(card)) return;
+		const by = {
+			...call.by,
+			ownerPeerId: this.room.viewer.ownerPeerId
+		};
+		requestCall(this.room, card, call.tool, call.arguments ?? {}, by, { reason: String(m.reason ?? "").slice(0, 500) }).catch(() => {});
+	}
+};
+// ../apps-host/src/AppCardNode.tsx
+/**
+* The `app` card as a React component: the only thing the canvas imports from apps-host.
+*
+*   import { AppCardNode } from "@kvnloo/ripple-apps-host";
+*   nodeTypes.app = (props) => <AppCardNode card={props.data.card} room={appRoom} sandboxOrigin={cfg.sandboxOrigin} />;
+*
+* It renders on whichever device is looking (canvas or dock) and never executes anything: a click inside
+* the View becomes a call in the room for the machine in the header ("runs on: …").
+*/
+var import_jsx_runtime = require_jsx_runtime();
+function useCalls(room, cardId) {
+	const cache = (0, import_react.useRef)({
+		key: "",
+		list: []
+	});
+	return (0, import_react.useSyncExternalStore)(room.onChange.bind(room), () => {
+		const list = room.calls().filter((c) => c.cardId === cardId).sort((a, b) => a.at - b.at).slice(-6);
+		const key = list.map((c) => `${c.id}:${c.status}`).join(",");
+		if (key !== cache.current.key) cache.current = {
+			key,
+			list
+		};
+		return cache.current.list;
+	});
+}
+function runsOnLabel(card) {
+	return `runs on: ${card.data.runsOn.machine || "unknown machine"}`;
+}
+function AppCardNode({ card, room, sandboxOrigin, onIntent }) {
+	const body = (0, import_react.useRef)(null);
+	const view = (0, import_react.useRef)(null);
+	const [height, setHeight] = (0, import_react.useState)(null);
+	const [error, setError] = (0, import_react.useState)("");
+	const [ready, setReady] = (0, import_react.useState)(false);
+	const calls = useCalls(room, card.id);
+	const d = card.data;
+	const live = card.state !== "ghost";
+	const owner = d.runsOn.peerId === room.viewer.ownerPeerId;
+	const net = networkOrigins(d.csp);
+	(0, import_react.useEffect)(() => {
+		if (!live || !body.current) return;
+		let cancelled = false;
+		const el = body.current;
+		room.getBlob(d.html).then((bytes) => {
+			if (cancelled) return;
+			view.current = new AppView(el, {
+				sandboxOrigin,
+				kind: d.source === "ephemeral-ui" ? "ephemeral-ui" : "mcp",
+				html: new TextDecoder().decode(bytes),
+				csp: d.csp,
+				tools: d.tools,
+				toolInput: d.toolInput,
+				toolResult: d.toolResult,
+				toolName: d.app.tool,
+				width: card.w,
+				platform: room.viewer.role === "dock" ? "mobile" : "web",
+				onToolCall: (name, args) => requestCall(room, room.card(card.id) ?? card, name, args),
+				onSize: (h) => setHeight(h),
+				onReady: () => setReady(true),
+				onIntent: (intent) => onIntent?.(card, intent)
+			});
+		}).catch((e) => setError(String(e?.message ?? e)));
+		return () => {
+			cancelled = true;
+			view.current?.teardown();
+			view.current = null;
+		};
+	}, [
+		live,
+		card.id,
+		d.html.sha256,
+		sandboxOrigin
+	]);
+	(0, import_react.useEffect)(() => {
+		view.current?.setToolResult(d.toolResult);
+	}, [d.toolResult]);
+	const place = () => room.putCard({
+		...card,
+		state: "live"
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "ripple-app-card",
+		"data-card-id": card.id,
+		"data-source": d.source,
+		"data-state": card.state,
+		"data-owner": owner ? "self" : "peer",
+		"data-view": ready ? "ready" : "loading",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ripple-app-head",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "ripple-app-title",
+						title: d.title,
+						children: d.title
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "ripple-app-runs-on",
+						title: `${d.runsOn.name ? d.runsOn.name + "'s machine" : "the owner's machine"}: every tool call runs there, after its owner's approval`,
+						children: runsOnLabel(card)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "ripple-app-net",
+						title: "network the app may reach (from its CSP)",
+						children: net.length ? `network: ${net.join(", ")}` : "network: none"
+					})
+				]
+			}),
+			live ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "ripple-app-body",
+				ref: body,
+				style: { height: height ?? card.h - 80 }
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "ripple-app-ghost",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: owner ? "Your agent put this app here." : `${d.runsOn.name || "Someone"}'s agent put this app here.` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: "ripple-app-place",
+					onClick: place,
+					children: "Place"
+				})]
+			}),
+			error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "ripple-app-error",
+				children: error
+			}),
+			calls.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+				className: "ripple-app-calls",
+				children: calls.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+					"data-call-id": c.id,
+					"data-tool": c.tool,
+					"data-status": c.status,
+					className: c.by.kind === "agent" ? "request" : "",
+					children: [
+						c.by.kind === "agent" ? "request · " : "",
+						c.by.name || "someone",
+						c.by.device ? ` (${c.by.device})` : "",
+						": ",
+						c.tool,
+						" · ",
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: c.status.replace("_", " ") }),
+						c.reason ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "why",
+							children: [" — ", c.reason]
+						}) : null,
+						c.error && c.status !== "ok" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "why",
+							children: [
+								" (",
+								c.error,
+								")"
+							]
+						}) : null
+					]
+				}, c.id))
+			})
+		]
+	});
+}
+// src/app/ctx.tsx
+var Ctx = (0, import_react.createContext)(null);
+function useRoom() {
+	const c = (0, import_react.useContext)(Ctx);
+	if (!c) throw new Error("no room context");
+	return c;
+}
+/** Version counter bumped on any card change; components read room.cards(). */
+function useCardsVersion(room) {
+	const ver = (0, import_react.useRef)(0);
+	const sub = (0, import_react.useMemo)(() => (cb) => room.subscribe((s) => {
+		if (s) {
+			ver.current++;
+			cb();
+		}
+	}), [room]);
+	return (0, import_react.useSyncExternalStore)(sub, () => ver.current);
+}
+function useCard(id) {
+	const { room } = useRoom();
+	const sub = (0, import_react.useMemo)(() => (cb) => room.subscribe((s) => {
+		if (!s || id && s.has(id)) cb();
+	}), [room, id]);
+	return (0, import_react.useSyncExternalStore)(sub, () => id ? room.card(id) : void 0);
+}
+function useMeta(room) {
+	const [meta, setMeta] = (0, import_react.useState)(() => room.meta());
+	(0, import_react.useEffect)(() => room.subscribe((s) => {
+		if (!s) setMeta(room.meta());
+	}), [room]);
+	return meta;
+}
+function useDocLists(room) {
+	const [v, setV] = (0, import_react.useState)(0);
+	(0, import_react.useEffect)(() => room.subscribe((s) => {
+		if (!s) setV((x) => x + 1);
+	}), [room]);
+	return (0, import_react.useMemo)(() => ({
+		decisions: room.decisions(),
+		edges: room.edges()
+	}), [room, v]);
+}
+function useBlobUrl(ref) {
+	const { transport } = useRoom();
+	const [url, setUrl] = (0, import_react.useState)(null);
+	(0, import_react.useEffect)(() => {
+		if (!ref?.sha256) {
+			setUrl(null);
+			return;
+		}
+		let u = null;
+		let dead = false;
+		transport.getBlob(ref).then((bytes) => {
+			if (dead) return;
+			u = URL.createObjectURL(new Blob([bytes], { type: ref.mime }));
+			setUrl(u);
+		}).catch(() => setUrl(null));
+		return () => {
+			dead = true;
+			if (u) URL.revokeObjectURL(u);
+		};
+	}, [
+		ref?.sha256,
+		ref?.mime,
+		transport
+	]);
+	return url;
+}
+var textCache = /* @__PURE__ */ new Map();
+function useBlobText(ref) {
+	const { transport } = useRoom();
+	const [text, setText] = (0, import_react.useState)(() => ref ? textCache.get(ref.sha256) ?? null : null);
+	(0, import_react.useEffect)(() => {
+		if (!ref?.sha256) {
+			setText(null);
+			return;
+		}
+		const hit = textCache.get(ref.sha256);
+		if (hit !== void 0) {
+			setText(hit);
+			return;
+		}
+		let dead = false;
+		transport.getBlob(ref).then((b) => {
+			const s = new TextDecoder().decode(b);
+			textCache.set(ref.sha256, s);
+			if (!dead) setText(s);
+		}).catch(() => {});
+		return () => {
+			dead = true;
+		};
+	}, [ref?.sha256, transport]);
+	return text;
+}
+function timeAgo(ms, now = Date.now()) {
+	const s = Math.max(0, Math.round((now - ms) / 1e3));
+	if (s < 60) return `${s}s ago`;
+	if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+	if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+	return `${Math.floor(s / 86400)}d ago`;
+}
+function tryRule(ctx, fn) {
+	try {
+		return fn();
+	} catch (e) {
+		ctx.toast(e.message, "error");
+		return;
+	}
+}
+var CARD_TYPES = [
+	"sticky",
+	"text",
+	"stroke",
+	"frame",
+	"image",
+	"video",
+	"link",
+	"code",
+	"artifact",
+	"variant_set",
+	"receipt",
+	"poll",
+	"decision",
+	"echo"
+];
+var PHASES = [
+	"diverge",
+	"build",
+	"converge"
+];
+var RuleViolation = class extends Error {
+	code;
+	constructor(code, message) {
+		super(`${code}: ${message}`);
+		this.code = code;
+		this.name = "RuleViolation";
+	}
+};
+var fail = (code, msg) => {
+	throw new RuleViolation(code, msg);
+};
+var isObj$1 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Structural equality for JSON values (key order ignored: Loro `toJSON()` order differs per peer). */
+function deepEqual(a, b) {
+	if (a === b) return true;
+	if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
+	if (Array.isArray(a) !== Array.isArray(b)) return false;
+	if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => deepEqual(x, b[i]));
+	const ka = Object.keys(a), kb = Object.keys(b);
+	return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
+}
+/** An artifact may show "done" only when every check passed and there is at least one. */
+function isDone(checks) {
+	if (!checks) return false;
+	if (!(checks.total > 0) || checks.passed !== checks.total) return false;
+	if (checks.items && checks.items.length > 0) return checks.items.length === checks.total && checks.items.every((i) => i.ok);
+	return true;
+}
+/** Header label: never a percentage. */
+function checksLabel(checks) {
+	if (!checks || !(checks.total > 0)) return "checks 0/0";
+	if (isDone(checks)) return `done · checks ${checks.passed}/${checks.total}`;
+	return `checks ${checks.passed}/${checks.total}`;
+}
+function validateChecks(checks) {
+	const { passed, total, items } = checks;
+	if (!Number.isInteger(passed) || !Number.isInteger(total) || passed < 0 || total < 0 || passed > total) fail("bad_checks", `passed=${passed} total=${total}`);
+	if (items && items.length > 0) {
+		if (items.length !== total) fail("bad_checks", `items.length=${items.length} != total=${total}`);
+		const ok = items.filter((i) => i.ok).length;
+		if (ok !== passed) fail("bad_checks", `ok items=${ok} != passed=${passed}`);
+	}
+}
+function isAgent(a) {
+	return a.kind === "agent";
+}
+/** Ghosts of one agent that the tray shows: oldest first, at most 3. */
+/** Ids referenced by any variant_set: they render inside their set, not as separate cards. */
+function variantMembers(cards) {
+	const s = /* @__PURE__ */ new Set();
+	for (const c of cards) if (c.type === "variant_set") for (const id of c.data.variantIds ?? []) s.add(id);
+	return s;
+}
+function visibleGhosts(cards, agentPeerId) {
+	const list = [...cards];
+	const members = variantMembers(list);
+	const g = [];
+	for (const c of list) if (c.state === "ghost" && c.author.peerId === agentPeerId && !members.has(c.id)) g.push(c);
+	g.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+	return g.slice(0, 3);
+}
+/**
+* Ghosts that count toward the per-agent limit. A variant_set counts once: its three
+* variant cards are shown inside it (L1 reading, see CONTRACT-QUESTIONS-L1.md).
+*/
+function ghostCount(cards, agentPeerId) {
+	const list = [...cards];
+	const members = variantMembers(list);
+	let n = 0;
+	for (const c of list) if (c.state === "ghost" && c.author.peerId === agentPeerId && !members.has(c.id)) n++;
+	return n;
+}
+function validateShape(card) {
+	if (!card.id || typeof card.id !== "string") fail("bad_card", "missing id");
+	if (!CARD_TYPES.includes(card.type)) fail("bad_card", `unknown type ${card.type}`);
+	for (const k of [
+		"x",
+		"y",
+		"w",
+		"h"
+	]) if (typeof card[k] !== "number" || !Number.isFinite(card[k])) fail("bad_card", `${k} not finite`);
+	if (card.w <= 0 || card.h <= 0) fail("bad_card", "w/h must be > 0");
+	if (![
+		"ghost",
+		"live",
+		"folded"
+	].includes(card.state)) fail("bad_card", `bad state ${card.state}`);
+	if (card.checks) validateChecks(card.checks);
+}
+var IMMUTABLE = [
+	"id",
+	"type",
+	"createdAt"
+];
+/**
+* Validate one card change by `actor`. `before`/`after` undefined = create/delete.
+* `all` is every other card on the board (the board before the change on the page;
+* on the host, the board after the whole agent update minus this card, so a batch
+* of creates is counted against the ghost limit together).
+*
+* Agent actors (`kind: "agent"`) may: create ghosts authored by themselves (and, when
+* `actor.ownerPeerId` is set, by their owner's certificate), up to 3 counted ghosts;
+* edit, move or delete their own cards without changing state. Never edit, move or
+* delete anyone else's card (edits to human cards are patch proposals, §5).
+*/
+function checkCardChange(actor, before, after, all) {
+	const agent = isAgent(actor);
+	if (!before && !after) return;
+	if (!before && after) {
+		validateShape(after);
+		const au = after.author;
+		const ownerOk = !agent || actor.ownerPeerId === void 0 || au?.ownerPeerId === actor.ownerPeerId;
+		if (!au || au.peerId !== actor.peerId || au.kind !== actor.kind || !ownerOk) fail("author_mismatch", agent ? `author must be this agent (kind "agent", peerId ${actor.peerId}${actor.ownerPeerId ? `, ownerPeerId ${actor.ownerPeerId}` : ""})` : `card author ${au?.peerId} != actor ${actor.peerId}`);
+		if (agent) {
+			if (after.state !== "ghost") fail("agent_must_ghost", "agents create cards only as state \"ghost\"");
+			const list = [...all];
+			if (!variantMembers(list).has(after.id) && ghostCount(list, actor.peerId) >= 3) fail("ghost_limit", `agent ${actor.peerId} already has 3 ghost cards; max 3`);
+		}
+		return;
+	}
+	if (before && !after) {
+		if (agent && !ownedBy(before, actor)) fail("agent_delete_foreign", "agents may not delete cards they did not author");
+		return;
+	}
+	const b = before, a = after;
+	validateShape(a);
+	for (const k of IMMUTABLE) if (a[k] !== b[k]) fail("immutable_field", `${String(k)} is immutable`);
+	if (!deepEqual(a.author, b.author)) fail("immutable_field", "author is immutable");
+	if (agent) {
+		if (!ownedBy(b, actor)) {
+			if (a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h || a.parentId !== b.parentId) fail("agent_move_human", "agents never move human or other agents' cards");
+			fail("agent_edit_foreign", "agents may edit only cards they authored (send a patch proposal)");
+		}
+		if (a.state !== b.state) fail("agent_reveal", "agents may not change card state (Drop/fold is done by the page)");
+	}
+}
+var ownedBy = (c, actor) => c.author?.kind === "agent" && c.author.peerId === actor.peerId;
+/** Meta (finish line, phase, dropAt, host, title) is human-only. */
+function checkMetaChange(actor, key) {
+	if (isAgent(actor)) fail("agent_meta", `agents may not change "meta" (meta.${String(key)})`);
+}
+/** Top-level containers other than cards/edges/meta (`decisions`, `events`, anything new) are human-only. */
+function checkContainerChange(actor, name) {
+	if (isAgent(actor)) fail("agent_meta", `agents may not change "${name}"`);
+}
+/**
+* Edges: agents only add new `proposal` edges with a reason label (layout proposals
+* are ghost arrows, never moves). `before` set = modify/delete of an existing edge.
+*/
+function checkEdgeChange(actor, edge, before) {
+	if (!isAgent(actor)) return;
+	if (before !== void 0) fail("agent_edge", "agents may not modify or delete existing edges");
+	if (!edge || edge.kind !== "proposal") fail("agent_edge", "agents may only add edges of kind \"proposal\"");
+	if (typeof edge.label !== "string" || !edge.label.trim()) fail("agent_edge", "a layout proposal needs a reason in \"label\"");
+}
+/** Ids that anyone has selected, focused or open. */
+function heldIds(presences) {
+	const s = /* @__PURE__ */ new Set();
+	for (const p of presences) for (const id of p.selection ?? []) s.add(id);
+	return s;
+}
+/** Fold rule: ghost/echo cards fold when phase/focus moves on, never while held. */
+function isFoldable(card, held) {
+	if (card.state === "folded") return false;
+	if (!(card.state === "ghost" || card.type === "echo")) return false;
+	if (held.has(card.id)) return false;
+	if (card.type === "echo") {
+		if (card.data.target?.cardIds?.some((id) => held.has(id))) return false;
+	}
+	return true;
+}
+function foldCandidates(cards, presences, only) {
+	const held = heldIds(presences);
+	const out = [];
+	for (const c of cards) if (isFoldable(c, held) && (!only || only(c))) out.push(c.id);
+	return out;
+}
+/** One-line receipt text for a folded card. */
+function receiptLine(card) {
+	const d = card.data;
+	const who = card.author.name || card.author.peerId;
+	const body = d.text ?? d.heard ?? d.title ?? d.summary ?? d.prompt ?? d.question ?? d.url ?? card.type;
+	const one = String(body).replace(/\s+/g, " ").trim();
+	return `${card.type} · ${who}: ${one.length > 80 ? one.slice(0, 79) + "…" : one}`;
+}
+// src/apps/appRoom.ts
+var values$1 = (doc, key) => doc.toJSON()[key] ?? {};
+var LoroAppRoom = class {
+	s;
+	viewer;
+	onReject;
+	callSeen = /* @__PURE__ */ new Map();
+	callCbs = /* @__PURE__ */ new Set();
+	off;
+	constructor(s, viewer, onReject = () => {}) {
+		this.s = s;
+		this.viewer = viewer;
+		this.onReject = onReject;
+		for (const c of this.calls()) this.callSeen.set(c.id, c.status);
+		this.off = s.doc.subscribe(() => this.diffCalls());
+	}
+	close() {
+		this.off();
+	}
+	cards() {
+		return Object.values(values$1(this.s.doc, APP_CARDS));
+	}
+	card(id) {
+		return values$1(this.s.doc, APP_CARDS)[id];
+	}
+	calls() {
+		return Object.values(values$1(this.s.doc, APP_CALLS));
+	}
+	call(id) {
+		return values$1(this.s.doc, APP_CALLS)[id];
+	}
+	onChange(handler) {
+		return this.s.doc.subscribe(() => handler());
+	}
+	onCall(handler) {
+		this.callCbs.add(handler);
+		return () => {
+			this.callCbs.delete(handler);
+		};
+	}
+	putCard(card) {
+		const v = checkCard(this.card(card.id), card, this.viewer.peerId);
+		if (!v.ok) throw new Error(v.why);
+		this.commit((d) => d.getMap(APP_CARDS).set(card.id, card));
+	}
+	putCall(call) {
+		const v = checkCall(this.call(call.id), call, this.viewer.peerId, this.card(call.cardId));
+		if (!v.ok) throw new Error(v.why);
+		this.commit((d) => d.getMap(APP_CALLS).set(call.id, call));
+	}
+	getBlob(ref) {
+		return this.s.getBlob(ref);
+	}
+	putBlob(bytes, mime) {
+		return this.s.putBlob(bytes, mime);
+	}
+	commit(fn) {
+		this.s.appCommit(fn).then((r) => {
+			if (!r.ok) this.onReject(r.reason);
+		}, (e) => this.onReject(String(e?.message ?? e)));
+	}
+	/** `onCall` fires once per call per status the room reaches (new calls included). */
+	diffCalls() {
+		for (const c of this.calls()) {
+			if (this.callSeen.get(c.id) === c.status) continue;
+			this.callSeen.set(c.id, c.status);
+			this.callCbs.forEach((cb) => cb(c));
+		}
+	}
+};
+// src/apps/index.tsx
+async function config() {
+	try {
+		const r = await fetch("/ripple-config.json");
+		return r.ok ? await r.json() : {};
+	} catch {
+		return {};
+	}
+}
+/** App cards for a P2P room (no session: none). `role` "dock" never forwards calls to a bridge. */
+async function attachApps(boot, role, plugin = true, toast = (w) => console.warn("[ripple apps]", w)) {
+	const s = boot.session;
+	if (!s) return void 0;
+	const cfg = plugin ? await config() : {};
+	const room = new LoroAppRoom(s, {
+		peerId: s.peerId,
+		ownerPeerId: s.peerId,
+		name: boot.me.name,
+		device: role === "dock" ? "phone" : cfg.machine || "canvas",
+		role
+	}, (why) => toast(`app: ${why}`));
+	if (cfg.announce && boot.inviteLink) fetch("/ripple-room", {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ link: boot.inviteLink(location.href) })
+	}).catch(() => {});
+	if (new URLSearchParams(location.search).get("test")) window.__session = s;
+	const apps = {
+		room,
+		sandboxOrigin: cfg.sandboxOrigin
+	};
+	if (cfg.bridge && role === "room") {
+		const link = new OwnerLink(room, {
+			bridgeUrl: cfg.bridge,
+			roomId: s.roomId,
+			onStatus: (st) => {
+				document.body.dataset.appBridge = st;
+			}
+		});
+		apps.link = link;
+		link.start();
+		s.onIntent((d, from) => {
+			const { cardId, intent } = d ?? {};
+			if (typeof cardId === "string") link.forwardIntent(cardId, from, intent);
+		});
+	}
+	apps.intent = (card, intent) => {
+		const owner = ownerOf(card);
+		if (owner === s.peerId) apps.link?.forwardIntent(card.id, s.peerId, intent);
+		else if (!s.sendIntent(owner, {
+			cardId: card.id,
+			intent
+		})) toast(`app: ${runsOnLabel(card)} is not in the room`);
+	};
+	return apps;
+}
+function useAppCards(apps) {
+	const cache = (0, import_react.useRef)({
+		key: "",
+		list: []
+	});
+	const sub = (0, import_react.useMemo)(() => (cb) => apps?.onChange(cb) ?? (() => {}), [apps]);
+	return (0, import_react.useSyncExternalStore)(sub, () => {
+		const list = apps?.cards() ?? [];
+		const key = JSON.stringify(list);
+		if (key !== cache.current.key) cache.current = {
+			key,
+			list
+		};
+		return cache.current.list;
+	});
+}
+/** One line for the dock: what it is and the machine its tools run on. */
+var appLine = (c) => `${c.data.title} · ${runsOnLabel(c)}`;
+function AppNode(props) {
+	const { apps } = useRoom();
+	const card = props.data.card;
+	if (!apps?.sandboxOrigin) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "ripple-app-card",
+		"data-card-id": card.id,
+		"data-view": "none",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "ripple-app-head",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "ripple-app-title",
+					children: card.data.title
+				}),
+				" ",
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "ripple-app-runs-on",
+					children: runsOnLabel(card)
+				})
+			]
+		})
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppCardNode, {
+		card,
+		room: apps.room,
+		sandboxOrigin: apps.sandboxOrigin ?? "",
+		onIntent: apps.intent
+	});
+}
+// ../sync/src/b64.ts
 /** base64url without padding (RFC 4648 §5). */
 function toB64u(bytes) {
 	let s = "";
@@ -239,212 +1579,6 @@ function idbStore(dbName = "hermes-room", storeName = "kv") {
 function defaultStore() {
 	return typeof indexedDB !== "undefined" ? idbStore() : memoryStore();
 }
-var CARD_TYPES = [
-	"sticky",
-	"text",
-	"stroke",
-	"frame",
-	"image",
-	"video",
-	"link",
-	"code",
-	"artifact",
-	"variant_set",
-	"receipt",
-	"poll",
-	"decision",
-	"echo"
-];
-var PHASES = [
-	"diverge",
-	"build",
-	"converge"
-];
-var RuleViolation = class extends Error {
-	code;
-	constructor(code, message) {
-		super(`${code}: ${message}`);
-		this.code = code;
-		this.name = "RuleViolation";
-	}
-};
-var fail = (code, msg) => {
-	throw new RuleViolation(code, msg);
-};
-var isObj$1 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-/** Structural equality for JSON values (key order ignored: Loro `toJSON()` order differs per peer). */
-function deepEqual(a, b) {
-	if (a === b) return true;
-	if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
-	if (Array.isArray(a) !== Array.isArray(b)) return false;
-	if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => deepEqual(x, b[i]));
-	const ka = Object.keys(a), kb = Object.keys(b);
-	return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual(a[k], b[k]));
-}
-/** An artifact may show "done" only when every check passed and there is at least one. */
-function isDone(checks) {
-	if (!checks) return false;
-	if (!(checks.total > 0) || checks.passed !== checks.total) return false;
-	if (checks.items && checks.items.length > 0) return checks.items.length === checks.total && checks.items.every((i) => i.ok);
-	return true;
-}
-/** Header label: never a percentage. */
-function checksLabel(checks) {
-	if (!checks || !(checks.total > 0)) return "checks 0/0";
-	if (isDone(checks)) return `done · checks ${checks.passed}/${checks.total}`;
-	return `checks ${checks.passed}/${checks.total}`;
-}
-function validateChecks(checks) {
-	const { passed, total, items } = checks;
-	if (!Number.isInteger(passed) || !Number.isInteger(total) || passed < 0 || total < 0 || passed > total) fail("bad_checks", `passed=${passed} total=${total}`);
-	if (items && items.length > 0) {
-		if (items.length !== total) fail("bad_checks", `items.length=${items.length} != total=${total}`);
-		const ok = items.filter((i) => i.ok).length;
-		if (ok !== passed) fail("bad_checks", `ok items=${ok} != passed=${passed}`);
-	}
-}
-function isAgent(a) {
-	return a.kind === "agent";
-}
-/** Ghosts of one agent that the tray shows: oldest first, at most 3. */
-/** Ids referenced by any variant_set: they render inside their set, not as separate cards. */
-function variantMembers(cards) {
-	const s = /* @__PURE__ */ new Set();
-	for (const c of cards) if (c.type === "variant_set") for (const id of c.data.variantIds ?? []) s.add(id);
-	return s;
-}
-function visibleGhosts(cards, agentPeerId) {
-	const list = [...cards];
-	const members = variantMembers(list);
-	const g = [];
-	for (const c of list) if (c.state === "ghost" && c.author.peerId === agentPeerId && !members.has(c.id)) g.push(c);
-	g.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
-	return g.slice(0, 3);
-}
-/**
-* Ghosts that count toward the per-agent limit. A variant_set counts once: its three
-* variant cards are shown inside it (L1 reading, see CONTRACT-QUESTIONS-L1.md).
-*/
-function ghostCount(cards, agentPeerId) {
-	const list = [...cards];
-	const members = variantMembers(list);
-	let n = 0;
-	for (const c of list) if (c.state === "ghost" && c.author.peerId === agentPeerId && !members.has(c.id)) n++;
-	return n;
-}
-function validateShape(card) {
-	if (!card.id || typeof card.id !== "string") fail("bad_card", "missing id");
-	if (!CARD_TYPES.includes(card.type)) fail("bad_card", `unknown type ${card.type}`);
-	for (const k of [
-		"x",
-		"y",
-		"w",
-		"h"
-	]) if (typeof card[k] !== "number" || !Number.isFinite(card[k])) fail("bad_card", `${k} not finite`);
-	if (card.w <= 0 || card.h <= 0) fail("bad_card", "w/h must be > 0");
-	if (![
-		"ghost",
-		"live",
-		"folded"
-	].includes(card.state)) fail("bad_card", `bad state ${card.state}`);
-	if (card.checks) validateChecks(card.checks);
-}
-var IMMUTABLE = [
-	"id",
-	"type",
-	"createdAt"
-];
-/**
-* Validate one card change by `actor`. `before`/`after` undefined = create/delete.
-* `all` is every other card on the board (the board before the change on the page;
-* on the host, the board after the whole agent update minus this card, so a batch
-* of creates is counted against the ghost limit together).
-*
-* Agent actors (`kind: "agent"`) may: create ghosts authored by themselves (and, when
-* `actor.ownerPeerId` is set, by their owner's certificate), up to 3 counted ghosts;
-* edit, move or delete their own cards without changing state. Never edit, move or
-* delete anyone else's card (edits to human cards are patch proposals, §5).
-*/
-function checkCardChange(actor, before, after, all) {
-	const agent = isAgent(actor);
-	if (!before && !after) return;
-	if (!before && after) {
-		validateShape(after);
-		const au = after.author;
-		const ownerOk = !agent || actor.ownerPeerId === void 0 || au?.ownerPeerId === actor.ownerPeerId;
-		if (!au || au.peerId !== actor.peerId || au.kind !== actor.kind || !ownerOk) fail("author_mismatch", agent ? `author must be this agent (kind "agent", peerId ${actor.peerId}${actor.ownerPeerId ? `, ownerPeerId ${actor.ownerPeerId}` : ""})` : `card author ${au?.peerId} != actor ${actor.peerId}`);
-		if (agent) {
-			if (after.state !== "ghost") fail("agent_must_ghost", "agents create cards only as state \"ghost\"");
-			const list = [...all];
-			if (!variantMembers(list).has(after.id) && ghostCount(list, actor.peerId) >= 3) fail("ghost_limit", `agent ${actor.peerId} already has 3 ghost cards; max 3`);
-		}
-		return;
-	}
-	if (before && !after) {
-		if (agent && !ownedBy(before, actor)) fail("agent_delete_foreign", "agents may not delete cards they did not author");
-		return;
-	}
-	const b = before, a = after;
-	validateShape(a);
-	for (const k of IMMUTABLE) if (a[k] !== b[k]) fail("immutable_field", `${String(k)} is immutable`);
-	if (!deepEqual(a.author, b.author)) fail("immutable_field", "author is immutable");
-	if (agent) {
-		if (!ownedBy(b, actor)) {
-			if (a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h || a.parentId !== b.parentId) fail("agent_move_human", "agents never move human or other agents' cards");
-			fail("agent_edit_foreign", "agents may edit only cards they authored (send a patch proposal)");
-		}
-		if (a.state !== b.state) fail("agent_reveal", "agents may not change card state (Drop/fold is done by the page)");
-	}
-}
-var ownedBy = (c, actor) => c.author?.kind === "agent" && c.author.peerId === actor.peerId;
-/** Meta (finish line, phase, dropAt, host, title) is human-only. */
-function checkMetaChange(actor, key) {
-	if (isAgent(actor)) fail("agent_meta", `agents may not change "meta" (meta.${String(key)})`);
-}
-/** Top-level containers other than cards/edges/meta (`decisions`, `events`, anything new) are human-only. */
-function checkContainerChange(actor, name) {
-	if (isAgent(actor)) fail("agent_meta", `agents may not change "${name}"`);
-}
-/**
-* Edges: agents only add new `proposal` edges with a reason label (layout proposals
-* are ghost arrows, never moves). `before` set = modify/delete of an existing edge.
-*/
-function checkEdgeChange(actor, edge, before) {
-	if (!isAgent(actor)) return;
-	if (before !== void 0) fail("agent_edge", "agents may not modify or delete existing edges");
-	if (!edge || edge.kind !== "proposal") fail("agent_edge", "agents may only add edges of kind \"proposal\"");
-	if (typeof edge.label !== "string" || !edge.label.trim()) fail("agent_edge", "a layout proposal needs a reason in \"label\"");
-}
-/** Ids that anyone has selected, focused or open. */
-function heldIds(presences) {
-	const s = /* @__PURE__ */ new Set();
-	for (const p of presences) for (const id of p.selection ?? []) s.add(id);
-	return s;
-}
-/** Fold rule: ghost/echo cards fold when phase/focus moves on, never while held. */
-function isFoldable(card, held) {
-	if (card.state === "folded") return false;
-	if (!(card.state === "ghost" || card.type === "echo")) return false;
-	if (held.has(card.id)) return false;
-	if (card.type === "echo") {
-		if (card.data.target?.cardIds?.some((id) => held.has(id))) return false;
-	}
-	return true;
-}
-function foldCandidates(cards, presences, only) {
-	const held = heldIds(presences);
-	const out = [];
-	for (const c of cards) if (isFoldable(c, held) && (!only || only(c))) out.push(c.id);
-	return out;
-}
-/** One-line receipt text for a folded card. */
-function receiptLine(card) {
-	const d = card.data;
-	const who = card.author.name || card.author.peerId;
-	const body = d.text ?? d.heard ?? d.title ?? d.summary ?? d.prompt ?? d.question ?? d.url ?? card.type;
-	const one = String(body).replace(/\s+/g, " ").trim();
-	return `${card.type} · ${who}: ${one.length > 80 ? one.slice(0, 79) + "…" : one}`;
-}
 var actorOf = (agent) => ({
 	peerId: agent.peerId,
 	kind: "agent",
@@ -525,6 +1659,89 @@ function checkAgentUpdate(doc, update, agent) {
 		ok: false,
 		reason
 	} : {
+		ok: true,
+		fork
+	};
+}
+var APP_CONTAINERS = /* @__PURE__ */ new Set([APP_CARDS, APP_CALLS]);
+/** Does importing `update` change `appCards` or `appCalls`? (Peers drop such updates unless the host signed them.) */
+function touchesApps(doc, update) {
+	const before = doc.toJSON();
+	const fork = doc.fork();
+	try {
+		fork.import(update);
+	} catch {
+		return false;
+	}
+	const after = fork.toJSON();
+	return [...APP_CONTAINERS].some((k) => !deepEqual(before[k], after[k]));
+}
+/**
+* Host: one human's app write (`appup`). Only `appCards`/`appCalls` may change, nothing is deleted, and
+* every changed card and call passes the v2 rules with `writer` = the peer whose key signed the update.
+*/
+function checkAppUpdate(doc, update, writer) {
+	if (update.byteLength > 1048576) return {
+		ok: false,
+		reason: "update too large"
+	};
+	const before = doc.toJSON();
+	const fork = doc.fork();
+	try {
+		if (fork.import(update).pending) return {
+			ok: false,
+			reason: "update depends on history the host does not have"
+		};
+	} catch (e) {
+		return {
+			ok: false,
+			reason: `malformed update: ${String(e).slice(0, 120)}`
+		};
+	}
+	const after = fork.toJSON();
+	for (const k of changedKeys(before, after)) if (!APP_CONTAINERS.has(k)) return {
+		ok: false,
+		reason: `an app write may not change "${k}"`
+	};
+	const asObj = (v) => v === void 0 ? {} : isObj$1(v) ? v : null;
+	const bc = asObj(before[APP_CARDS]), ac = asObj(after[APP_CARDS]), bl = asObj(before[APP_CALLS]), al = asObj(after[APP_CALLS]);
+	if (!bc || !ac || !bl || !al) return {
+		ok: false,
+		reason: "appCards/appCalls must be maps"
+	};
+	for (const id of changedKeys(bc, ac)) {
+		const next = ac[id];
+		if (!isObj$1(next)) return {
+			ok: false,
+			reason: `app card ${id}: cards are not deleted`
+		};
+		if (next.id !== id) return {
+			ok: false,
+			reason: `app card ${id}: id field must equal its key`
+		};
+		const v = checkCard(bc[id], next, writer);
+		if (!v.ok) return {
+			ok: false,
+			reason: `app card ${id}: ${v.why}`
+		};
+	}
+	for (const id of changedKeys(bl, al)) {
+		const next = al[id];
+		if (!isObj$1(next)) return {
+			ok: false,
+			reason: `call ${id}: calls are not deleted`
+		};
+		if (next.id !== id) return {
+			ok: false,
+			reason: `call ${id}: id field must equal its key`
+		};
+		const v = checkCall(bl[id], next, writer, ac[String(next.cardId)]);
+		if (!v.ok) return {
+			ok: false,
+			reason: `call ${id}: ${v.why}`
+		};
+	}
+	return {
 		ok: true,
 		fork
 	};
@@ -19158,6 +20375,9 @@ decorateMethods(UndoManager.prototype, ["undo", "redo"]);
 *  doc      bytes + metadata {k: "u"|"snap", pub, sig}            Loro update / host snapshot, signed by a human key
 *  sync     JSON  {vv, reply}                                      version-vector anti-entropy (reconnect/resync)
 *  agentup  request: bytes + {cert, sig} -> {ok, reason?}          agent update, sent only to the host
+*  appup    request: bytes + {pub, sig} -> {ok, reason?}           a human's app card / call write, only to the host
+*                                                                 (v2 rules, docs/APPS.md §3; peers drop any other
+*                                                                 update that changes appCards/appCalls)
 *  presence JSON  Presence                                         not in the doc
 *  blobq    request {sha} -> {has}                                 blob holder discovery
 *  blobc    request {sha, i} -> bytes                              one 64 KiB chunk
@@ -19165,6 +20385,8 @@ decorateMethods(UndoManager.prototype, ["undo", "redo"]);
 var DOC_DOMAIN = "hermes-room/doc/v0";
 var AGENT_DOMAIN = "hermes-room/agent-update/v0";
 var HELLO_DOMAIN = "hermes-room/hello/v0";
+var APP_DOMAIN = "hermes-room/app-update/v0";
+var MAX_INTENT_BYTES = 8192;
 var hostKey = (roomId) => `room/${roomId}/host`;
 var pinKey = (roomId) => `room/${roomId}/pin`;
 var PALETTE = [
@@ -19385,6 +20607,107 @@ var RoomSession = class RoomSession {
 			from: this.doc.oplogVersion()
 		}));
 	}
+	/**
+	* App cards and calls (docs/APPS.md §3): apply `fn` to a fork and send the delta to the host, which checks
+	* the v2 rules with this tab's peer as the writer. The local doc changes only when the host accepts.
+	*/
+	appCommit(fn) {
+		const run = this.appChain.then(() => this.appCommitNow(fn));
+		this.appChain = run.catch(() => {});
+		return run;
+	}
+	appChain = Promise.resolve();
+	async appCommitNow(fn) {
+		if (this.readOnly) return {
+			ok: false,
+			reason: "host offline: room is read-only"
+		};
+		const fork = this.doc.fork();
+		fn(fork);
+		fork.commit();
+		const update = fork.export({
+			mode: "update",
+			from: this.doc.oplogVersion()
+		});
+		const sig = toB64u(await this.identity.sign(this.appBytes(update)));
+		const meta = {
+			pub: this.identity.pub,
+			sig
+		};
+		if (this.isHost) return await this.onAppUpdate(update, meta);
+		if (!this.hostTid) return {
+			ok: false,
+			reason: "host offline: room is read-only"
+		};
+		await this.sendChain;
+		let r;
+		try {
+			r = await this.ch.appup.request(update, {
+				target: this.hostTid,
+				metadata: meta,
+				timeoutMs: 1e4
+			});
+		} catch (e) {
+			return {
+				ok: false,
+				reason: `host unreachable: ${String(e?.message ?? e)}`
+			};
+		}
+		if (r?.ok) this.safeImport(update);
+		return r?.ok ? { ok: true } : {
+			ok: false,
+			reason: String(r?.reason ?? "rejected")
+		};
+	}
+	appBytes(update) {
+		return concatBytes$1(utf8(`${APP_DOMAIN}\n${this.roomId}\n`), update);
+	}
+	/** Host: verify the human signature, then the v2 rules with the signer as the writer, then apply + relay. */
+	async onAppUpdate(bytes, m) {
+		if (!this.isHost) return {
+			ok: false,
+			reason: "not the host"
+		};
+		const { pub, sig } = m ?? {};
+		if (!(bytes instanceof Uint8Array) || typeof pub !== "string" || typeof sig !== "string") return {
+			ok: false,
+			reason: "malformed app update"
+		};
+		if (!await verify(pub, sig, this.appBytes(bytes))) return {
+			ok: false,
+			reason: "bad signature"
+		};
+		const writer = peerIdFromPub(pub);
+		const res = checkAppUpdate(this.doc, bytes, writer);
+		if (!res.ok) {
+			this.appRejects.push({
+				writer,
+				reason: res.reason,
+				at: Date.now()
+			});
+			this.appRejectCbs.forEach((cb) => cb({
+				writer,
+				reason: res.reason,
+				at: Date.now()
+			}));
+			return {
+				ok: false,
+				reason: res.reason
+			};
+		}
+		this.doc.import(bytes);
+		this.broadcastUpdate(bytes);
+		return { ok: true };
+	}
+	/** Host only: app writes the host refused (who signed, which v2 rule). */
+	appRejects = [];
+	appRejectCbs = /* @__PURE__ */ new Set();
+	onAppReject(cb) {
+		this.appRejectCbs.add(cb);
+		return () => {
+			this.appRejectCbs.delete(cb);
+		};
+	}
 	setAgentPresence(agentPeerId, p) {
 		const prev = this.ownAgents.get(agentPeerId);
 		const rec = {
@@ -19445,9 +20768,32 @@ var RoomSession = class RoomSession {
 			sync: n.message("sync"),
 			presence: n.message("presence"),
 			agentup: n.request("agentup"),
+			appup: n.request("appup"),
 			blobq: n.request("blobq"),
-			blobc: n.request("blobc")
+			blobc: n.request("blobc"),
+			intent: n.message("intent")
 		};
+	}
+	/**
+	* Send a small JSON note to one peer (by peerId), off the doc: e.g. a click inside an app card, for the card
+	* owner's agent. False when that peer is not connected. Never an approval: receivers treat it as untrusted.
+	*/
+	sendIntent(peerId, data) {
+		const p = [...this.peers.values()].find((x) => x.peerId === peerId);
+		if (!p || JSON.stringify(data).length > MAX_INTENT_BYTES) return false;
+		this.ch.intent.send(data, { target: p.tid }).catch(() => {});
+		return true;
+	}
+	/** Notes peers sent with `sendIntent`; `from` is the sender's peerId as proven by its signed hello. */
+	onIntent(cb) {
+		this.intentListeners.add(cb);
+		return () => this.intentListeners.delete(cb);
+	}
+	intentListeners = /* @__PURE__ */ new Set();
+	onIntentMsg(d, tid) {
+		const p = this.peers.get(tid);
+		if (!p || this.closed || JSON.stringify(d ?? null).length > MAX_INTENT_BYTES) return;
+		for (const cb of this.intentListeners) cb(d, p.peerId);
 	}
 	start() {
 		const ch = this.ch = this.channels();
@@ -19459,10 +20805,12 @@ var RoomSession = class RoomSession {
 		c.push(this.net.onPeerJoin((tid) => void this.sendHello(tid)));
 		c.push(this.net.onPeerLeave((tid) => this.onLeave(tid)));
 		c.push(ch.hello.onMessage((d, from) => void this.onHello(d, from)));
-		c.push(ch.doc.onMessage((d, from, m) => void this.onDoc(d, from, m)));
+		c.push(ch.doc.onMessage((d, from, m) => void this.inOrder(from, () => this.onDoc(d, from, m))));
 		c.push(ch.sync.onMessage((d, from) => this.onSync(d, from)));
 		c.push(ch.presence.onMessage((d, from) => this.onPresenceMsg(d, from)));
-		c.push(ch.agentup.onRequest((d, _from, m) => this.onAgentUpdate(d, m)));
+		c.push(ch.agentup.onRequest((d, from, m) => this.inOrder(from, () => this.onAgentUpdate(d, m))));
+		c.push(ch.appup.onRequest((d, from, m) => this.inOrder(from, () => this.onAppUpdate(d, m))));
+		c.push(ch.intent.onMessage((d, from) => this.onIntentMsg(d, from)));
 		c.push(ch.blobq.onRequest(async (d) => ({ has: await this.blobs.has(String(d?.sha)) })));
 		c.push(ch.blobc.onRequest(async (d) => {
 			const { sha, i } = d ?? {};
@@ -19599,8 +20947,29 @@ var RoomSession = class RoomSession {
 			this.emitStatus();
 			return;
 		}
+		if (signer !== this.hostPeerId || this.isHost) {
+			if (touchesApps(this.doc, bytes)) {
+				console.warn("[hermes-room] app write not via the host dropped", signer);
+				return;
+			}
+		}
 		this.safeImport(bytes);
 	}
+	/**
+	* One sender's doc, agent and app writes are handled in the order they arrived. Signature checks are async
+	* (WebCrypto runs off-thread), so without this an agent write sent right after a human edit can finish its
+	* check first and be refused for history the host has not imported yet.
+	*/
+	inOrder(from, fn) {
+		const run = (this.inbound.get(from) ?? Promise.resolve()).then(fn);
+		const tail = run.catch(() => {});
+		this.inbound.set(from, tail);
+		tail.then(() => {
+			if (this.inbound.get(from) === tail) this.inbound.delete(from);
+		});
+		return run;
+	}
+	inbound = /* @__PURE__ */ new Map();
 	safeImport(bytes) {
 		try {
 			this.doc.import(bytes);
@@ -27362,7 +28731,6 @@ function getSelectionChanges(items, selectedIds = /* @__PURE__ */ new Set()) {
 	return changes;
 }
 // node_modules/zustand/esm/vanilla.mjs
-var import_react = /* @__PURE__ */ __toESM$1(require_react(), 1);
 var createStoreImpl = (createState) => {
 	let state;
 	const listeners = /* @__PURE__ */ new Set();
@@ -27430,7 +28798,6 @@ function shallow(valueA, valueB) {
 	return compareEntries({ entries: () => Object.entries(valueA) }, { entries: () => Object.entries(valueB) });
 }
 // node_modules/@xyflow/react/dist/index.js
-var import_jsx_runtime = require_jsx_runtime();
 var import_react_dom = require_react_dom();
 var vt = (0, import_react.createContext)(null);
 var yt = vt.Provider;
@@ -31715,115 +33082,6 @@ function To(n) {
 	}), r[33] = l, r[34] = K, r[35] = J, r[36] = Y) : Y = r[36], Y;
 }
 (0, import_react.memo)(To);
-// src/app/ctx.tsx
-var Ctx = (0, import_react.createContext)(null);
-function useRoom() {
-	const c = (0, import_react.useContext)(Ctx);
-	if (!c) throw new Error("no room context");
-	return c;
-}
-/** Version counter bumped on any card change; components read room.cards(). */
-function useCardsVersion(room) {
-	const ver = (0, import_react.useRef)(0);
-	const sub = (0, import_react.useMemo)(() => (cb) => room.subscribe((s) => {
-		if (s) {
-			ver.current++;
-			cb();
-		}
-	}), [room]);
-	return (0, import_react.useSyncExternalStore)(sub, () => ver.current);
-}
-function useCard(id) {
-	const { room } = useRoom();
-	const sub = (0, import_react.useMemo)(() => (cb) => room.subscribe((s) => {
-		if (!s || id && s.has(id)) cb();
-	}), [room, id]);
-	return (0, import_react.useSyncExternalStore)(sub, () => id ? room.card(id) : void 0);
-}
-function useMeta(room) {
-	const [meta, setMeta] = (0, import_react.useState)(() => room.meta());
-	(0, import_react.useEffect)(() => room.subscribe((s) => {
-		if (!s) setMeta(room.meta());
-	}), [room]);
-	return meta;
-}
-function useDocLists(room) {
-	const [v, setV] = (0, import_react.useState)(0);
-	(0, import_react.useEffect)(() => room.subscribe((s) => {
-		if (!s) setV((x) => x + 1);
-	}), [room]);
-	return (0, import_react.useMemo)(() => ({
-		decisions: room.decisions(),
-		edges: room.edges()
-	}), [room, v]);
-}
-function useBlobUrl(ref) {
-	const { transport } = useRoom();
-	const [url, setUrl] = (0, import_react.useState)(null);
-	(0, import_react.useEffect)(() => {
-		if (!ref?.sha256) {
-			setUrl(null);
-			return;
-		}
-		let u = null;
-		let dead = false;
-		transport.getBlob(ref).then((bytes) => {
-			if (dead) return;
-			u = URL.createObjectURL(new Blob([bytes], { type: ref.mime }));
-			setUrl(u);
-		}).catch(() => setUrl(null));
-		return () => {
-			dead = true;
-			if (u) URL.revokeObjectURL(u);
-		};
-	}, [
-		ref?.sha256,
-		ref?.mime,
-		transport
-	]);
-	return url;
-}
-var textCache = /* @__PURE__ */ new Map();
-function useBlobText(ref) {
-	const { transport } = useRoom();
-	const [text, setText] = (0, import_react.useState)(() => ref ? textCache.get(ref.sha256) ?? null : null);
-	(0, import_react.useEffect)(() => {
-		if (!ref?.sha256) {
-			setText(null);
-			return;
-		}
-		const hit = textCache.get(ref.sha256);
-		if (hit !== void 0) {
-			setText(hit);
-			return;
-		}
-		let dead = false;
-		transport.getBlob(ref).then((b) => {
-			const s = new TextDecoder().decode(b);
-			textCache.set(ref.sha256, s);
-			if (!dead) setText(s);
-		}).catch(() => {});
-		return () => {
-			dead = true;
-		};
-	}, [ref?.sha256, transport]);
-	return text;
-}
-function timeAgo(ms, now = Date.now()) {
-	const s = Math.max(0, Math.round((now - ms) / 1e3));
-	if (s < 60) return `${s}s ago`;
-	if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-	if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-	return `${Math.floor(s / 86400)}d ago`;
-}
-function tryRule(ctx, fn) {
-	try {
-		return fn();
-	} catch (e) {
-		ctx.toast(e.message, "error");
-		return;
-	}
-}
 // src/app/ui.ts
 /** Tiny local (per-tab) UI store: not synced. */
 var state = {
@@ -33156,7 +34414,8 @@ var nodeTypes = {
 	decision: DecisionNode,
 	echo: EchoNode,
 	folded: FoldedNode,
-	patch: PatchNode
+	patch: PatchNode,
+	app: AppNode
 };
 /** Cards rendered inside a (non-folded) variant_set instead of on their own. */
 function variantMemberIds(cards) {
@@ -33305,10 +34564,12 @@ function Canvas({ apiRef, cull: cullProp }) {
 	const cache = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const cursor = (0, import_react.useRef)(null);
 	const wrap = (0, import_react.useRef)(null);
-	const list = (0, import_react.useMemo)(() => canvasCards(room.cards(), phase), [
+	const appCards = useAppCards(ctx.apps?.room);
+	const list = (0, import_react.useMemo)(() => [...canvasCards(room.cards(), phase), ...appCards], [
 		room,
 		ver,
-		phase
+		phase,
+		appCards
 	]);
 	const cull = cullProp ?? list.length > 400;
 	const nodes = (0, import_react.useMemo)(() => buildNodes(list, selected, overrides, cache.current, editingId), [
@@ -33402,12 +34663,22 @@ function Canvas({ apiRef, cull: cullProp }) {
 		if (ov) setOverrides(ov);
 	}, [selected, overrides]);
 	const onNodeDragStop = (0, import_react.useCallback)((_e, _n, dragged) => {
-		const moves = dragMoves(dragged.map((d) => ({
+		const apps = ctx.apps?.room;
+		const isApp = (id) => !!apps?.card(id);
+		for (const d of dragged) {
+			const c = isApp(d.id) ? apps.card(d.id) : null;
+			if (c) tryRule(ctx, () => apps.putCard({
+				...c,
+				x: Math.round(d.position.x),
+				y: Math.round(d.position.y)
+			}));
+		}
+		const moves = dragMoves(dragged.filter((d) => !isApp(d.id)).map((d) => ({
 			id: d.id,
 			position: d.position,
 			parentId: d.parentId
 		})), room.cards());
-		tryRule(ctx, () => room.move(me, moves));
+		if (moves.length) tryRule(ctx, () => room.move(me, moves));
 		setOverrides(/* @__PURE__ */ new Map());
 	}, [
 		ctx,
@@ -34480,7 +35751,7 @@ function b64ToBytes(b64) {
 	for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
 	return out;
 }
-function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink }) {
+function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink, apps }) {
 	const [presences, setPresences] = (0, import_react.useState)([]);
 	const [toasts, setToasts] = (0, import_react.useState)([]);
 	const api = (0, import_react.useRef)(null);
@@ -34539,6 +35810,7 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 		hidden,
 		collapse,
 		inviteLink,
+		apps,
 		setOpen: (id, o) => {
 			if (o) open.current.add(id);
 			else open.current.delete(id);
@@ -34568,7 +35840,8 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 		undoMgr,
 		hidden,
 		collapse,
-		inviteLink
+		inviteLink,
+		apps
 	]);
 	const stageEcho = (0, import_react.useCallback)((heard, cardIds, revs, intent, eosAt) => {
 		const cards = cardIds.map((id) => room.card(id)).filter(Boolean);
@@ -34755,6 +36028,7 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 			rf,
 			api,
 			eos,
+			apps: apps?.room,
 			transcript: (text, final, ts = Date.now()) => {
 				if (final) lastEos.current = ts;
 				transport.bridge?.send({
@@ -34775,7 +36049,8 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 		me,
 		agent,
 		rf,
-		eos
+		eos,
+		apps
 	]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ctx.Provider, {
 		value: ctx,
@@ -34814,31 +36089,6 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 		})
 	});
 }
-// ../src/review/cards.ts
-/**
-* ephemeral-ui cards hosted inside Ripple.
-*
-* An agent drops a self-contained ephemeral-ui export (`tools/export-cards.mjs` in the kit) into
-* `<session>/cards/<doc>.html`. Ripple shows it in a sandboxed iframe (opaque origin, no network)
-* beside the review stage. The kit's cards already mirror their events to the parent frame:
-*
-*   { type: "eui:ready",  cards, failed }                       once, after every card mounted
-*   { type: "eui:intent", detail: { v:0, kind, app, action, label, ids:["type:id"…], entities, text?, at } }
-*   { type: "eui:size",   height }                              Ripple's own injected reporter
-*
-* This module is the boundary: messages arrive as `unknown` from a frame we do not trust, and
-* leave as a typed `card_intent` payload plus one agent-queue line. A card intent is context for
-* the agent, never an approval: `authority` is always "none", whatever the card's action says.
-*/
-var DOC_RE = /^[A-Za-z0-9][\w.-]{0,95}\.html$/;
-var LIMITS = {
-	ids: 24,
-	label: 500,
-	text: 2e3,
-	entityTypes: 16,
-	html: 2097152
-};
-var isDocName = (v) => typeof v === "string" && DOC_RE.test(v) && !v.includes("..");
 Object.freeze({
 	crop: Object.freeze({
 		x: 0,
@@ -35530,6 +36780,7 @@ function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }) {
 		phase,
 		focusId
 	]);
+	const appCards = useAppCards(boot.apps?.room);
 	const agents = presences.filter((p) => p.kind === "agent");
 	const fl = meta.finishLine;
 	const chips = [];
@@ -35732,30 +36983,51 @@ function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }) {
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ol", {
 					className: "ripple-cards",
 					"aria-label": "Latest cards",
-					children: [cards.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
-						"data-testid": "dock-card",
-						"data-card-id": c.id,
-						"data-card-type": c.type,
-						className: c.id === focusId ? "focus" : void 0,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "type",
-								children: c.type
-							}),
-							" ",
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "line",
-								children: cardLine(c)
-							}),
-							c.checks ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "checks",
-								children: [" · ", checksLabel(c.checks)]
-							}) : null
-						]
-					}, c.id)), cards.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
-						className: "empty",
-						children: "No cards yet"
-					})]
+					children: [
+						cards.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+							"data-testid": "dock-card",
+							"data-card-id": c.id,
+							"data-card-type": c.type,
+							className: c.id === focusId ? "focus" : void 0,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "type",
+									children: c.type
+								}),
+								" ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "line",
+									children: cardLine(c)
+								}),
+								c.checks ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "checks",
+									children: [" · ", checksLabel(c.checks)]
+								}) : null
+							]
+						}, c.id)),
+						appCards.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+							"data-testid": "dock-card",
+							"data-card-id": c.id,
+							"data-card-type": "app",
+							className: "app",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "type",
+									children: "app"
+								}),
+								" ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "line",
+									"data-testid": "dock-app-line",
+									children: appLine(c)
+								})
+							]
+						}, c.id)),
+						cards.length + appCards.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
+							className: "empty",
+							children: "No cards yet"
+						})
+					]
 				}),
 				runs.map((r) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "ripple-run",
@@ -36102,6 +37374,7 @@ function Sized(props) {
 				test: !!props.test,
 				hidden,
 				collapse: (id) => void collapse(id),
+				apps: boot.apps,
 				inviteLink: boot.inviteLink?.(location.origin + location.pathname + location.search)
 			})
 		}), showDock && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -36541,11 +37814,17 @@ var cullParam = q.get("cull");
 var mode = o.mode ?? "canvas";
 var fit = o.channel === "dash";
 var cull = cullParam === null ? null : cullParam === "1";
+var role = mode === "dock" || fit ? "dock" : "room";
+var withApps = async (boot, plugin = true) => {
+	boot.apps = await attachApps(boot, role, plugin);
+	return boot;
+};
 (servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	agent: hostedByHermes() ? "hermes" : void 0
-}).then((s) => {
+}).then(async (s) => {
+	await withApps(s.boot, false);
 	const link = hostedByHermes() ? linkHermes(s.boot, channelOf(location.search)) : null;
 	const post = link ? (e) => {
 		s.post(e);
@@ -36564,7 +37843,7 @@ var cull = cullParam === null ? null : cullParam === "1";
 		test: q.has("test"),
 		cull
 	}), link && mode === "canvas" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TalkBar, { link })] }));
-}) : openRoom(o).then((boot) => {
+}) : openRoom(o).then(withApps).then((boot) => {
 	if (boot.session && !location.hash) history.replaceState(history.state, "", `${location.pathname}${location.search}#${boot.session.secret}`);
 	(0, import_client.createRoot)(rootEl).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ripple, {
 		boot,

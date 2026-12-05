@@ -81,3 +81,19 @@ describe('app writes go through the host', () => {
     expect(json(owner, APP_CALLS)).toEqual({})
   })
 })
+
+describe('intents: small notes to one peer, off the doc', () => {
+  it('reach only the addressed peer, with the sender proven by its hello, and never touch the doc', async () => {
+    const { host, owner, friend } = await room()
+    const got: Array<[string, unknown, string]> = []
+    for (const [name, s] of [['host', host], ['owner', owner], ['friend', friend]] as const) s.onIntent((d, from) => got.push([name, d, from]))
+    const before = JSON.stringify(owner.doc.toJSON())
+    expect(friend.sendIntent(owner.peerId, { cardId: 'card-1', intent: { action: 'select', ids: ['m1'] }, from: 'spoofed' })).toBe(true)
+    await waitFor(() => got.length > 0, 2000, 'intent')
+    await new Promise((r) => setTimeout(r, 100))
+    expect(got).toEqual([['owner', { cardId: 'card-1', intent: { action: 'select', ids: ['m1'] }, from: 'spoofed' }, friend.peerId]])
+    expect(JSON.stringify(owner.doc.toJSON())).toBe(before)
+    expect(friend.sendIntent('nobody-here-0000', { a: 1 })).toBe(false)
+    expect(friend.sendIntent(owner.peerId, { big: 'x'.repeat(9000) })).toBe(false)
+  })
+})

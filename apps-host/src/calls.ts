@@ -105,6 +105,20 @@ export class OwnerLink {
     this.send({ type: "app_call", envelope: { untrusted: true, source, call: request } });
   }
 
+  /**
+   * Q7: an ephemeral-ui intent from inside one of this owner's cards (raised on any device, by `fromPeerId`) reaches
+   * the owner's agent as untrusted `peer_content`: context it may act on, never an approval.
+   */
+  forwardIntent(cardId: string, fromPeerId: string, intent: unknown) {
+    const card = this.room.card(cardId);
+    if (this.status !== "granted" || this.room.viewer.role !== "room" || !this.mine(card)) return false;
+    if (!/^[A-Za-z0-9_.:\-]{1,128}$/.test(fromPeerId)) return false;
+    const self = fromPeerId === this.room.viewer.peerId;
+    const note = { ...card, data: { title: card.data.title, app: card.data.app, intent } };
+    this.send({ type: "peer_content", envelope: { untrusted: true, source: `peer:${self ? "self" : fromPeerId}`, cards: [note] } });
+    return true;
+  }
+
   private async receive(m: BridgeMessage) {
     if (!m || typeof m !== "object" || typeof m.type !== "string") return;
     switch (m.type) {

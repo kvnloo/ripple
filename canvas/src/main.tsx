@@ -30,11 +30,12 @@ const cull = cullParam === null ? null : cullParam === "1";
 
 // MCP App cards ride on the P2P session; only a canvas page served by its owner's `hermes ripple open` forwards calls
 const role = mode === "dock" || fit ? "dock" : "room";
-const withApps = async <B extends RoomBoot>(boot: B) => { boot.apps = await attachApps(boot, role); return boot; };
+// a page ripple-review serves has no plugin config (no sandbox, no bridge): its app cards are labels only
+const withApps = async <B extends RoomBoot>(boot: B, plugin = true) => { boot.apps = await attachApps(boot, role, plugin); return boot; };
 
 const start = servedByReview()
   ? openServed({ ...o, roomLink: undefined }).then(async (s) => {
-    await withApps(s.boot);
+    await withApps(s.boot, false);
     createRoot(rootEl).render(
       <Ripple boot={s.boot} mode={mode} fit={fit} sequencer={s.sequencer} onRippleEvent={s.post} test={q.has("test")} cull={cull} />,
     );

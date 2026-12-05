@@ -112,6 +112,11 @@ def main():
                 return self._json(owner.asked)
             if self.path == "/calls":
                 return self._json(service.calls.log)
+            if self.path == "/peer_content":  # what this owner's agent would read as untrusted peer content (Q7)
+                hub = service.hub
+                with hub.changed:
+                    return self._json([{"source": s, "card": c} for r in hub.rooms.values()
+                                       for (s, _), c in r.peer_cards.items()])
             return self._json({"error": "not found"}, 404)
 
         def do_POST(self):

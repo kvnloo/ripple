@@ -2,6 +2,7 @@
 ``hermes plugins install <git>#plugin``, then ``hermes ripple apps`` against the counter fixture configured
 as one of the owner's ``mcp_servers``, and ``hermes ripple open`` serving the two origins. Skips without Hermes."""
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -49,7 +50,8 @@ def installed(tmp_path_factory):
     assert (home / "plugins" / "hermes-ripple" / "web" / "sandbox" / "sandbox.js").exists(), "the built canvas ships"
     config = home / "config.yaml"
     text = config.read_text() if config.exists() else ""
-    counter = {"command": PYTHON, "args": [str(FIXTURE)],
+    # the fixture needs the `mcp` package; COUNTER_PYTHON when Hermes' own interpreter lacks it
+    counter = {"command": os.environ.get("COUNTER_PYTHON", PYTHON), "args": [str(FIXTURE)],
                "env": {"COUNTER_STATE": str(tmp / "count.json"), "COUNTER_LOG": str(tmp / "log.jsonl")}}
     config.write_text(text + "\nmcp_servers:\n  counter: " + json.dumps(counter) + "\n")
     for key, value in (("owner_only", "true"), ("ripple_shared_apps", '[{"app": "mcp:counter", "auto_read_only": true}]'),
@@ -67,7 +69,8 @@ def test_ripple_apps_lists_the_owners_mcp_app_servers(installed):
     assert listing["machine"] == "Kevin's Studio"
     assert listing["shared"] == [{"app": "mcp:counter", "tools": "all", "auto_read_only": True}]
     server = next(s for s in listing["servers"] if s["app"] == "mcp:counter")
-    assert server["source"] == "hermes" and sorted(server["entry_tools"]) == ["secret_note", "show_counter"]
+    assert server["source"] == "hermes" and "entry_tools" in server, server
+    assert sorted(server["entry_tools"]) == ["secret_note", "show_counter"]
     assert {t["name"] for t in server["tools"]} == {"show_counter", "get_count", "increment", "reset", "secret_note"}
     assert not (tmp / "log.jsonl").exists(), "listing apps never calls a tool"
 

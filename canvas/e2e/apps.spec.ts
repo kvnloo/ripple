@@ -19,6 +19,7 @@ const REPO = join(import.meta.dirname, "..", "..");
 const PEER_SERVER = join(REPO, "apps-host", "test", "e2e", "peer_server.py");
 const DIST = join(REPO, "canvas", "dist");
 const RELAY = "ws://127.0.0.1:7448";
+const ESBUILD = process.env.ESBUILD || join(REPO, "apps-host", "node_modules", ".bin", "esbuild"); // the EUI catalog export
 
 test.describe.configure({ mode: "serial" });
 
@@ -27,7 +28,7 @@ type Machine = { proc: ChildProcess; ports: Ports; control: (path: string, body?
 
 async function machine(name: string, env: Record<string, string>): Promise<Machine> {
   const work = mkdtempSync(join(tmpdir(), `ripple-apps-${name}-`));
-  const proc = spawn(PY, ["-B", PEER_SERVER, work], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, RIPPLE_CANVAS_DIR: DIST, ...env } });
+  const proc = spawn(PY, ["-B", PEER_SERVER, work, process.env.RIPPLE_EUI ?? "", ESBUILD], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, RIPPLE_CANVAS_DIR: DIST, ...env } });
   const ports: Ports = await new Promise((resolve, reject) => {
     let out = "";
     proc.stdout!.on("data", (d) => {
@@ -154,8 +155,30 @@ test("the host refuses an app write a non-owner signs, and peers never apply it"
   await expect(cardOn(pageK).locator(".ripple-app-title")).not.toHaveText("pwned");
 });
 
+test("Q7: an intent Kevin raises inside the friend's ephemeral-ui card reaches the friend's agent, untrusted", async () => {
+  test.skip(!process.env.RIPPLE_EUI, "set RIPPLE_EUI to an ephemeral-ui checkout");
+  const shown = await friend.control("/show", { source: "eui:inbox" });
+  expect(shown.ok, JSON.stringify(shown)).toBe(true);
+  const id = shown.cardId;
+  const on = (p: Page) => p.locator(`.react-flow__node [data-card-id="${id}"]`);
+  await on(pageF).getByRole("button", { name: "Place" }).click();
+  await expect(on(pageK)).toHaveAttribute("data-view", "ready");
+  // a click in the kit's card posts `eui:intent` from inside the View: done here from that same frame
+  const handle = await on(pageK).locator("iframe.ripple-app-frame").elementHandle();
+  const inner = (await handle!.contentFrame())!.childFrames()[0];
+  await inner.evaluate(() => parent.postMessage({ type: "eui:intent", detail: { kind: "inbox", app: "mail", action: "open", label: "Open the thread", ids: ["mail:m1"] } }, "*"));
+  await expect.poll(async () => (await friend.control("/peer_content")).length, { timeout: 10_000 }).toBeGreaterThan(0);
+  const got = await friend.control("/peer_content");
+  const kevinPeer = await pageK.evaluate(() => (window as any).__session.peerId);
+  expect(got).toHaveLength(1);
+  expect(got[0].source).toBe(`peer:${kevinPeer}`); // the sender as proven by sync's signed hello
+  expect(got[0].card.id).toBe(id);
+  expect(got[0].card.data.intent).toMatchObject({ kind: "inbox", app: "mail", action: "open", label: "Open the thread", ids: ["mail:m1"] });
+  expect(await kevin.control("/peer_content")).toEqual([]); // Kevin's agent does not own the card
+});
+
 test("the phone dock lists the friend's app card with the machine it runs on", async () => {
   phone = await ctxPhone.newPage();
   await phone.goto(`${kevin.ports.canvas}/?relay=${encodeURIComponent(RELAY)}&test=1&mode=dock&name=Kevin%20phone${invite}`);
-  await expect(phone.locator('[data-testid="dock-app-line"]')).toHaveText("counter · show_counter · runs on: Bo's MacBook");
+  await expect(phone.locator('[data-testid="dock-app-line"]').filter({ hasText: "counter" })).toHaveText("counter · show_counter · runs on: Bo's MacBook");
 });

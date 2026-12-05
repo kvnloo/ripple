@@ -62,6 +62,7 @@ const DOC_DOMAIN = 'hermes-room/doc/v0'
 const AGENT_DOMAIN = 'hermes-room/agent-update/v0'
 const HELLO_DOMAIN = 'hermes-room/hello/v0'
 const APP_DOMAIN = 'hermes-room/app-update/v0'
+const MAX_INTENT_BYTES = 8 * 1024
 
 const hostKey = (roomId: string) => `room/${roomId}/host`
 const pinKey = (roomId: string) => `room/${roomId}/pin`
@@ -320,7 +321,32 @@ export class RoomSession implements RoomTransport {
       appup: n.request<Uint8Array, Json>('appup'),
       blobq: n.request<Json, Json>('blobq'),
       blobc: n.request<Json, Uint8Array>('blobc'),
+      intent: n.message<Json>('intent'),
     }
+  }
+
+  /**
+   * Send a small JSON note to one peer (by peerId), off the doc: e.g. a click inside an app card, for the card
+   * owner's agent. False when that peer is not connected. Never an approval: receivers treat it as untrusted.
+   */
+  sendIntent(peerId: string, data: Json): boolean {
+    const p = [...this.peers.values()].find((x) => x.peerId === peerId)
+    if (!p || JSON.stringify(data).length > MAX_INTENT_BYTES) return false
+    void this.ch.intent.send(data, { target: p.tid }).catch(() => {})
+    return true
+  }
+
+  /** Notes peers sent with `sendIntent`; `from` is the sender's peerId as proven by its signed hello. */
+  onIntent(cb: (data: Json, from: string) => void): () => void {
+    this.intentListeners.add(cb)
+    return () => this.intentListeners.delete(cb)
+  }
+  private intentListeners = new Set<(data: Json, from: string) => void>()
+
+  private onIntentMsg(d: Json, tid: string) {
+    const p = this.peers.get(tid)
+    if (!p || this.closed || JSON.stringify(d ?? null).length > MAX_INTENT_BYTES) return
+    for (const cb of this.intentListeners) cb(d, p.peerId)
   }
 
   private start() {
@@ -336,6 +362,7 @@ export class RoomSession implements RoomTransport {
     c.push(ch.presence.onMessage((d, from) => this.onPresenceMsg(d, from)))
     c.push(ch.agentup.onRequest((d, _from, m) => this.onAgentUpdate(d, m)))
     c.push(ch.appup.onRequest((d, _from, m) => this.onAppUpdate(d, m)))
+    c.push(ch.intent.onMessage((d, from) => this.onIntentMsg(d, from)))
     c.push(ch.blobq.onRequest(async (d) => ({ has: await this.blobs.has(String((d as { sha?: unknown })?.sha)) })))
     c.push(ch.blobc.onRequest(async (d) => {
       const { sha, i } = (d ?? {}) as { sha?: unknown; i?: unknown }

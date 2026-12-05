@@ -64,6 +64,23 @@ describe("host core", () => {
     expect(f.log.filter((l) => l === "chrome shown")).toHaveLength(1);
   });
 
+  it("fullscreen puts the widgets away and brings the same ones back, in order", () => {
+    const f = fakeHost();
+    const core = createCore(f.host, "d");
+    core.openWidget();
+    core.split("card-a");
+    const before = [...f.open.values()];
+    core.setFullscreen(true);
+    expect([...f.open.keys()]).toEqual(["ripple:d"]); // the canvas is the only view
+    core.setFullscreen(false);
+    expect([...f.open.values()]).toEqual(before);
+    // a widget opened during fullscreen does not take a put-away widget's id
+    core.setFullscreen(true);
+    expect(core.openWidget("card-b")).toBe("ripple:d:3");
+    core.setFullscreen(false);
+    expect([...f.open.keys()].sort()).toEqual(["ripple:d:1", "ripple:d:2", "ripple:d:3"]);
+  });
+
   it("a pushed-to-talk turn comes back to the pane that asked", async () => {
     const f = fakeHost();
     const core = createCore(f.host, "d");

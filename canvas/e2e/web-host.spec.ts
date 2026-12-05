@@ -77,6 +77,7 @@ test("web host: widget, split in sync, fullscreen hides and restores chrome", as
   await expect(pane(page, full)).toHaveAttribute("data-mode", "canvas");
   await expect(page.getByTestId("web-chrome-header")).toHaveCount(0);
   await expect(page.getByTestId("web-chrome-rail")).toHaveCount(0);
+  await expect(page.getByTestId("ripple-pane")).toHaveCount(1); // the widgets are put away
   const fc = await frameOf(page, full);
   await expect(fc.getByTestId("talk-bar")).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => fc.evaluate(() => document.body.innerText), { timeout: 20_000 }).toContain("edited in widget one");

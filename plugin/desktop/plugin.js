@@ -72,8 +72,10 @@ function createCore(host, doc) {
 	const changed = () => {
 		for (const f of listeners) f();
 	};
+	/** Widgets put away while the fullscreen canvas is open; they come back, in order, when it closes. */
+	let parked = [];
 	const widgets = () => [...panes.values()].filter((p) => p.mode === "widget");
-	const nextN = () => Math.max(0, ...widgets().map((p) => Number(p.id.split(":").pop()))) + 1;
+	const nextN = () => Math.max(0, ...[...widgets(), ...parked].map((p) => Number(p.id.split(":").pop()))) + 1;
 	const show = (p) => {
 		panes.set(p.id, p);
 		host.open(p);
@@ -117,14 +119,16 @@ function createCore(host, doc) {
 			if (on) host.open(panes.get(id));
 			return;
 		}
-		if (on) {
-			show({
-				id,
-				mode: "canvas",
-				dock: { edge: "right" }
-			});
-			host.fullscreen(true);
-		} else close(id);
+		if (!on) return close(id);
+		const ws = widgets();
+		for (const p of ws) close(p.id);
+		parked = ws;
+		show({
+			id,
+			mode: "canvas",
+			dock: { edge: "right" }
+		});
+		host.fullscreen(true);
 	}
 	/** The pane is gone: the user closed it, the host tore it down, or Ripple asked. Idempotent. */
 	function close(id) {
@@ -137,7 +141,10 @@ function createCore(host, doc) {
 			host.mic.stop().catch(() => {});
 		}
 		host.close(id);
-		if (p.mode === "canvas") host.fullscreen(false);
+		if (p.mode === "canvas") {
+			host.fullscreen(false);
+			for (const w of parked.splice(0)) if (!panes.has(w.id)) show(w);
+		}
 		changed();
 	}
 	function closeAll() {

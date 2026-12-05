@@ -6,7 +6,8 @@
  *   widget      a small pane beside the chat: `ripple:<doc>:1`
  *   split       more widgets on the same doc, each below the last: `ripple:<doc>:<n>`
  *   fullscreen  the canvas you talk to, in the host's main area: `ripple:<doc>`; the host's own
- *               chrome is hidden while it is open and restored when it closes
+ *               chrome and Ripple's widgets are put away while it is open and come back when it
+ *               closes
  *
  * Every pane frames the same room, so an edit in one shows in all of them; nothing here copies
  * state between panes.
@@ -47,8 +48,10 @@ export function createCore(host: Host, doc: string) {
   let micBy: { pane: string; id: string } | null = null;
   const changed = () => { for (const f of listeners) f(); };
 
+  /** Widgets put away while the fullscreen canvas is open; they come back, in order, when it closes. */
+  let parked: Pane[] = [];
   const widgets = () => [...panes.values()].filter((p) => p.mode === "widget");
-  const nextN = () => Math.max(0, ...widgets().map((p) => Number(p.id.split(":").pop()))) + 1;
+  const nextN = () => Math.max(0, ...[...widgets(), ...parked].map((p) => Number(p.id.split(":").pop()))) + 1;
 
   const show = (p: Pane) => { panes.set(p.id, p); host.open(p); changed(); return p.id; };
 
@@ -69,8 +72,12 @@ export function createCore(host: Host, doc: string) {
   function setFullscreen(on: boolean) {
     const id = canvasId(doc);
     if (on === panes.has(id)) { if (on) host.open(panes.get(id)!); return; }
-    if (on) { show({ id, mode: "canvas", dock: { edge: "right" } }); host.fullscreen(true); }
-    else close(id);
+    if (!on) return close(id);
+    const ws = widgets();
+    for (const p of ws) close(p.id);
+    parked = ws;
+    show({ id, mode: "canvas", dock: { edge: "right" } });
+    host.fullscreen(true);
   }
 
   /** The pane is gone: the user closed it, the host tore it down, or Ripple asked. Idempotent. */
@@ -81,7 +88,10 @@ export function createCore(host: Host, doc: string) {
     shown.delete(id);
     if (micBy?.pane === id) { micBy = null; void host.mic.stop().catch(() => {}); }
     host.close(id);
-    if (p.mode === "canvas") host.fullscreen(false);
+    if (p.mode === "canvas") {
+      host.fullscreen(false);
+      for (const w of parked.splice(0)) if (!panes.has(w.id)) show(w);
+    }
     changed();
   }
 

@@ -1,0 +1,36 @@
+{
+  "name": "@kvnloo/ripple-apps-host",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Ripple's MCP Apps host for the shared canvas: sandbox proxy on a different origin, CSP from _meta.ui.csp, ui/initialize, and an app card React component.",
+  "license": "MIT",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:check": "node build.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types test/unit/",
+    "test:e2e": "playwright test",
+    "licenses": "node test/licenses.mjs"
+  },
+  "peerDependencies": {
+    "react": "^18 || ^19"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "loro-crdt": "^1.20.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3"
+  }
+}

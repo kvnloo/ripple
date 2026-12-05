@@ -2,11 +2,20 @@
  * Ripple visual-review local server. Loopback only; no outbound network.
  *
  *   bun server/serve.ts --session /abs/session-dir [--port 43251] [--host 100.x.y.z]
+ *                       [--tls-cert F --tls-key F [--public-host name.tailnet.ts.net]] [--relay wss://…]
  *
  * Loopback by default (no token). `--host <tailnet 100.x address>` is an explicit opt-in for
  * Dash: every data route then needs the session's review token (bearer header, or `?t=` where
  * a header can't be sent), and the server writes DASH-LINK.txt with the artifact-stage link
  * Dash opens in its stage WebView (`http://100.x:port/#t=<token>`).
+ *
+ * The same server also serves the built canvas (canvas/dist): `/?mode=dock` and `/?mode=canvas`
+ * are stage links too (DASH-DOCK.txt, DASH-CANVAS.txt). The canvas shell and its /assets are
+ * public like the review shell; the room it opens is a data route (GET/POST /api/room, token).
+ * The canvas needs a secure context (its room keys use WebCrypto, which browsers and Android
+ * WebView withhold from plain-http non-loopback pages), so on the tailnet those two links are
+ * written only with TLS: `--tls-cert/--tls-key` (e.g. from `tailscale cert`), and `--public-host`
+ * for the certificate's name. TLS also gives the review page its microphone back.
  *
  * Session dir (private, outside git): manifest.json, media/, data/ripple.sqlite,
  * data/events.jsonl (export the agent loop reads), agent-queue.jsonl (notes),
@@ -51,6 +60,21 @@ if (TOKEN && !/^[a-f0-9]{16,64}$/.test(TOKEN)) {
   process.exit(2);
 }
 if (TOKEN) writeFileSync(join(SESSION, '.token'), TOKEN + '\n', { mode: 0o600 });
+// TLS (optional): a secure context for the canvas (WebCrypto) and the review page's microphone.
+const TLS_CERT = arg('--tls-cert', process.env.RIPPLE_TLS_CERT);
+const TLS_KEY = arg('--tls-key', process.env.RIPPLE_TLS_KEY);
+if (!!TLS_CERT !== !!TLS_KEY || (TLS_CERT && (!existsSync(TLS_CERT) || !existsSync(TLS_KEY!)))) {
+  console.error('--tls-cert and --tls-key go together and must exist');
+  process.exit(2);
+}
+const SCHEME = TLS_CERT ? 'https' : 'http';
+/** Hostname in the links (the certificate's name, e.g. box.tailnet.ts.net); the bind address stays HOST. */
+const PUBLIC_HOST = arg('--public-host', process.env.RIPPLE_PUBLIC_HOST ?? HOST)!;
+if (!/^[\w.-]+$/.test(PUBLIC_HOST) || (PUBLIC_HOST !== HOST && SCHEME !== 'https')) {
+  // Dash's isStageUrl takes http only for loopback / tailnet IPs; a name needs https
+  console.error(`--public-host must be a hostname and needs --tls-cert/--tls-key: ${PUBLIC_HOST}`);
+  process.exit(2);
+}
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 /** Read-only token for one card doc: the frame's URL never carries the review token. */
 const cardToken = (doc: string) => (TOKEN ? createHmac('sha256', TOKEN).update('card:' + doc).digest('hex').slice(0, 32) : '');
@@ -62,6 +86,36 @@ function authed(req: Request, url: URL): boolean {
 }
 const CARDS = join(SESSION, 'cards');
 mkdirSync(CARDS, { recursive: true });
+
+// ---------- the canvas (dock + canvas sizes of one Ripple room) ----------
+const CANVAS = join(ROOT, 'canvas', 'dist');
+/** Nostr relays the canvas signals through (`--relay ws://…`, repeatable, or RIPPLE_RELAY=a,b). Empty: Trystero's public list. */
+const RELAYS = [...args.flatMap((a, i) => (args[i - 1] === '--relay' ? [a] : [])), ...(process.env.RIPPLE_RELAY ?? '').split(',')]
+  .map((r) => r.trim())
+  .filter(Boolean);
+for (const r of RELAYS)
+  if (!/^wss?:\/\/[^\s/]+(\/\S*)?$/.test(r)) {
+    console.error(`--relay must be a ws:// or wss:// URL: ${r}`);
+    process.exit(2);
+  }
+/** The session's room: an invite secret (32 bytes, base64url), first registered wins; 0600, survives restarts. */
+const ROOM_FILE = join(SESSION, '.room');
+const isSecret = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
+let roomSecret: string | null = (() => {
+  try {
+    const v = readFileSync(ROOM_FILE, 'utf8').trim();
+    return isSecret(v) ? v : null;
+  } catch {
+    return null;
+  }
+})();
+/** The canvas page, marked so it knows it runs on this server (token, /api/room, /api/events). */
+function serveCanvasShell(): Response {
+  const p = join(CANVAS, 'index.html');
+  if (!existsSync(p)) return new Response('canvas not built: run `npm ci` in sync/ and canvas/, then bin/ripple-review again', { status: 503 });
+  const html = readFileSync(p, 'utf8').replace('<head>', '<head>\n    <meta name="ripple-review" content="1" />');
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
 
 // ---------- hosted ephemeral-ui cards ----------
 const docCache = new Map<string, { mtime: number; size: number; info: CardDoc }>();
@@ -158,7 +212,7 @@ function transcribe(path: string): Promise<Record<string, unknown>> {
 
 // ---------- http ----------
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const CT: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.bin': 'application/octet-stream' };
+const CT: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
 const ct = (p: string) => CT[p.slice(p.lastIndexOf('.'))] ?? 'application/octet-stream';
 
 function serveFile(base: string, rel: string): Response {
@@ -174,7 +228,7 @@ function guard(req: Request): Response | null {
   if (req.method === 'GET') return null;
   if (req.headers.get('x-ripple') !== '1') return json({ error: 'missing x-ripple header' }, 403);
   const origin = req.headers.get('origin');
-  if (origin && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin) && origin !== `http://${HOST}:${PORT}`) return json({ error: 'origin' }, 403);
+  if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin) && origin !== `${SCHEME}://${HOST}:${PORT}` && origin !== `${SCHEME}://${PUBLIC_HOST}:${PORT}`) return json({ error: 'origin' }, 403);
   return null;
 }
 
@@ -183,7 +237,10 @@ async function handle(req: Request): Promise<Response> {
   const g = guard(req);
   if (g) return g;
   const path = url.pathname;
+  const size = url.searchParams.get('mode');
+  if (path === '/' && (size === 'dock' || size === 'canvas')) return serveCanvasShell();
   if (path === '/' || path === '/index.html') return serveFile(join(ROOT, 'web'), 'index.html');
+  if (path.startsWith('/assets/')) return serveFile(join(CANVAS, 'assets'), path.slice(8));
   if (path.startsWith('/dist/')) return serveFile(join(ROOT, 'web', 'dist'), path.slice(6));
   if (path === '/favicon.ico') return new Response(null, { status: 204 });
   if (path === '/style.css') return serveFile(join(ROOT, 'web'), 'style.css');
@@ -248,6 +305,18 @@ async function handle(req: Request): Promise<Response> {
     appendFileSync(join(SESSION, 'agent-queue.jsonl'), JSON.stringify(rec) + '\n');
     return json({ queued: true, bridge: bridgeStatus() });
   }
+  if (path === '/api/room' && req.method === 'GET') return json({ secret: roomSecret, relay: RELAYS });
+  if (path === '/api/room' && req.method === 'POST') {
+    // The first page to open the canvas creates the room (that tab hosts) and registers it here;
+    // every later page (desktop canvas, Dash dock) joins it. First wins: a loser gets the winner back.
+    const b = (await req.json().catch(() => null)) as { secret?: unknown } | null;
+    if (!b || !isSecret(b.secret)) return json({ error: 'secret (32 bytes, base64url) required' }, 400);
+    if (!roomSecret) {
+      roomSecret = b.secret;
+      writeFileSync(ROOM_FILE, roomSecret + '\n', { mode: 0o600 });
+    }
+    return json({ secret: roomSecret, relay: RELAYS, registered: roomSecret === b.secret });
+  }
   if (path === '/api/cards' && req.method === 'GET') return json(listCards().map((c) => (TOKEN ? { ...c, t: cardToken(c.doc) } : c)));
   if (path === '/api/cards' && req.method === 'POST') {
     // Agent push over loopback (same guard as every write). Writing a file into cards/ works too.
@@ -275,7 +344,7 @@ async function handle(req: Request): Promise<Response> {
 let server: ReturnType<typeof Bun.serve> | null = null;
 for (let i = 0; i < 20 && !server; i++) {
   try {
-    server = Bun.serve({ hostname: HOST, port: PORT, fetch: handle });
+    server = Bun.serve({ hostname: HOST, port: PORT, fetch: handle, ...(TLS_CERT ? { tls: { cert: Bun.file(TLS_CERT), key: Bun.file(TLS_KEY!) } } : {}) });
   } catch {
     PORT++;
   }
@@ -284,10 +353,20 @@ if (!server) {
   console.error('no free port');
   process.exit(3);
 }
-writeFileSync(join(SESSION, 'URL.txt'), `http://${HOST}:${PORT}/\n`);
+const ORIGIN = `${SCHEME}://${PUBLIC_HOST}:${PORT}`;
+writeFileSync(join(SESSION, 'URL.txt'), `${ORIGIN}/\n`);
 if (TOKEN) {
   // What Dash opens: paste the link in a chat reply (Dash shows "Open in stage") or send the deep link.
-  const link = `http://${HOST}:${PORT}/#t=${TOKEN}`;
+  const link = `${ORIGIN}/#t=${TOKEN}`;
   writeFileSync(join(SESSION, 'DASH-LINK.txt'), `${link}\ndash://stage?url=${encodeURIComponent(link)}\n`, { mode: 0o600 });
+  // The canvas, docked and full size: same server, same token, path `/` so Dash's STAGE_RE matches.
+  // Plain http on the tailnet is not a secure context, so the canvas could not open its room there.
+  for (const [file, m] of [['DASH-DOCK.txt', 'dock'], ['DASH-CANVAS.txt', 'canvas']] as const) {
+    const l = `${ORIGIN}/?mode=${m}#t=${TOKEN}`;
+    if (SCHEME === 'https') writeFileSync(join(SESSION, file), `${l}\ndash://stage?url=${encodeURIComponent(l)}\n`, { mode: 0o600 });
+    else rmSync(join(SESSION, file), { force: true });
+  }
+  if (SCHEME !== 'https') console.error('no DASH-DOCK.txt / DASH-CANVAS.txt: the canvas needs https on the tailnet (--tls-cert/--tls-key, e.g. from `tailscale cert`)');
 }
-console.log(`ripple review on http://${HOST}:${PORT}/  session=${SESSION}  bridge=${bridgeStatus().mode}${TOKEN ? `  token in ${join(SESSION, '.token')}, Dash link in DASH-LINK.txt` : ''}`);
+if (!existsSync(join(CANVAS, 'index.html'))) console.error('canvas/dist missing: the dock and canvas links answer 503 until it is built');
+console.log(`ripple review on ${ORIGIN}/  session=${SESSION}  bridge=${bridgeStatus().mode}${TOKEN ? `  token in ${join(SESSION, '.token')}, Dash links in DASH-LINK.txt (review)${SCHEME === 'https' ? ', DASH-DOCK.txt, DASH-CANVAS.txt (canvas)' : ''}` : ''}${RELAYS.length ? `  relay=${RELAYS.join(',')}` : ''}`);

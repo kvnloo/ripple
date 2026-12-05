@@ -4,9 +4,9 @@ manifest_version: 2
 kind: standalone
 description: "Local bridge between a multiplayer Room page and your own Hermes: loopback WebSocket, owner consent, untrusted-data envelope."
 requires_hermes: ">=0.23.5"
-license: GPL-3.0-only
+license: MIT
 author: Kevin Rajan (kvnloo)
-homepage: https://github.com/kvnloo/hermes-meetings
+homepage: https://github.com/kvnloo/ripple
 provides_tools:
   - room_context
   - room_propose_card

@@ -185,5 +185,5 @@ file under `room/` they make the root `hermes-meetings` plugin scan as
 
 Repository CI does not run these yet (`.github/` is outside this lane).
 
-Licence: GPL-3.0-only, like the repository. `websockets` is BSD-3-Clause,
+Licence: MIT, like ripple (relicensed from GPL-3.0-only by its owner when it moved here; see `VENDORED.md`). `websockets` is BSD-3-Clause,
 `jsonschema` is MIT.

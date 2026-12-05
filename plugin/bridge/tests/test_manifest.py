@@ -12,7 +12,7 @@ def test_matches_registration():
     import hermes_room
     ctx = FakeCtx()
     hermes_room.register(ctx)
-    assert MANIFEST["name"] == "hermes-room" and MANIFEST["license"] == "GPL-3.0-only"
+    assert MANIFEST["name"] == "hermes-room" and MANIFEST["license"] == "MIT"
     assert sorted(MANIFEST["provides_tools"]) == sorted(ctx.tools)
     assert sorted(MANIFEST["provides_hooks"]) == sorted(ctx.hooks)
     assert set(ctx.cli) == {"room"}

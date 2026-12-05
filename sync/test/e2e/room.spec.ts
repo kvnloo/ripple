@@ -21,7 +21,13 @@ async function threePeers(browser: Browser, extra = '') {
   const g2 = await openPage(ctx[2], 'g2', extra)
   await Promise.all([g1, g2].map((p) => p.evaluate((l) => hm.join(l), link)))
   for (const p of [g1, g2]) await expect.poll(() => p.evaluate(() => hm.status().readOnly), { timeout: 20_000 }).toBe(false)
-  return { ctx, host, g1, g2, link, close: () => Promise.all(ctx.map((c) => c.close())) }
+  // Leave before closing: a killed page never releases its TURN allocations, so coturn holds them until
+  // they expire and the relay port pool runs dry for the next relay-only room (the TURN test's flake).
+  const close = async () => {
+    await Promise.all([host, g1, g2].map((p) => p.evaluate(() => hm.leave()).catch(() => {})))
+    await Promise.all(ctx.map((c) => c.close()))
+  }
+  return { ctx, host, g1, g2, link, close }
 }
 
 const cardIds = (p: Page) => p.evaluate(() => Object.keys(hm.cards()).sort())

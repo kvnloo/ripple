@@ -1,10 +1,11 @@
-"""The Ripple canvas server inside Hermes: one built canvas (``canvas/dist``), one token, one room.
+"""The Ripple canvas server inside Hermes: one built canvas (``plugin/canvas``), one token, one room.
 
 The desktop panes, a browser tab and Dash's stage all load the URL this prints. It speaks the
 canvas's served mode (``canvas/src/ripple/served.ts``, the same routes as ``server/serve.ts``)
 plus two routes for talking to Hermes (``canvas/src/ripple/hermes.ts``):
 
   GET  /, /assets/*         the canvas shell, marked ``ripple-review`` + ``ripple-host=hermes``; public
+  GET  /app.html            the web app host (widgets, split, fullscreen) around that canvas; public
   GET  /manifest.json       {session_id}
   GET  /api/room            {secret, relay}: the room every pane joins (first POST wins)
   GET  /api/events          stored Ripple envelopes;   POST: append (deduped by device/generation/sequence)
@@ -45,11 +46,11 @@ def state_dir() -> Path:
 
 
 def canvas_dir(configured: str = "") -> Path:
-    """The built canvas: the setting, else the copy installed beside the plugin, else the checkout's."""
+    """The built canvas: the setting, else the committed build beside this file, else a checkout's dev build."""
     for c in (configured, HERE / "canvas", HERE.parent / "canvas" / "dist"):
         if c and (Path(c).expanduser() / "index.html").is_file():
             return Path(c).expanduser()
-    raise FileNotFoundError("no built canvas: run `npm run build` in canvas/ or bin/ripple-plugin-install")
+    raise FileNotFoundError("no built canvas: run `npm run build:plugin` in canvas/")
 
 
 # ------------------------------------------------------------------ state shared with tools/hooks
@@ -201,6 +202,11 @@ class CanvasServer:
         q = f"mode={mode}&channel={channel}" + (f"&focus={focus}" if focus else "")
         return f"{self.origin}/?{q}#t={self.token}"
 
+    @property
+    def app_url(self) -> str:
+        """The web app: widgets, split and fullscreen around the canvas, in any browser tab."""
+        return f"{self.origin}/app.html#t={self.token}"
+
     def start(self) -> CanvasServer:
         self.thread = threading.Thread(target=self.httpd.serve_forever, name="ripple-canvas", daemon=True)
         self.thread.start()
@@ -330,7 +336,7 @@ def ensure_server(settings: dict | None = None, on_turn: Callable[[dict], None] 
                                    port=int(s.get("port") or 43260), on_turn=on_turn, tls=tls,
                                    relay=list(s.get("relay") or [])).start()
             store.write("launch.json", {"origin": _server.origin, "token": _server.token, "pid": os.getpid(),
-                                        "canvas": _server.url("canvas"), "dock": _server.url("dock"),
+                                        "app": _server.app_url, "canvas": _server.url("canvas"), "dock": _server.url("dock"),
                                         "dash": _server.url("dock", "dash")})
         return _server
 
@@ -348,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     srv = ensure_server({"host": a.host, "port": a.port, "canvas_dir": a.canvas_dir, "tls_cert": a.tls_cert,
                          "tls_key": a.tls_key, "relay": a.relay})
-    print(f"Ripple web:  {srv.url('canvas')}\nRipple dock: {srv.url('dock')}\nDash:        dash://stage?url={srv.url('dock', 'dash')}", flush=True)
+    print(f"Ripple app:  {srv.app_url}\nRipple web:  {srv.url('canvas')}\nRipple dock: {srv.url('dock')}\nDash:        dash://stage?url={srv.url('dock', 'dash')}", flush=True)
     try:
         while True:
             time.sleep(3600)

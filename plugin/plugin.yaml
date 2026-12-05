@@ -1,13 +1,17 @@
-name: hermes-ripple
-version: "0.1.0"
+name: ripple
+version: "0.2.0"
 manifest_version: 2
 kind: standalone
-description: "Ripple: a multiplayer canvas for your Hermes. The Room bridge (loopback WebSocket, owner consent, untrusted envelope) plus MCP Apps on the shared canvas, executed only on the machine that has the app."
+description: "Ripple: a canvas you and your Hermes share. In Hermes Desktop it is a small widget beside the chat, several widgets split on one canvas, a fullscreen canvas you talk to, or a card inline in chat. The same canvas is a web app, and a multiplayer room with MCP Apps (Room bridge, owner consent, untrusted envelope)."
 requires_hermes: ">=0.23.5"
 license: MIT
-author: Kevin Rajan (kvnloo)
+author: <private:owner-name> (kvnloo)
 homepage: https://github.com/kvnloo/ripple
 provides_tools:
+  - ripple_open
+  - ripple_split
+  - ripple_close
+  - ripple_put
   - room_context
   - room_propose_card
   - room_propose_patch
@@ -19,6 +23,7 @@ provides_tools:
   - ripple_apps
   - ripple_request_call
 provides_hooks:
+  - post_llm_call
   - pre_tool_call
   - post_approval_response
 python_dependencies:
@@ -26,7 +31,15 @@ python_dependencies:
   - "jsonschema>=4.10,<5"
   - "mcp>=1.20,<3"
 config_schema:
-  owner_only: {type: bool, default: false, description: "Required: enable only on an authenticated owner-only Hermes profile."}
+  # The canvas: desktop panes, the web app, Dash's stage
+  host: {type: str, default: "127.0.0.1", description: "Address the canvas server binds. A tailnet address (100.x) serves the web app to your other devices; give it tls_cert/tls_key (tailscale cert), WebCrypto needs https off loopback."}
+  port: {type: int, default: 43260, description: "Canvas server port."}
+  tls_cert: {type: str, default: "", description: "TLS certificate (e.g. from tailscale cert)."}
+  tls_key: {type: str, default: "", description: "TLS key."}
+  relay: {type: list, default: [], description: "Nostr relays (ws/wss) the panes signal through. Default: Trystero's public list."}
+  canvas_dir: {type: str, default: "", description: "Built canvas directory. Default: canvas/ beside this plugin (committed build), else ../canvas/dist."}
+  # Rooms and MCP Apps
+  owner_only: {type: bool, default: false, description: "Required for the room and app tools: enable only on an authenticated owner-only Hermes profile."}
   room_origins: {type: list, default: [], description: "Exact web origins of Room pages allowed to connect, e.g. https://room.example.com or http://127.0.0.1:8798 for hermes ripple open. Empty allows none."}
   room_guard: {type: str, default: "approve", description: "After a session reads room data, tools that run code, change things or share to the room: approve (ask you), block, or off."}
   room_guard_tools: {type: list, default: [], description: "Extra tool names the room guard also covers."}

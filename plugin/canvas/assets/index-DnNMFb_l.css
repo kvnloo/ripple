@@ -1,0 +1,892 @@
+@layer xyflow {
+
+/* these are the necessary styles for React/Svelte Flow, they get used by base.css and style.css */
+
+.react-flow {
+  direction: ltr;
+  color-scheme: light dark;
+
+  --xy-edge-stroke-default: light-dark(#b1b1b7, #3e3e3e);
+  --xy-edge-stroke-width-default: 1;
+  --xy-edge-stroke-selected-default: light-dark(#555, #727272);
+
+  --xy-connectionline-stroke-default: #b1b1b7;
+  --xy-connectionline-stroke-width-default: 1;
+
+  --xy-attribution-background-color-default: light-dark(rgba(255, 255, 255, 0.5), rgba(150, 150, 150, 0.25));
+
+  --xy-minimap-background-color-default: light-dark(#fff, #141414);
+  --xy-minimap-mask-background-color-default: light-dark(rgba(240, 240, 240, 0.6), rgba(60, 60, 60, 0.6));
+  --xy-minimap-mask-stroke-color-default: transparent;
+  --xy-minimap-mask-stroke-width-default: 1;
+  --xy-minimap-node-background-color-default: light-dark(#e2e2e2, #2b2b2b);
+  --xy-minimap-node-stroke-color-default: transparent;
+  --xy-minimap-node-stroke-width-default: 2;
+
+  --xy-background-color-default: light-dark(transparent, #141414);
+  --xy-background-pattern-dots-color-default: light-dark(#91919a, #555);
+  --xy-background-pattern-lines-color-default: light-dark(#eee, #333);
+  --xy-background-pattern-cross-color-default: light-dark(#e2e2e2, #333);
+  background-color: var(--xy-background-color, var(--xy-background-color-default));
+  --xy-node-color-default: light-dark(CanvasText, #f8f8f8);
+  --xy-node-border-default: 1px solid light-dark(#1a192b, #3c3c3c);
+  --xy-node-background-color-default: light-dark(#fff, #1e1e1e);
+  --xy-node-group-background-color-default: rgba(240, 240, 240, 0.25);
+  --xy-node-boxshadow-hover-default: 0 1px 4px 1px light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
+  --xy-node-boxshadow-selected-default: 0 0 0 0.5px light-dark(#1a192b, #999);
+  --xy-node-border-radius-default: 3px;
+
+  --xy-handle-background-color-default: light-dark(#1a192b, #bebebe);
+  --xy-handle-border-color-default: light-dark(#fff, #1e1e1e);
+
+  --xy-selection-background-color-default: light-dark(rgba(0, 89, 220, 0.08), rgba(200, 200, 220, 0.08));
+  --xy-selection-border-default: 1px dotted light-dark(rgba(0, 89, 220, 0.8), rgba(200, 200, 220, 0.8));
+
+  --xy-controls-button-background-color-default: light-dark(#fefefe, #2b2b2b);
+  --xy-controls-button-background-color-hover-default: light-dark(#f4f4f4, #3e3e3e);
+  --xy-controls-button-color-default: light-dark(CanvasText, #f8f8f8);
+  --xy-controls-button-color-hover-default: light-dark(CanvasText, #fff);
+  --xy-controls-button-border-color-default: light-dark(#eee, #5b5b5b);
+  --xy-controls-box-shadow-default: 0 0 2px 1px rgba(0, 0, 0, 0.08);
+
+  --xy-edge-label-background-color-default: light-dark(#ffffff, #141414);
+  --xy-edge-label-color-default: light-dark(CanvasText, #f8f8f8);
+  --xy-resize-background-color-default: #3367d9;
+}
+
+[data-theme='dark'] .react-flow,
+.dark .react-flow {
+  color-scheme: dark;
+}
+
+[data-theme='light'] .react-flow,
+.light .react-flow {
+  color-scheme: light;
+}
+
+/* forceColorMode: these must come last to override the theme */
+.react-flow.dark {
+  color-scheme: dark;
+}
+
+.react-flow.light {
+  color-scheme: light;
+}
+
+.react-flow__background {
+  background-color: var(--xy-background-color-props, var(--xy-background-color, var(--xy-background-color-default)));
+  pointer-events: none;
+  z-index: -1;
+}
+
+.react-flow__container {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+}
+
+.react-flow__pane {
+  z-index: 1;
+  touch-action: none;
+}
+
+  /* Keep cursor changes off the pane so they aren't inherited by the entire flow.
+   * A pseudo-element still targets the pane for pointer and mouse events. */
+  .react-flow__pane::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .react-flow__pane.draggable::before {
+    cursor: grab;
+  }
+
+  .react-flow__pane.dragging::before {
+    cursor: grabbing;
+  }
+
+  /* selection uses pointer capture on the pane, so the cursor has to be on the pane itself */
+  .react-flow__pane.selection,
+  .react-flow__pane.selection::before {
+    cursor: pointer;
+  }
+
+.react-flow__viewport {
+  transform-origin: 0 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.react-flow__renderer {
+  z-index: 4;
+}
+
+.react-flow__selection {
+  z-index: 6;
+}
+
+.react-flow__nodesselection-rect:focus,
+.react-flow__nodesselection-rect:focus-visible {
+  outline: none;
+}
+
+.react-flow__edge-path {
+  stroke: var(--xy-edge-stroke, var(--xy-edge-stroke-default));
+  stroke-width: var(--xy-edge-stroke-width, var(--xy-edge-stroke-width-default));
+  fill: none;
+}
+
+.react-flow__connection-path {
+  stroke: var(--xy-connectionline-stroke, var(--xy-connectionline-stroke-default));
+  stroke-width: var(--xy-connectionline-stroke-width, var(--xy-connectionline-stroke-width-default));
+  fill: none;
+}
+
+.react-flow .react-flow__edges {
+  position: absolute;
+}
+
+  .react-flow .react-flow__edges svg {
+    overflow: visible;
+    position: absolute;
+    pointer-events: none;
+  }
+
+.react-flow__edge {
+  pointer-events: visibleStroke;
+}
+
+  .react-flow__edge.selectable {
+    cursor: pointer;
+  }
+
+  .react-flow__edge.animated path {
+    stroke-dasharray: 5;
+    animation: dashdraw 0.5s linear infinite;
+  }
+
+  .react-flow__edge.animated path.react-flow__edge-interaction {
+    stroke-dasharray: none;
+    animation: none;
+  }
+
+  .react-flow__edge.inactive {
+    pointer-events: none;
+  }
+
+  .react-flow__edge.selected,
+  .react-flow__edge:focus,
+  .react-flow__edge:focus-visible {
+    outline: none;
+  }
+
+  .react-flow__edge.selected .react-flow__edge-path,
+  .react-flow__edge.selectable:focus .react-flow__edge-path,
+  .react-flow__edge.selectable:focus-visible .react-flow__edge-path {
+    stroke: var(--xy-edge-stroke-selected, var(--xy-edge-stroke-selected-default));
+  }
+
+  .react-flow__edge-textwrapper {
+    pointer-events: all;
+  }
+
+  .react-flow__edge .react-flow__edge-text {
+    pointer-events: none;
+    -webkit-user-select: none;
+       -moz-user-select: none;
+            user-select: none;
+  }
+
+/* Arrowhead marker styles - use CSS custom properties as default */
+.react-flow__arrowhead polyline {
+  stroke: var(--xy-edge-stroke, var(--xy-edge-stroke-default));
+}
+
+.react-flow__arrowhead polyline.arrowclosed {
+  fill: var(--xy-edge-stroke, var(--xy-edge-stroke-default));
+}
+
+.react-flow__connection {
+  pointer-events: none;
+}
+
+  .react-flow__connection .animated {
+    stroke-dasharray: 5;
+    animation: dashdraw 0.5s linear infinite;
+  }
+
+svg.react-flow__connectionline {
+  z-index: 1001;
+  overflow: visible;
+  position: absolute;
+}
+
+.react-flow__nodes {
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.react-flow__node {
+  position: absolute;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+  pointer-events: all;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  cursor: default;
+}
+
+  .react-flow__node.selectable {
+    cursor: pointer;
+  }
+
+  .react-flow__node.draggable {
+    cursor: grab;
+    pointer-events: all;
+  }
+
+    .react-flow__node.draggable.dragging {
+      cursor: grabbing;
+    }
+
+.react-flow__nodesselection {
+  z-index: 3;
+  transform-origin: left top;
+  pointer-events: none;
+}
+
+  .react-flow__nodesselection-rect {
+    position: absolute;
+    pointer-events: all;
+    cursor: grab;
+  }
+
+.react-flow__handle {
+  position: absolute;
+  pointer-events: none;
+  min-width: 5px;
+  min-height: 5px;
+  width: 6px;
+  height: 6px;
+  background-color: var(--xy-handle-background-color, var(--xy-handle-background-color-default));
+  border: 1px solid var(--xy-handle-border-color, var(--xy-handle-border-color-default));
+  border-radius: 100%;
+}
+
+  .react-flow__handle.connectingfrom {
+    pointer-events: all;
+  }
+
+  .react-flow__handle.connectionindicator {
+    pointer-events: all;
+    cursor: crosshair;
+  }
+
+  .react-flow__handle-bottom {
+    top: auto;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%);
+  }
+
+  .react-flow__handle-top {
+    top: 0;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .react-flow__handle-left {
+    top: 50%;
+    left: 0;
+    transform: translate(-50%, -50%);
+  }
+
+  .react-flow__handle-right {
+    top: 50%;
+    right: 0;
+    transform: translate(50%, -50%);
+  }
+
+.react-flow__edgeupdater {
+  cursor: move;
+  pointer-events: all;
+}
+
+.react-flow__pane.selection .react-flow__panel {
+  pointer-events: none;
+}
+
+.react-flow__panel {
+  position: absolute;
+  z-index: 5;
+  margin: 15px;
+}
+
+  .react-flow__panel.top {
+    top: 0;
+  }
+
+  .react-flow__panel.bottom {
+    bottom: 0;
+  }
+    .react-flow__panel.top.center, .react-flow__panel.bottom.center {
+      left: 50%;
+      transform: translateX(-15px) translateX(-50%);
+    }
+
+  .react-flow__panel.left {
+    left: 0;
+  }
+
+  .react-flow__panel.right {
+    right: 0;
+  }
+    .react-flow__panel.left.center, .react-flow__panel.right.center {
+      top: 50%;
+      transform: translateY(-15px) translateY(-50%);
+    }
+
+.react-flow__attribution {
+  font-size: 10px;
+  background: var(--xy-attribution-background-color, var(--xy-attribution-background-color-default));
+  padding: 2px 3px;
+  margin: 0;
+}
+
+  .react-flow__attribution a {
+    text-decoration: none;
+    color: #999;
+  }
+
+@keyframes dashdraw {
+  from {
+    stroke-dashoffset: 10;
+  }
+}
+
+.react-flow__edgelabel-renderer {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+  left: 0;
+  top: 0;
+}
+
+.react-flow__viewport-portal {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  left: 0;
+  top: 0;
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+}
+
+.react-flow__minimap {
+  background: var(
+    --xy-minimap-background-color-props,
+    var(--xy-minimap-background-color, var(--xy-minimap-background-color-default))
+  );
+}
+
+  .react-flow__minimap-svg {
+    display: block;
+  }
+
+  .react-flow__minimap-mask {
+    fill: var(
+      --xy-minimap-mask-background-color-props,
+      var(--xy-minimap-mask-background-color, var(--xy-minimap-mask-background-color-default))
+    );
+    stroke: var(
+      --xy-minimap-mask-stroke-color-props,
+      var(--xy-minimap-mask-stroke-color, var(--xy-minimap-mask-stroke-color-default))
+    );
+    stroke-width: var(
+      --xy-minimap-mask-stroke-width-props,
+      var(--xy-minimap-mask-stroke-width, var(--xy-minimap-mask-stroke-width-default))
+    );
+  }
+
+  .react-flow__minimap-node {
+    fill: var(
+      --xy-minimap-node-background-color-props,
+      var(--xy-minimap-node-background-color, var(--xy-minimap-node-background-color-default))
+    );
+    stroke: var(
+      --xy-minimap-node-stroke-color-props,
+      var(--xy-minimap-node-stroke-color, var(--xy-minimap-node-stroke-color-default))
+    );
+    stroke-width: var(
+      --xy-minimap-node-stroke-width-props,
+      var(--xy-minimap-node-stroke-width, var(--xy-minimap-node-stroke-width-default))
+    );
+  }
+  .react-flow__background-pattern.dots {
+    fill: var(
+      --xy-background-pattern-color-props,
+      var(--xy-background-pattern-color, var(--xy-background-pattern-dots-color-default))
+    );
+  }
+
+  .react-flow__background-pattern.lines {
+    stroke: var(
+      --xy-background-pattern-color-props,
+      var(--xy-background-pattern-color, var(--xy-background-pattern-lines-color-default))
+    );
+  }
+
+  .react-flow__background-pattern.cross {
+    stroke: var(
+      --xy-background-pattern-color-props,
+      var(--xy-background-pattern-color, var(--xy-background-pattern-cross-color-default))
+    );
+  }
+
+.react-flow__controls {
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--xy-controls-box-shadow, var(--xy-controls-box-shadow-default));
+}
+
+  .react-flow__controls.horizontal {
+    flex-direction: row;
+  }
+
+  .react-flow__controls-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 26px;
+    width: 26px;
+    padding: 4px;
+    border: none;
+    background: var(--xy-controls-button-background-color, var(--xy-controls-button-background-color-default));
+    border-bottom: 1px solid
+      var(
+        --xy-controls-button-border-color-props,
+        var(--xy-controls-button-border-color, var(--xy-controls-button-border-color-default))
+      );
+    color: var(
+      --xy-controls-button-color-props,
+      var(--xy-controls-button-color, var(--xy-controls-button-color-default))
+    );
+    cursor: pointer;
+    -webkit-user-select: none;
+       -moz-user-select: none;
+            user-select: none;
+  }
+
+    .react-flow__controls-button svg {
+      width: 100%;
+      max-width: 12px;
+      max-height: 12px;
+      fill: currentColor;
+    }
+}
+
+@layer xyflow {
+    .react-flow__edge.updating .react-flow__edge-path {
+      stroke: #777;
+    }
+
+  .react-flow__edge-text {
+    font-size: 10px;
+  }
+  .react-flow__node.selectable:focus,
+  .react-flow__node.selectable:focus-visible {
+    outline: none;
+  }
+
+.react-flow__node-input,
+.react-flow__node-default,
+.react-flow__node-output,
+.react-flow__node-group {
+  padding: 10px;
+  border-radius: var(--xy-node-border-radius, var(--xy-node-border-radius-default));
+  width: 150px;
+  font-size: 12px;
+  color: var(--xy-node-color, var(--xy-node-color-default));
+  text-align: center;
+  border: var(--xy-node-border, var(--xy-node-border-default));
+  background-color: var(--xy-node-background-color, var(--xy-node-background-color-default));
+}
+    .react-flow__node-input.selectable:hover, .react-flow__node-default.selectable:hover, .react-flow__node-output.selectable:hover, .react-flow__node-group.selectable:hover {
+      box-shadow: var(--xy-node-boxshadow-hover, var(--xy-node-boxshadow-hover-default));
+    }
+
+    .react-flow__node-input.selectable.selected,
+    .react-flow__node-input.selectable:focus,
+    .react-flow__node-input.selectable:focus-visible,
+    .react-flow__node-default.selectable.selected,
+    .react-flow__node-default.selectable:focus,
+    .react-flow__node-default.selectable:focus-visible,
+    .react-flow__node-output.selectable.selected,
+    .react-flow__node-output.selectable:focus,
+    .react-flow__node-output.selectable:focus-visible,
+    .react-flow__node-group.selectable.selected,
+    .react-flow__node-group.selectable:focus,
+    .react-flow__node-group.selectable:focus-visible {
+      box-shadow: var(--xy-node-boxshadow-selected, var(--xy-node-boxshadow-selected-default));
+    }
+
+.react-flow__node-group {
+  background-color: var(--xy-node-group-background-color, var(--xy-node-group-background-color-default));
+}
+
+.react-flow__nodesselection-rect,
+.react-flow__selection {
+  background: var(--xy-selection-background-color, var(--xy-selection-background-color-default));
+  border: var(--xy-selection-border, var(--xy-selection-border-default));
+}
+
+  .react-flow__nodesselection-rect:focus,
+  .react-flow__nodesselection-rect:focus-visible,
+  .react-flow__selection:focus,
+  .react-flow__selection:focus-visible {
+    outline: none;
+  }
+
+    .react-flow__controls-button:hover {
+      background: var(
+        --xy-controls-button-background-color-hover-props,
+        var(--xy-controls-button-background-color-hover, var(--xy-controls-button-background-color-hover-default))
+      );
+      color: var(
+        --xy-controls-button-color-hover-props,
+        var(--xy-controls-button-color-hover, var(--xy-controls-button-color-hover-default))
+      );
+    }
+
+    .react-flow__controls-button:disabled {
+      pointer-events: none;
+    }
+
+      .react-flow__controls-button:disabled svg {
+        fill-opacity: 0.4;
+      }
+
+  .react-flow__controls-button:last-child {
+    border-bottom: none;
+  }
+
+  .react-flow__controls.horizontal .react-flow__controls-button {
+    border-bottom: none;
+    border-right: 1px solid
+      var(
+        --xy-controls-button-border-color-props,
+        var(--xy-controls-button-border-color, var(--xy-controls-button-border-color-default))
+      );
+  }
+
+  .react-flow__controls.horizontal .react-flow__controls-button:last-child {
+    border-right: none;
+  }
+}
+
+@layer xyflow {
+
+.react-flow__resize-control {
+  position: absolute;
+}
+
+.react-flow__resize-control.left,
+.react-flow__resize-control.right {
+  cursor: ew-resize;
+}
+
+.react-flow__resize-control.top,
+.react-flow__resize-control.bottom {
+  cursor: ns-resize;
+}
+
+.react-flow__resize-control.top.left,
+.react-flow__resize-control.bottom.right {
+  cursor: nwse-resize;
+}
+
+.react-flow__resize-control.bottom.left,
+.react-flow__resize-control.top.right {
+  cursor: nesw-resize;
+}
+
+/* handle styles */
+.react-flow__resize-control.handle {
+  width: 5px;
+  height: 5px;
+  border: 1px solid #fff;
+  border-radius: 1px;
+  background-color: var(--xy-resize-background-color, var(--xy-resize-background-color-default));
+  translate: -50% -50%;
+}
+
+.react-flow__resize-control.handle.left {
+  left: 0;
+  top: 50%;
+}
+.react-flow__resize-control.handle.right {
+  left: 100%;
+  top: 50%;
+}
+.react-flow__resize-control.handle.top {
+  left: 50%;
+  top: 0;
+}
+.react-flow__resize-control.handle.bottom {
+  left: 50%;
+  top: 100%;
+}
+.react-flow__resize-control.handle.top.left {
+  left: 0;
+}
+.react-flow__resize-control.handle.bottom.left {
+  left: 0;
+}
+.react-flow__resize-control.handle.top.right {
+  left: 100%;
+}
+.react-flow__resize-control.handle.bottom.right {
+  left: 100%;
+}
+
+/* line styles */
+.react-flow__resize-control.line {
+  border-color: var(--xy-resize-background-color, var(--xy-resize-background-color-default));
+  border-width: 0;
+  border-style: solid;
+}
+
+.react-flow__resize-control.line.left,
+.react-flow__resize-control.line.right {
+  width: 1px;
+  transform: translate(-50%, 0);
+  top: 0;
+  height: 100%;
+}
+
+.react-flow__resize-control.line.left {
+  left: 0;
+  border-left-width: 1px;
+}
+
+.react-flow__resize-control.line.right {
+  left: 100%;
+  border-right-width: 1px;
+}
+
+.react-flow__resize-control.line.top,
+.react-flow__resize-control.line.bottom {
+  height: 1px;
+  transform: translate(0, -50%);
+  left: 0;
+  width: 100%;
+}
+
+.react-flow__resize-control.line.top {
+  top: 0;
+  border-top-width: 1px;
+}
+
+.react-flow__resize-control.line.bottom {
+  border-bottom-width: 1px;
+  top: 100%;
+}
+}
+
+@layer xyflow {
+  .react-flow__edge-textbg {
+    fill: var(--xy-edge-label-background-color, var(--xy-edge-label-background-color-default));
+  }
+
+  .react-flow__edge-text {
+    fill: var(--xy-edge-label-color, var(--xy-edge-label-color-default));
+  }
+}
+:root { font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1d1d1f; --line: #d9d9de; --muted: #6e6e73; --accent: #0a66ff; --agent: #7a5af8; }
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 2px 8px; }
+button:disabled { opacity: .45; cursor: default; }
+button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+.app { display: flex; flex-direction: column; height: 100%; }
+.main { flex: 1; display: flex; min-height: 0; position: relative; }
+
+/* top bar */
+.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
+.topbar .title { font-weight: 700; }
+.people { display: flex; gap: 8px; }
+.person { display: flex; align-items: center; gap: 4px; }
+.avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 2px solid; background: #fff; font-weight: 600; }
+.halo-working .avatar { box-shadow: 0 0 0 3px #a6e3b8; }
+.halo-heads-down .avatar { box-shadow: 0 0 0 3px #ffd27a; }
+.halo-idle .avatar { box-shadow: 0 0 0 3px #eee; }
+.kind-agent .avatar { color: var(--agent); }
+.pstatus { color: var(--muted); font-size: 12px; }
+.finish-line { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 380px; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
+.finish-line input { flex: 1; border: 0; outline: 0; font: inherit; min-width: 80px; }
+.fl-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.phase { display: flex; gap: 2px; }
+.chip { border-radius: 999px; }
+.drop { background: var(--agent); color: #fff; border-color: var(--agent); }
+
+/* tool rail + tray */
+.toolrail { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-right: 1px solid var(--line); background: #fbfbfd; }
+.toolrail button { width: 34px; height: 34px; padding: 0; }
+.toolrail hr { width: 100%; border: 0; border-top: 1px solid var(--line); }
+.tray { width: 260px; border-left: 1px solid var(--line); padding: 8px; overflow: auto; background: #fbfbfd; }
+.tray h3 { margin: 0 0 6px; font-size: 13px; }
+.tray-agent { margin-bottom: 10px; }
+.ghost { border: 1px dashed var(--agent); border-radius: 8px; padding: 6px; margin: 4px 0; background: #fff; opacity: .9; }
+.ghost-actions { display: flex; gap: 4px; margin-top: 4px; }
+.hint { color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+.run-request { border: 1px solid #ffd27a; background: #fff8e6; padding: 6px; border-radius: 8px; margin-bottom: 6px; }
+
+/* canvas */
+.canvas { flex: 1; position: relative; min-width: 0; }
+.canvas.tool-hand .react-flow__pane { cursor: grab; }
+.pen-layer { position: absolute; inset: 0; z-index: 10; cursor: crosshair; touch-action: none; }
+.pen-layer svg { position: absolute; inset: 0; pointer-events: none; }
+.react-flow__node { font-size: 13px; }
+.rf-ghost { opacity: .6; }
+.card { width: 100%; height: 100%; border-radius: 8px; border: 1px solid var(--line); background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+.card.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+.card.state-ghost { border-style: dashed; border-color: var(--agent); }
+.card-sticky { border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 8px; }
+.card-text { border: 0; background: transparent; padding: 4px; font-size: 16px; }
+.card-frame { background: rgba(240,240,245,.55); border: 1.5px solid #c4c4cc; }
+.frame-title { padding: 4px 8px; font-weight: 600; color: var(--muted); }
+.card-stroke { border: 0; background: transparent; }
+.card-stroke.selected svg { outline: 1px dashed var(--accent); }
+.card-head { display: flex; gap: 6px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); background: #f6f6f8; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.badge { font-size: 11px; color: var(--muted); }
+.badge.agent { color: var(--agent); }
+.text-view { white-space: pre-wrap; word-break: break-word; flex: 1; overflow: hidden; }
+.text-edit { flex: 1; width: 100%; border: 0; outline: 0; resize: none; background: transparent; font: inherit; }
+.placeholder { color: var(--muted); display: grid; place-items: center; flex: 1; text-align: center; padding: 8px; }
+.card img { width: 100%; height: 100%; object-fit: contain; }
+.card iframe { border: 0; width: 100%; flex: 1; background: #fff; }
+.card video { width: 100%; flex: 1; min-height: 0; background: #000; }
+.yt-host { flex: 1; min-height: 0; }
+.yt-host > * { width: 100%; height: 100%; }
+.video-controls { display: flex; gap: 4px; align-items: center; padding: 4px; }
+.video-controls .pos { font-variant-numeric: tabular-nums; }
+.code { flex: 1; margin: 0; padding: 6px 8px; font: 12px/1.4 ui-monospace, Menlo, monospace; overflow: auto; background: #fafafa; }
+.diff-add { background: #e6ffec; } .diff-del { background: #ffebe9; }
+.artifact-head .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+.artifact-head .owner, .artifact-head .machine, .artifact-head .ago { color: var(--muted); }
+.checks { font-variant-numeric: tabular-nums; padding: 0 6px; border-radius: 999px; background: #fff3d6; }
+.checks.done { background: #dff5e5; }
+.artifact-head .actions { margin-left: auto; display: flex; gap: 2px; }
+.artifact-body { flex: 1; display: flex; min-height: 0; }
+.artifact-snapshot { flex: 1; }
+.card-variant_set .variants { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px; flex: 1; min-height: 0; }
+.variant { border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.variant-head { display: flex; gap: 6px; padding: 4px 6px; background: #f6f6f8; align-items: center; }
+.assumption { font-style: italic; color: #5b3ad9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.variant-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px; }
+.marks { display: flex; gap: 3px; padding: 4px; align-items: center; flex-wrap: wrap; }
+.mark-chip { font-size: 11px; background: #eee; border-radius: 999px; padding: 0 6px; margin-left: 3px; }
+.card-echo { background: #eef6ff; border-color: #9cc3ff; }
+.echo-heard { padding: 6px 8px; flex: 1; font-size: 14px; }
+.echo-no { align-self: flex-end; margin: 0 8px 8px; }
+.card.patch { border: 2px dashed var(--agent); background: #faf8ff; }
+.patch-diff { flex: 1; padding: 6px 8px; overflow: auto; }
+.patch-field del { background: #ffebe9; margin: 0 4px; } .patch-field ins { background: #e6ffec; text-decoration: none; }
+.patch-field .k { color: var(--muted); font-size: 11px; }
+.patch-actions { display: flex; gap: 4px; padding: 6px 8px; }
+.card-folded { display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 100%; border: 1px solid var(--line); border-radius: 999px; background: #f6f6f8; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.card-folded .receipt-line { overflow: hidden; text-overflow: ellipsis; flex: 1; }
+.receipt-line { display: flex; gap: 6px; align-items: center; padding: 0 8px; height: 100%; }
+.poll { list-style: none; margin: 0; padding: 6px 8px; } .poll li { margin: 3px 0; }
+.edge-proposal path { stroke-dasharray: 6 4; stroke: var(--agent) !important; opacity: .7; }
+.remote-cursor { position: absolute; pointer-events: none; font-size: 14px; z-index: 1000; }
+.remote-cursor span { font-size: 11px; background: currentColor; color: #fff; border-radius: 4px; padding: 0 4px; margin-left: 2px; }
+.remote-cursor span { color: #fff; }
+
+/* overlays */
+.resume-chip { position: fixed; left: 60px; bottom: 12px; display: flex; gap: 8px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); z-index: 20; max-width: 60vw; }
+.resume-chip i { font-style: normal; font-weight: 600; }
+.instruction { position: fixed; z-index: 30; background: #fff; border: 1px solid var(--accent); border-radius: 10px; padding: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.15); width: 320px; }
+.instruction form { display: flex; gap: 4px; }
+.talk-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 35; display: flex; gap: 6px; align-items: center; background: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 6px 8px 6px 16px; box-shadow: 0 4px 16px rgba(0,0,0,.15); width: min(560px, 90vw); }
+.talk-bar input { flex: 1; font: inherit; border: 0; outline: 0; }
+.talk-err { color: #e5484d; font-size: 12px; }
+.instruction input { flex: 1; font: inherit; padding: 3px 6px; }
+.ins-head { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 50; }
+.modal-body { background: #fff; border-radius: 12px; padding: 10px; width: min(1100px, 92vw); max-height: 88vh; display: flex; flex-direction: column; }
+.modal-body.full { height: 88vh; }
+.modal-body header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.modal-body iframe.full { flex: 1; border: 1px solid var(--line); }
+.reel-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; overflow: hidden; }
+.reel-cols pre { max-height: 60vh; overflow: auto; background: #f6f6f8; padding: 8px; font-size: 11px; }
+.toasts { position: fixed; bottom: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; z-index: 60; }
+.toast { background: #1d1d1f; color: #fff; padding: 6px 12px; border-radius: 8px; }
+.toast.error { background: #c4321c; }
+.toolrail button { font-size: 10px; }
+.linklike { border: 0; background: transparent; padding: 0; text-align: left; }
+.undo-bar { position: fixed; right: 280px; bottom: 12px; background: #1d1d1f; color: #fff; border-radius: 10px; padding: 6px 10px; display: flex; gap: 8px; align-items: center; z-index: 40; }
+
+/* Ripple annotation ink (data.ink) and its patch preview */
+.card { position: relative; }
+.ink-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ink-fresh { filter: drop-shadow(0 0 2px rgba(122, 90, 248, .8)); }
+.patch-ink { display: flex; flex-direction: column; gap: 4px; }
+.patch-ink-target { position: relative; width: 100%; max-height: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; overflow: hidden; }
+.patch-ink-label { padding: 4px 6px; font-size: 12px; color: #333; }
+
+/* ---------------------------------------------------------------- Ripple: one object, two sizes */
+.ripple { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; background: transparent; }
+.ripple-stage { position: absolute; inset: 0; background: #fff; will-change: clip-path; }
+.ripple[data-mode="dock"][data-anim=""] .ripple-stage { visibility: hidden; pointer-events: none; }
+.ripple-dock { position: relative; z-index: 5; margin: 8px; max-height: calc(100% - 16px); overflow: auto; }
+.ripple--anim-in .ripple-dock { opacity: 0; }
+.ripple--anim-out .ripple-dock, .ripple--anim-in .ripple-dock { pointer-events: none; }
+/* Dash's stage (?channel=dash): the WebView is the whole stage and is not resized on {ripple:"mode"}, so the dock fills it */
+.ripple--fit .ripple-dock { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ripple--fit .ripple-dock-body { flex: 1; min-height: 0; }
+.ripple--fit .ripple-live { flex: 1; min-height: 0; overflow: auto; }
+.ripple-dock-body { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; touch-action: none; }
+.ripple-strip { display: flex; align-items: center; gap: 8px; }
+.ripple-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none; }
+.ripple-node .unit { width: 14px; height: 14px; border-radius: 50%; background: #1d1d1f; }
+.ripple-node .unit.node { transform: scale(.78); }
+.ripple-node .pattern { display: flex; gap: 4px; align-items: center; }
+.ripple-node .dot { width: 5px; height: 5px; border-radius: 50%; background: #1d1d1f; box-shadow: 4px 0 0 -2px #999; }
+.ripple-declare { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ripple-declare input { font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 100%; }
+.ripple-chips { display: flex; gap: 6px; }
+.ripple-chip { border-radius: 999px; font-size: 12px; color: var(--muted); }
+.ripple-preview { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ripple-expand { width: 40px; height: 40px; border-radius: 50%; font-size: 18px; flex: none; }
+.ripple-live { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.ripple-fl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ripple-fl .dw { color: var(--muted); }
+.ripple-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ripple-phase { padding: 1px 8px; border: 1px solid #1d1d1f; }
+.ripple-ro { color: #b42318; }
+.ripple-status { color: #b42318; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ripple-halos { display: flex; gap: 8px; flex-wrap: wrap; }
+.ripple-halo { display: inline-flex; gap: 3px; align-items: center; }
+.ripple-halo .avatar { width: 18px; height: 18px; font-size: 10px; border-color: var(--agent); color: var(--agent); }
+.ripple-halo.working .avatar { box-shadow: 0 0 0 2px #a6e3b8; }
+.ripple-halo.heads-down .avatar { box-shadow: 0 0 0 2px #ffd27a; }
+.ripple-halo .checks { font-variant-numeric: tabular-nums; }
+.ripple-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ripple-cards li { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ripple-cards li.focus { border-color: var(--accent); }
+.ripple-cards .type { color: var(--muted); font-size: 11px; }
+.ripple-cards .empty { color: var(--muted); border-style: dashed; }
+.ripple-run { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; background: #faf8ff; border: 1px dashed var(--agent); border-radius: 6px; padding: 4px 6px; }
+.ripple-run-outcome { color: var(--muted); }
+.ripple-loading, .ripple-error { padding: 12px; color: var(--muted); }
+.app[data-hidden] { pointer-events: none; }

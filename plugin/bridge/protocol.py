@@ -1,15 +1,26 @@
-"""Wire format of CONTRACT.md §5: one JSON schema per message, ``v: 0``, nothing else accepted.
+"""Wire format of CONTRACT.md §5: one JSON schema per message and version, nothing else accepted.
 
-Readings of points the contract leaves open are listed in ``room/CONTRACT-QUESTIONS-L3.md``.
+A connection's ``hello`` picks its version and every later frame must carry the same ``v``:
+
+- ``0``: the #15 bridge (CONTRACT v0), unchanged.
+- ``1``: CONTRACT v1: ``hello.role`` (``room|dock|headless``), one consent per ``roomId``.
+- ``2``: v1 plus the MCP Apps messages of the CONTRACT v2 proposal (``docs/APPS.md``): ``app`` and
+  ``app_result`` (agent→page), ``app_call`` (page→agent), and the ``app`` card type.
+
+Readings of points the contract leaves open are listed in ``CONTRACT-QUESTIONS-L3.md`` and
+``docs/QUESTIONS-R2.md``.
 """
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Optional
 
 from jsonschema import Draft202012Validator
 
-VERSION = 0
+VERSION = 0  # the legacy default; see VERSIONS
+VERSIONS = (0, 1, 2)
+ROLES = ("room", "dock", "headless")
+APP_STATUSES = ("pending_approval", "running", "ok", "declined", "error", "expired")
 SHELLS = ("own", "meet", "zoom", "teams", "discord")
 SCOPES = ("canvas", "transcript")
 PHASES = ("diverge", "build", "converge")
@@ -28,8 +39,11 @@ CLOSE_FORBIDDEN = 4403
 CLOSE_TIMEOUT = 4408
 CLOSE_TOO_MANY = 4429
 
-PAGE_TYPES = ("hello", "context", "transcript", "peer_content", "hand")
-AGENT_TYPES = ("consent", "echo", "propose", "status", "run_request", "artifact")
+PAGE_TYPES = ("hello", "context", "transcript", "peer_content", "hand", "app_call")
+AGENT_TYPES = ("consent", "echo", "propose", "status", "run_request", "artifact", "app", "app_result",
+               "app_request")
+SINCE = {"app_call": 2, "app": 2, "app_result": 2, "app_request": 2}  # message types that exist only from a version on
+MIRROR_ONLY = ("app_result",)  # v2: every connection of the owner's room shows a call's outcome
 
 
 class ProtocolError(ValueError):
@@ -70,85 +84,127 @@ CHECKS = _obj({
 AUTHOR = _obj({"peerId": ID, "kind": {"enum": ["human", "agent"]}, "ownerPeerId": ID,
                "name": {"type": "string", "maxLength": 200}}, ["peerId", "kind", "name"])
 
-CARD = _obj({
-    "id": ID, "type": {"enum": list(CARD_TYPES)}, "x": NUM, "y": NUM, "w": NUM, "h": NUM, "parentId": ID,
-    "author": AUTHOR, "createdAt": NUM, "rev": INT, "state": {"enum": list(CARD_STATES)}, "data": FREE,
-    "checks": CHECKS, "assumption": {"type": "string", "maxLength": 1000},
-}, ["id", "type", "x", "y", "w", "h", "author", "createdAt", "rev", "state", "data"])
-
 DECISION = _obj({"id": ID, "text": STR, "by": STR, "at": NUM, "cardIds": {"type": "array", "items": ID}})
+CALL_ID = _pattern(r"[A-Za-z0-9_\-]{16,64}")
+TOOL_NAME = _pattern(r"[A-Za-z0-9_.:/\-]{1,128}")
 
 
-def _message(kind: str, properties: dict, required: list[str] | None = None, *, page: bool, **extra) -> dict:
-    body = {"v": {"type": "integer", "const": VERSION}, "type": {"const": kind}, **properties}
-    wanted = ["v", "type", *(list(properties) if required is None else required)]
-    if page and kind != "hello":
-        body["token"] = {"type": "string", "maxLength": 200}  # presence and value are checked by the hub
-    return _obj(body, wanted, **extra)
+def _schemas(version: int) -> dict[str, dict]:
+    card_types = CARD_TYPES + (("app",) if version >= 2 else ())
+    card = _obj({
+        "id": ID, "type": {"enum": list(card_types)}, "x": NUM, "y": NUM, "w": NUM, "h": NUM, "parentId": ID,
+        "author": AUTHOR, "createdAt": NUM, "rev": INT, "state": {"enum": list(CARD_STATES)}, "data": FREE,
+        "checks": CHECKS, "assumption": {"type": "string", "maxLength": 1000},
+    }, ["id", "type", "x", "y", "w", "h", "author", "createdAt", "rev", "state", "data"])
+
+    def message(kind: str, properties: dict, required: list[str] | None = None, *, page: bool, **extra) -> dict:
+        body = {"v": {"type": "integer", "const": version}, "type": {"const": kind}, **properties}
+        wanted = ["v", "type", *(list(properties) if required is None else required)]
+        if page and kind != "hello":
+            body["token"] = {"type": "string", "maxLength": 200}  # presence and value are checked by the hub
+        return _obj(body, wanted, **extra)
+
+    hello = {"roomId": ROOM_ID, "peerId": PEER_ID, "origin": {"type": "string", "maxLength": 300},
+             "shell": {"enum": list(SHELLS)}}
+    if version >= 1:
+        hello["role"] = {"enum": list(ROLES)}
+    schemas = {
+        # page -> agent
+        "hello": message("hello", hello, page=True),
+        "context": message("context", {
+            "selection": {"type": "array", "maxItems": 200, "items": card},
+            "viewport": FREE,
+            "offscreen": {"type": "array", "maxItems": 5000,
+                          "items": _obj({"id": ID, "type": {"enum": list(card_types)},
+                                         "bounds": {"type": ["object", "array"]}})},
+            "finishLine": {"anyOf": [{"type": "null"}, _obj({"question": STR, "doneWhen": STR})]},
+            "phase": {"enum": list(PHASES)},
+            "decisions": {"type": "array", "maxItems": 1000, "items": DECISION},
+        }, page=True),
+        "transcript": message("transcript", {"speakerPeerId": ID, "isOwner": BOOL,
+                                             "text": {"type": "string", "maxLength": 20000},
+                                             "final": BOOL, "ts": NUM}, page=True),
+        "peer_content": message("peer_content", {"envelope": _obj({
+            "untrusted": {"type": "boolean", "const": True},
+            "source": _pattern(r"(?:peer|agent):[A-Za-z0-9_.:\-]{1,128}"),
+            "cards": {"type": "array", "maxItems": 500, "items": card},
+        })}, page=True),
+        "hand": message("hand", {"state": {"enum": ["granted", "expired"]}, "id": ID}, ["state"], page=True),
+        # agent -> page
+        "consent": message("consent", {"granted": BOOL, "token": STR,
+                                       "scopes": {"type": "array", "items": {"enum": list(SCOPES)}}}, page=False),
+        "echo": message("echo", {"heard": STR, "intent": STR,
+                                 "target": _obj({"cardIds": {"type": "array", "items": ID}, "rev": INT})},
+                        page=False),
+        "propose": message("propose", {
+            "card": {"allOf": [card, {"properties": {"state": {"const": "ghost"},
+                                                     "author": {"properties": {"kind": {"const": "agent"}}}}}]},
+            "patch": _obj({"cardId": ID, "baseRev": INT, "data": FREE}),
+        }, [], page=False, oneOf=[{"required": ["card"]}, {"required": ["patch"]}]),
+        "status": message("status", {"text": {"type": "string", "maxLength": 500}, "checks": CHECKS}, ["text"],
+                          page=False),
+        "run_request": message("run_request", {"id": ID, "summary": {"type": "string", "minLength": 1,
+                                                                     "maxLength": 500},
+                                               "estSec": INT, "cardId": ID}, ["id", "summary", "estSec"], page=False),
+        "artifact": message("artifact", {
+            "card": {"allOf": [card, {"properties": {
+                "type": {"const": "artifact"}, "state": {"const": "ghost"},
+                "author": {"properties": {"kind": {"const": "agent"}}},
+            }, "required": ["checks"]}]},
+            "blobs": {"type": "object", "propertyNames": SHA256, "additionalProperties": STR},
+        }, page=False),
+    }
+    if version >= 2:
+        call = _obj({"id": CALL_ID, "cardId": ID, "tool": TOOL_NAME, "arguments": FREE, "at": NUM, "by": AUTHOR,
+                     "rev": INT}, ["id", "cardId", "tool", "arguments", "at", "by"])
+        schemas.update({
+            "app_call": message("app_call", {"envelope": _obj({
+                "untrusted": {"type": "boolean", "const": True},
+                "source": _pattern(r"(?:self|(?:peer|agent):[A-Za-z0-9_.:\-]{1,128})"),
+                "call": call,
+            })}, page=True),
+            "app": message("app", {
+                "card": {"allOf": [card, {"properties": {
+                    "type": {"const": "app"}, "state": {"const": "ghost"},
+                    "author": {"properties": {"kind": {"const": "agent"}}},
+                }}]},
+                "blobs": {"type": "object", "propertyNames": SHA256, "additionalProperties": STR},
+            }, page=False),
+            "app_request": message("app_request", {
+                "call": {"allOf": [call, {"properties": {"by": {"properties": {"kind": {"const": "agent"}}}}}]},
+                "reason": {"type": "string", "minLength": 1, "maxLength": 500},
+            }, page=False),
+            "app_result": message("app_result", {
+                "callId": CALL_ID, "cardId": ID, "status": {"enum": list(APP_STATUSES)},
+                "result": FREE, "error": {"type": "string", "maxLength": 500},
+            }, ["callId", "cardId", "status"], page=False),
+        })
+    return schemas
 
 
-SCHEMAS: dict[str, dict] = {
-    # page -> agent
-    "hello": _message("hello", {"roomId": ROOM_ID, "peerId": PEER_ID,
-                                "origin": {"type": "string", "maxLength": 300},
-                                "shell": {"enum": list(SHELLS)}}, page=True),
-    "context": _message("context", {
-        "selection": {"type": "array", "maxItems": 200, "items": CARD},
-        "viewport": FREE,
-        "offscreen": {"type": "array", "maxItems": 5000,
-                      "items": _obj({"id": ID, "type": {"enum": list(CARD_TYPES)},
-                                     "bounds": {"type": ["object", "array"]}})},
-        "finishLine": {"anyOf": [{"type": "null"}, _obj({"question": STR, "doneWhen": STR})]},
-        "phase": {"enum": list(PHASES)},
-        "decisions": {"type": "array", "maxItems": 1000, "items": DECISION},
-    }, page=True),
-    "transcript": _message("transcript", {"speakerPeerId": ID, "isOwner": BOOL,
-                                          "text": {"type": "string", "maxLength": 20000},
-                                          "final": BOOL, "ts": NUM}, page=True),
-    "peer_content": _message("peer_content", {"envelope": _obj({
-        "untrusted": {"type": "boolean", "const": True},
-        "source": _pattern(r"(?:peer|agent):[A-Za-z0-9_.:\-]{1,128}"),
-        "cards": {"type": "array", "maxItems": 500, "items": CARD},
-    })}, page=True),
-    "hand": _message("hand", {"state": {"enum": ["granted", "expired"]}, "id": ID}, ["state"], page=True),
-    # agent -> page
-    "consent": _message("consent", {"granted": BOOL, "token": STR,
-                                    "scopes": {"type": "array", "items": {"enum": list(SCOPES)}}}, page=False),
-    "echo": _message("echo", {"heard": STR, "intent": STR,
-                              "target": _obj({"cardIds": {"type": "array", "items": ID}, "rev": INT})},
-                     page=False),
-    "propose": _message("propose", {
-        "card": {"allOf": [CARD, {"properties": {"state": {"const": "ghost"},
-                                                 "author": {"properties": {"kind": {"const": "agent"}}}}}]},
-        "patch": _obj({"cardId": ID, "baseRev": INT, "data": FREE}),
-    }, [], page=False, oneOf=[{"required": ["card"]}, {"required": ["patch"]}]),
-    "status": _message("status", {"text": {"type": "string", "maxLength": 500}, "checks": CHECKS}, ["text"],
-                       page=False),
-    "run_request": _message("run_request", {"id": ID, "summary": {"type": "string", "minLength": 1, "maxLength": 500},
-                                            "estSec": INT, "cardId": ID}, ["id", "summary", "estSec"], page=False),
-    "artifact": _message("artifact", {
-        "card": {"allOf": [CARD, {"properties": {
-            "type": {"const": "artifact"}, "state": {"const": "ghost"},
-            "author": {"properties": {"kind": {"const": "agent"}}},
-        }, "required": ["checks"]}]},
-        "blobs": {"type": "object", "propertyNames": SHA256, "additionalProperties": STR},
-    }, page=False),
-}
-
-_VALIDATORS = {kind: Draft202012Validator(schema) for kind, schema in SCHEMAS.items()}
+SCHEMAS_BY_VERSION: dict[int, dict[str, dict]] = {v: _schemas(v) for v in VERSIONS}
+SCHEMAS: dict[str, dict] = SCHEMAS_BY_VERSION[VERSION]
+CARD = SCHEMAS["context"]["properties"]["selection"]["items"]
+_VALIDATORS = {v: {kind: Draft202012Validator(schema) for kind, schema in table.items()}
+               for v, table in SCHEMAS_BY_VERSION.items()}
 
 
-def validate(message: Any, direction: str) -> dict:
-    """Validate a decoded message for ``direction`` ("page" = page→agent, "agent" = agent→page)."""
+def validate(message: Any, direction: str, version: Optional[int] = VERSION) -> dict:
+    """Validate a decoded message for ``direction`` ("page" = page→agent, "agent" = agent→page) on a
+    connection of ``version``. ``version=None`` (only for a connection's first frame, which the caller
+    requires to be ``hello``) accepts any supported version."""
     if not isinstance(message, dict):
         raise ProtocolError("message must be a JSON object")
     kind = message.get("type")
     allowed = PAGE_TYPES if direction == "page" else AGENT_TYPES
     if not isinstance(kind, str) or kind not in allowed:
         raise ProtocolError("unknown message type")
-    if type(message.get("v")) is not int or message["v"] != VERSION:
+    v = message.get("v")
+    if type(v) is not int or v not in VERSIONS or (version is not None and v != version):
         raise ProtocolError("unsupported protocol version")
-    error = next(iter(_VALIDATORS[kind].iter_errors(message)), None)
+    if v < SINCE.get(kind, 0):
+        raise ProtocolError("unknown message type")
+    error = next(iter(_VALIDATORS[v][kind].iter_errors(message)), None)
     if error is not None:
         # Schema-side names only: the instance path can hold attacker-chosen keys.
         where = "/".join(str(p) for p in error.schema_path if isinstance(p, str))[:80]
@@ -173,8 +229,8 @@ def _too_deep(value: Any) -> bool:
     return False
 
 
-def decode(raw: Any) -> dict:
-    """Decode and validate one page→agent text frame."""
+def decode(raw: Any, version: Optional[int] = VERSION) -> dict:
+    """Decode and validate one page→agent text frame (``version=None``: a ``hello`` of any version)."""
     if not isinstance(raw, str):
         raise ProtocolError("binary frames are not part of the protocol")
     if len(raw.encode("utf-8", "surrogatepass")) > MAX_INBOUND_BYTES:
@@ -187,13 +243,22 @@ def decode(raw: Any) -> dict:
         raise ProtocolError("message is not valid JSON") from None
     if _too_deep(message):
         raise ProtocolError("message is nested too deeply")
-    return validate(message, "page")
+    return validate(message, "page", version)
 
 
 def message(kind: str, **fields) -> dict:
-    """Build and validate an agent→page message; ``None`` fields are left out."""
-    built = {"v": VERSION, "type": kind, **{k: v for k, v in fields.items() if v is not None}}
-    return validate(built, "agent")
+    """Build and validate an agent→page message; ``None`` fields are left out. It is built at the first
+    version that has its type (v0 for the #15 types); the hub re-stamps it for each connection."""
+    first = SINCE.get(kind, VERSION)
+    built = {"v": first, "type": kind, **{k: v for k, v in fields.items() if v is not None}}
+    return validate(built, "agent", first)
+
+
+def for_version(built: dict, version: int) -> dict:
+    """``built`` as a connection of ``version`` must receive it (re-validated for that version)."""
+    if built.get("v") == version:
+        return built
+    return validate({**built, "v": version}, "agent", version)
 
 
 def encode(built: dict) -> str:

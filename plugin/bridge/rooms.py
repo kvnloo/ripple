@@ -3,6 +3,11 @@
 A *link* is one connected end that speaks CONTRACT §5: ``send(message)`` and ``close(code, reason)``,
 both callable from any thread. Nothing is ever sent while the hub lock is held, because the
 WebSocket loop thread takes that lock to deliver inbound messages.
+
+Versions (see ``protocol``): a v0 connection is paired per ``(roomId, origin, peerId)`` and gets every
+agent message, as in #15. From v1 (CONTRACT v1) all connections to one ``roomId`` share one consent and
+one room: canvas-bound messages go to the ``room`` connection (else ``headless``, else they queue until
+one exists) and ``consent``, ``hand`` and ``status`` reach every connection.
 """
 from __future__ import annotations
 
@@ -27,6 +32,8 @@ MAX_PEER_CARDS = 200
 MAX_RUNS = 50
 DENIAL_COOLDOWN = 60.0
 FREEZE_SECONDS = 60.0  # an utterance that never turns final must not pin the selection forever
+MAX_QUEUED = 50  # v1: canvas-bound messages waiting for a room/headless connection
+MIRRORED = ("consent", "hand", "status")  # v1: sent to every connection of the room
 
 
 class LinkClosed(RuntimeError):
@@ -46,6 +53,8 @@ class Tab:
         self.peer_id: str = hello["peerId"]
         self.origin: str = hello["origin"]
         self.shell: str = hello["shell"]
+        self.version: int = hello["v"]
+        self.role: str = hello.get("role", "room")
         self.require_token = require_token
         self.token: str = ""
         self.ready = False  # consent delivered: eligible for agent -> page messages
@@ -54,6 +63,8 @@ class Tab:
 
     @property
     def key(self) -> tuple[str, str, str]:
+        if self.version >= 1:  # CONTRACT v1: one consent and one agent session per roomId
+            return (self.room_id, "*", "*")
         return (self.room_id, self.origin, self.peer_id)
 
 
@@ -75,14 +86,35 @@ class Room:
     runs: "OrderedDict[str, Run]" = field(default_factory=OrderedDict)
     authored: "OrderedDict[str, dict]" = field(default_factory=OrderedDict)  # cards this agent proposed
     hand: Optional[str] = None
+    peer: str = ""  # the owner's peer id (v0: from the key; v1: the first connection that paired)
+    queued: deque = field(default_factory=lambda: deque(maxlen=MAX_QUEUED))
     seq: int = 0
     delivered_speech: int = 0
     version: int = 0
     delivered_version: int = 0
     touched: float = 0.0
 
+    def __post_init__(self):
+        if self.key[2] != "*":
+            self.peer = self.key[2]
+
+    @property
+    def multi(self) -> bool:
+        return self.key[1] == "*"
+
     def tab(self) -> Optional[Tab]:
-        return next((t for t in reversed(self.tabs) if t.ready and not t.closed), None)
+        """The connection canvas-bound messages go to (v1: ``room``, else ``headless``; never a dock)."""
+        live = [t for t in reversed(self.tabs) if t.ready and not t.closed]
+        if not self.multi:
+            return live[0] if live else None
+        for role in ("room", "headless"):
+            found = next((t for t in live if t.role == role), None)
+            if found:
+                return found
+        return None
+
+    def connected(self) -> list[Tab]:
+        return [t for t in self.tabs if t.ready and not t.closed]
 
     def selection_target(self) -> dict:
         cards = (self.context or {}).get("selection", [])
@@ -97,6 +129,8 @@ class RoomHub:
         self._asking: dict[tuple, list[Tab]] = {}
         self._granted: set[tuple] = set()
         self._denied: dict[tuple, float] = {}
+        # v2: called (under the hub lock, on the transport's thread) with (room, tab, envelope) for app_call.
+        self.app_calls = None
 
     # ── pairing ──────────────────────────────────────────────────────────
 
@@ -142,10 +176,14 @@ class RoomHub:
                 f"(shell: {first.shell}, your peer id: {first.peer_id}) will send your agent the board and "
                 "your transcript, and show what your agent posts."
             )
+            rule_key = f"hermes-room:pair:{first.room_id}:{first.peer_id}:{first.origin}"
+            if first.version >= 1:
+                description += (f" Every page of yours that joins this room from an allowed origin (now: {first.role}"
+                                " connection) shares this one approval and one agent session.")
+                rule_key = f"hermes-room:pair:v1:{first.room_id}"
             decision = None
             try:
-                decision = approver.approve("room_pair", description,
-                                            f"hermes-room:pair:{first.room_id}:{first.peer_id}:{first.origin}")
+                decision = approver.approve("room_pair", description, rule_key)
             finally:
                 with self.changed:
                     waiting = self._asking.pop(key, [])
@@ -170,21 +208,35 @@ class RoomHub:
             tab.token = secrets.token_urlsafe(32)
             room = self.rooms.setdefault(tab.key, Room(tab.key))
             room.tabs.append(tab)
+            if not room.peer:
+                room.peer = tab.peer_id
             room.touched = time.monotonic()
         tab.decided.set()
         try:
-            tab.link.send(protocol.message("consent", granted=True, token=tab.token, scopes=list(protocol.SCOPES)))
+            self._deliver(tab, protocol.message("consent", granted=True, token=tab.token, scopes=list(protocol.SCOPES)))
         except LinkClosed:
             self.drop(tab)
             return
         with self.changed:
             tab.ready = True
+            flush = []
+            if room.multi and room.tab() is tab:
+                flush = list(room.queued)
+                room.queued.clear()
             self.changed.notify_all()
+        for built in flush:
+            try:
+                self._deliver(tab, built)
+            except protocol.ProtocolError:
+                logger.info("hermes-room: dropped a queued %s the new connection cannot take", built["type"])
+            except LinkClosed:
+                self.drop(tab)
+                return
 
     def _refuse(self, tab: Tab) -> None:
         tab.decided.set()
         try:
-            tab.link.send(protocol.message("consent", granted=False, token="", scopes=[]))
+            self._deliver(tab, protocol.message("consent", granted=False, token="", scopes=[]))
         except LinkClosed:
             pass
         tab.link.close(protocol.CLOSE_FORBIDDEN, "consent denied")
@@ -256,6 +308,12 @@ class RoomHub:
             room.peer_cards.popitem(last=False)
         room.version += 1
 
+    def _on_app_call(self, room: Room, tab: Tab, msg: dict) -> None:
+        # v2 only (the schema refuses it earlier). The handler must not block: it queues the call.
+        if self.app_calls is None:
+            raise protocol.ProtocolError("apps are not enabled on this bridge", protocol.CLOSE_FORBIDDEN)
+        self.app_calls(room, tab, msg["envelope"])
+
     def _on_hand(self, room: Room, tab: Tab, msg: dict) -> None:
         # A hand is a floor signal from a web page. It can void a run; it can never approve one.
         room.hand = msg["state"]
@@ -269,7 +327,7 @@ class RoomHub:
     def select(self, room_id: str = "") -> Room:
         """The connected room the agent means: ``room_id``, or the only one."""
         with self.changed:
-            live = [r for r in self.rooms.values() if r.tab() and (not room_id or r.key[0] == room_id)]
+            live = [r for r in self.rooms.values() if r.connected() and (not room_id or r.key[0] == room_id)]
             if not live:
                 raise ValueError("No paired Room tab is connected" + (" with that roomId." if room_id else "."))
             if not room_id and len({r.key[0] for r in live}) > 1:
@@ -277,16 +335,51 @@ class RoomHub:
                 raise ValueError(f"Several rooms are connected; pass roomId. Connected: {ids}")
             return max(live, key=lambda r: r.touched)
 
+    @staticmethod
+    def _deliver(tab: Tab, built: dict) -> None:
+        tab.link.send(protocol.for_version(built, tab.version))
+
     def send(self, room: Room, built: dict) -> None:
+        if room.multi:
+            return self._send_multi(room, built)
         with self.changed:
             tab = room.tab()
         if tab is None:
             raise ValueError("The Room tab disconnected; nothing was sent.")
         try:
-            tab.link.send(built)
+            self._deliver(tab, built)
         except LinkClosed:
             self.drop(tab)
             raise ValueError("The Room tab disconnected; nothing was sent.") from None
+
+    def _send_multi(self, room: Room, built: dict) -> None:
+        """v1 routing. Canvas-bound messages with no room/headless connection wait in a bounded queue."""
+        since = protocol.SINCE.get(built["type"], 0)
+        with self.changed:
+            if built["type"] in protocol.MIRROR_ONLY or built["type"] in MIRRORED:
+                targets = [t for t in room.connected() if t.version >= since]
+                if not targets:
+                    raise ValueError("No page of this room that understands this message is connected.")
+            else:
+                target = room.tab()
+                if target is not None and target.version < since:
+                    raise ValueError(f"The Room page speaks protocol v{target.version}; {built['type']} needs "
+                                     f"v{since}.")
+                targets = [target] if target else []
+                if not target:
+                    if not room.connected():
+                        raise ValueError("No page of this room is connected; nothing was sent.")
+                    room.queued.append(built)
+                    return
+        failed = 0
+        for tab in targets:
+            try:
+                self._deliver(tab, built)
+            except LinkClosed:
+                self.drop(tab)
+                failed += 1
+        if targets and failed == len(targets):
+            raise ValueError("The Room page disconnected; nothing was sent.")
 
     def new_run(self, room: Room) -> Run:
         run = Run("run_" + secrets.token_hex(8))
@@ -305,7 +398,7 @@ class RoomHub:
     # ── agent reads ──────────────────────────────────────────────────────
 
     def has_news(self, room_id: str = "") -> bool:
-        return any(r.tab() and r.version > r.delivered_version and (not room_id or r.key[0] == room_id)
+        return any(r.connected() and r.version > r.delivered_version and (not room_id or r.key[0] == room_id)
                    for r in self.rooms.values())
 
     def snapshot(self, room: Room) -> tuple[dict, dict]:
@@ -317,9 +410,9 @@ class RoomHub:
                  "target": t["target"]}
                 for t in room.transcripts if t["isOwner"]
             ][-10:]
-            tab = room.tab()
+            tab = room.tab() or next(iter(room.connected()), None)
             trusted = {
-                "roomId": room.key[0], "peerId": room.key[2], "shell": tab.shell if tab else None,
+                "roomId": room.key[0], "peerId": room.peer, "shell": tab.shell if tab else None,
                 "connected": tab is not None, "hand": room.hand,
                 "runs": [{"id": r.id, "state": r.state} for r in room.runs.values()][-10:],
                 "owner_speech": speech,

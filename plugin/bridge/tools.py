@@ -95,7 +95,7 @@ class RoomService:
     # ── helpers ──────────────────────────────────────────────────────────
 
     def _author(self, room: Room) -> dict:
-        peer = room.key[2]
+        peer = room.peer
         return {"peerId": f"agent:{peer}", "kind": "agent", "ownerPeerId": peer, "name": "Hermes"}
 
     @staticmethod

@@ -163,7 +163,7 @@ class BridgeServer:
             except asyncio.TimeoutError:
                 await websocket.close(protocol.CLOSE_TIMEOUT, "no hello")
                 return
-            hello = protocol.decode(first)
+            hello = protocol.decode(first, None)  # the hello picks the connection's version
             if hello["type"] != "hello":
                 raise protocol.ProtocolError("the first message must be hello", protocol.CLOSE_UNAUTHORIZED)
             if hello["origin"] != origin:
@@ -173,7 +173,7 @@ class BridgeServer:
             self.hub.hello(tab)
             watchdog = asyncio.create_task(self._expire(websocket, tab))
             async for raw in websocket:
-                self.hub.receive(tab, protocol.decode(raw))
+                self.hub.receive(tab, protocol.decode(raw, tab.version))
         except protocol.ProtocolError as exc:
             logger.warning("hermes-room: closing tab: %s", exc)
             await websocket.close(exc.code, str(exc)[:120])

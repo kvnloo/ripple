@@ -144,15 +144,18 @@ TRANSPORTS = {"p2p": P2PTransport, "stdio": StdioTransport}
 
 
 def join(link_text: str, *, origins: Iterable[str], approver: Approver, transport: Transport,
-         peer_id: str = "", hub: Optional[RoomHub] = None, log: Optional[TextIO] = None) -> int:
-    """Exit status: 0 ended cleanly, 1 not approved, 2 cannot join, 3 protocol violation."""
+         peer_id: str = "", hub: Optional[RoomHub] = None, log: Optional[TextIO] = None, version: int = 0) -> int:
+    """Exit status: 0 ended cleanly, 1 not approved, 2 cannot join, 3 protocol violation.
+    ``version`` >= 1 joins as CONTRACT v1 ``role: "headless"`` (one session with the owner's pages)."""
     log = log or sys.stderr
     hub = hub or RoomHub()
     try:
         link = parse_link(link_text, origins)
-        hello = protocol.validate({"v": protocol.VERSION, "type": "hello", "roomId": link.room_id,
-                                   "peerId": peer_id or _b64url(secrets.token_bytes(12)),
-                                   "origin": link.origin, "shell": "own"}, "page")
+        hello = {"v": version, "type": "hello", "roomId": link.room_id,
+                 "peerId": peer_id or _b64url(secrets.token_bytes(12)), "origin": link.origin, "shell": "own"}
+        if version >= 1:
+            hello["role"] = "headless"
+        hello = protocol.validate(hello, "page", version)
         transport.open(link)
     except (ValueError, TransportUnavailable) as exc:
         print(f"hermes room: {exc}", file=log)
@@ -166,7 +169,7 @@ def join(link_text: str, *, origins: Iterable[str], approver: Approver, transpor
             return 1
         print(f"hermes room: joined {link.room_id}", file=log)
         for raw in transport.frames():
-            hub.receive(tab, protocol.decode(raw))
+            hub.receive(tab, protocol.decode(raw, tab.version))
     except protocol.ProtocolError as exc:
         transport.close(exc.code, str(exc))
         print(f"hermes room: protocol violation ({exc.code}): {exc}", file=log)

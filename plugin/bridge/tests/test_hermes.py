@@ -133,7 +133,8 @@ def test_real_validate_and_doctor(tmp_path):
 
 
 def test_lane_keeps_the_root_plugin_installable(tmp_path):
-    """The repository root is itself a plugin, so Hermes's install scan reads this lane too."""
+    """In ripple the installable plugin is ``plugin/`` (hermes-ripple), which contains this bridge, so
+    Hermes's install scan reads the whole plugin. (In hermes-meetings it was the repository root.)"""
     done = subprocess.run(
         [PYTHON, "-B", "-c", "import hermes_bootstrap, sys, pathlib\n"
          "from hermes_cli.plugins_install_scan import scan_plugin\n"
@@ -146,8 +147,7 @@ def test_lane_keeps_the_root_plugin_installable(tmp_path):
 
 
 def _copy_lane(tmp_path):
-    shutil.copytree(BRIDGE, tmp_path / "root" / "room" / "bridge", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copy(BRIDGE.parents[1] / "plugin.yaml", tmp_path / "root" / "plugin.yaml")
+    shutil.copytree(BRIDGE.parent, tmp_path / "root", ignore=shutil.ignore_patterns("__pycache__"))
     (tmp_path / "user").mkdir()
     return tmp_path / "user"
 

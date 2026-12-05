@@ -10,7 +10,7 @@
     "build": "node build.mjs",
     "build:check": "node build.mjs --check",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types test/unit/",
+    "test": "node --test --experimental-strip-types test/unit/*.test.ts",
     "test:e2e": "node build.mjs && playwright test",
     "licenses": "node test/licenses.mjs"
   },

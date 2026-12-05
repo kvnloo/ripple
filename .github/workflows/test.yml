@@ -1,0 +1,70 @@
+name: Tests
+'on':
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  review:
+    name: review surface (bun test src)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test src
+
+  sync:
+    name: sync (unit + e2e)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sync
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - run: sudo apt-get update && sudo apt-get install -y coturn
+      - run: npm ci
+      - run: npx vitest run
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+
+  canvas:
+    name: canvas (unit + e2e)
+    runs-on: ubuntu-latest
+    env:
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - uses: oven-sh/setup-bun@v2
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: bun install --frozen-lockfile
+      - run: npm ci
+        working-directory: sync
+      - run: npm ci
+        working-directory: canvas
+      - run: npx vitest run
+        working-directory: canvas
+      - run: npx playwright install --with-deps chromium
+        working-directory: canvas
+      - run: npx playwright test
+        working-directory: canvas
+
+  turn-worker:
+    name: turn-worker (unit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: turn-worker
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - run: npm ci
+      - run: npx vitest run

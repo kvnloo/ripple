@@ -151,3 +151,22 @@ describe("Ripple events on cards", () => {
     expect(dockCards(room.cards(), "diverge", ids[0]).map((c) => c.data.text)).toEqual(["a", "d", "c"]);
   });
 });
+
+describe("Dash stage options (page URL → size, channel)", async () => {
+  const { optionsFromUrl } = await import("../src/ripple/boot");
+  const { channelOf } = await import("../src/ripple/served");
+  const at = (u: string) => { const x = new URL(u); return { search: x.search, hash: x.hash, href: x.href } as Location; };
+  it("?channel=dash (Dash's forDash) starts docked; an explicit ?mode wins; elsewhere the canvas", () => {
+    expect([
+      optionsFromUrl(at("https://h:1/?channel=dash")).mode,
+      optionsFromUrl(at("https://h:1/?mode=dock&channel=dash")).mode,
+      optionsFromUrl(at("https://h:1/?mode=canvas&channel=dash")).mode,
+      optionsFromUrl(at("https://h:1/")).mode,
+    ]).toEqual(["dock", "dock", "canvas", undefined]);
+    expect(optionsFromUrl(at("https://h:1/?mode=dock&channel=dash")).channel).toBe("dash");
+    expect(optionsFromUrl(at("https://h:1/?mode=dock")).channel).toBe("desktop");
+  });
+  it("channelOf: only channel=dash is Dash", () => {
+    expect(["?channel=dash", "?channel=Dash", "?channel=desktop", ""].map(channelOf)).toEqual(["dash", "desktop", "desktop", "desktop"]);
+  });
+});

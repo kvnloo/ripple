@@ -33,7 +33,7 @@ import "@kvnloo/aodl-ui/canvas/styles.css";
 
 `mode` is `"dock" | "canvas"`. `roomLink` is an invite (`…#<secret>`); without one, Ripple creates a room and this tab hosts it. Both sizes render the same session, doc and `Room`. Changing `mode` animates between them.
 
-Dash (`kvnloo/dash`) mounts the dock on the chat/composer path, not Orchestra. In Dash's WebView the page is `canvas/` built with `?mode=dock`. Ripple posts `{ripple: "mode", mode}` and `{ripple: "event", event}` to `window.ReactNativeWebView` when it exists, so Dash can grow the WebView and queue events for the agent. React Native stays an optional peer; nothing in `canvas/` imports it.
+Dash (`kvnloo/dash`) opens Ripple in its **stage**: a chat reply carrying a stage link shows "Open in stage", and `dash://stage?url=…` deep-links to it (see #8). `bin/ripple-review` serves the visual review and the built canvas from one server with one review token, and writes the links: `DASH-LINK.txt` (review), `DASH-DOCK.txt` (`/?mode=dock#t=…`) and `DASH-CANVAS.txt` (`/?mode=canvas#t=…`). Dash adds `?channel=dash`; the canvas then starts docked, fills the stage, and records its Ripple events on the server from a `dash-…` device, like the review page does. The canvas needs https off loopback (WebCrypto), so on the tailnet start it with `--tls-cert/--tls-key` (e.g. `tailscale cert`). Mounting the dock on Dash's chat composer was tried in Dash PR #48 (closed). Ripple also posts `{ripple: "mode"|"event", …}` to `window.ReactNativeWebView` when a native host listens; Dash's stage does not today. React Native stays an optional peer; nothing in `canvas/` imports it.
 
 The native React Native IntentSurface (`IntentSurface` / `Ripple` in `src/Ripple.tsx`) is still on the unmerged branch `incomplete/cursor/intent-surface-e30f`. The dock is a DOM port of its strip, documented in [docs/canvas.md](docs/canvas.md).
 
@@ -98,6 +98,7 @@ Pick between candidate images, draw on them and talk; the surface tracks which o
 ```bash
 bin/ripple-review /abs/session-dir   # 127.0.0.1 only
 bin/ripple-review /abs/session-dir --host $(tailscale ip -4)   # Dash: open DASH-LINK.txt's link in Dash's stage (token-gated)
+bin/ripple-review /abs/session-dir --host $(tailscale ip -4) --tls-cert box.crt --tls-key box.key --public-host box.tailnet.ts.net   # + the canvas: DASH-DOCK.txt, DASH-CANVAS.txt
 bin/ripple-cards /abs/session-dir ask --cards gmail:inbox   # agent: show ephemeral-ui cards inside Ripple
 ```
 

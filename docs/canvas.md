@@ -44,12 +44,18 @@ While docked, the hidden canvas is parked behind the dock, zoomed onto the dock'
 
 The e2e spec samples every frame. The clip and the zoom must each pass through at least 5 intermediate frames, move in one direction, and no single frame may do half the work. Measured on this box: expand took 29 clip frames, zoom 1.45 → 1.00 over 31 frames; collapse was the mirror.
 
-## In Dash's WebView
+## In Dash (the stage)
 
-- Nothing imports React Native. The page is plain DOM, `touch-action: none` on the dock so pinch reaches the page.
-- Size changes post `{ripple: "mode", mode}` to `window.ReactNativeWebView` so Dash can grow or shrink the WebView. If Dash hosts the WebView full-screen, the dock simply sits at the bottom and the zoom runs inside it.
-- Dock events post `{ripple: "event", event}` (the `ripple.review/v1` envelope), so Dash/Hermes queue them like visual-review events. Dash injects events back with `window.postMessage({ripple: "event", event}, location.origin)` from injected JavaScript. Only the page itself may send them (same window and origin), so a framing page cannot forge the owner's `gate` or `declare`. Every event is parsed at the boundary by `parseEnvelope`.
-- The e2e spec runs a 412×915 Android WebView user agent with touch, stubs `ReactNativeWebView`, pinches through CDP touch events, and checks the posted messages.
+What already exists, and is not changed here: Dash's `app/src/lib/stage-link.ts` recognises stage links (`STAGE_RE`; http on loopback or the tailnet, or https; `#t=<hex>` review token) and `dash://stage?url=…`. `ArtifactStageScreen` checks the link with `isStageUrl`, adds `?channel=dash` with `forDash`, and renders `ArtifactStage`: a full-stage native `react-native-webview` (the Expo DOM path crashed on the S25), with no `onMessage`. Ripple #8 made the visual review open there through `bin/ripple-review --host`.
+
+The canvas uses the same path:
+
+- **One server, one token.** `server/serve.ts` serves `canvas/dist` too. `/?mode=dock` and `/?mode=canvas` are the canvas page (path `/`, so `STAGE_RE` matches); the shell and `/assets` are public like the review shell. Every data route still needs the token, including the new `GET/POST /api/room`. Card frames keep their per-doc HMAC tokens, which open nothing else. On the page, `web/auth.ts` (the review page's own module) moves `#t=` into sessionStorage, takes it out of the address bar and sends it as a bearer header.
+- **The room.** `/api/room` holds the session's invite secret (`.room`, 0600). The first page to open the canvas creates the room, hosts it and registers it; later pages (the Dash dock, other desktops) join. The secret never goes in a URL. `--relay` tells pages which Nostr relays to signal through.
+- **`?channel=dash`.** Starts docked unless the link says `?mode=canvas`. Dash does not resize the WebView, so the dock fills the stage viewport. Page zoom is off (`user-scalable=no`), so a pinch reaches the dock and expands it to the canvas. Dock events (`declare`, `gate`) are POSTed to `/api/events` as `ripple.review/v1` envelopes from the same `ripple.device.dash` id as the review page, with the manifest's session id and a new generation per page load. The agent reads them from `data/events.jsonl`, like #8's events.
+- **https.** The room keys and peer identity use WebCrypto, which browsers and Android WebView only give secure contexts. Plain-http tailnet pages don't qualify (the same reason #8's mic needs https), so the server writes `DASH-DOCK.txt` / `DASH-CANVAS.txt` only with `--tls-cert/--tls-key`. A canvas opened over plain http says so instead of failing.
+- **Native bridge.** Size changes and dock events are also posted to `window.ReactNativeWebView` if it exists. Injected events (`window.postMessage({ripple: "event", event}, location.origin)`) are accepted only from the page itself. Dash's stage sets no `onMessage`, so today neither path is used there.
+- **Test.** `canvas/e2e/dash-stage.spec.ts` starts the real `bin/ripple-review` on a tailnet address with TLS. It checks the written links with verbatim copies of Dash's `STAGE_RE` / `isStageUrl` / `parseStageDeepLink` / `forDash` (`e2e/fixtures/dash-stage-link.ts`, pinned to a Dash commit), and opens `forDash(DASH-DOCK link)` at stage size with an Android WebView user agent and no `ReactNativeWebView`.
 
 ## Ripple events → cards
 
@@ -63,7 +69,7 @@ See the table in the README and the header of `canvas/src/ripple/events.ts`. In 
 ## Known gaps
 
 - The dock is a DOM port. The native React Native IntentSurface is unmerged and was not touched.
-- Dash itself was not changed. Resizing the WebView on `{ripple: "mode"}` is Dash's side.
+- Dash itself was not changed. On a phone, the canvas needs a tailnet https certificate (`tailscale cert`) and relays the phone can reach.
 - The page never sends a bridge `hello`, so `hello.role: "dock"` exists in the types but nothing uses it yet (no real bridge connection in this repo; L3 lives in hermes-meetings).
 - `clockOffsetMs` is not implemented by `RoomSession`, so synced video assumes the clocks agree.
 - While docked the canvas stays mounted. That is cheap for small boards, but a 2,000-card board still pays React Flow's cost behind the dock.

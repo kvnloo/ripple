@@ -2,7 +2,7 @@
  * Ripple: one object, two sizes, over the default transport (sync's RoomSession,
  * Trystero signalling through sync's local Nostr test relay, WebRTC on loopback).
  */
-import { expect, test, type Browser, type BrowserContext, type CDPSession, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 const RELAY = "ws://127.0.0.1:7448";
 type Sample = { clip: string; top: number; zoom: number; t: number };
@@ -129,65 +129,6 @@ test("dock ↔ canvas: one continuous zoom both ways, no reload, same doc instan
     };
   });
   expect(same).toEqual({ sentinel: true, doc: true, room: true, transport: true, navigations: 1, cards: 5 });
-});
-
-async function pinch(cdp: CDPSession, cx: number, cy: number, from: number, to: number) {
-  const pts = (d: number) => [{ x: cx - d / 2, y: cy, id: 1 }, { x: cx + d / 2, y: cy, id: 2 }];
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(from) });
-  for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(from + ((to - from) * i) / 8) });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-}
-
-test("Dash WebView: phone-size dock, pinch out to the canvas, declare + gate as Ripple events to the native host", async ({ browser }) => {
-  const ctx = await browser.newContext({
-    viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true,
-    userAgent: "Mozilla/5.0 (Linux; Android 15; SM-S938U Build/AP3A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/151.0.0.0 Mobile Safari/537.36",
-  });
-  // react-native-webview's bridge object, recorded
-  await ctx.addInitScript(() => {
-    (window as any).__native = [];
-    (window as any).ReactNativeWebView = { postMessage: (s: string) => (window as any).__native.push(JSON.parse(s)) };
-  });
-  const page = await openRipple(ctx, "mode=dock&name=Kev&bridge=mock");
-  await expect(page.getByTestId("ripple-dock")).toBeVisible();
-  const box = (await page.getByTestId("ripple-dock").boundingBox())!;
-  expect(box.width).toBeGreaterThanOrEqual(380); // full width of a 412 px phone minus margins
-  expect(box.y + box.height).toBeLessThanOrEqual(915);
-
-  // declare the Finish Line from the dock (IntentSurface chip → declare)
-  await expect(page.getByTestId("chip-fl")).toBeVisible();
-  await page.getByTestId("ripple-declare").fill("Which onboarding flow do we ship?");
-  await page.getByTestId("ripple-declare").press("Enter");
-  await expect(page.getByTestId("dock-finish-line")).toContainText("Which onboarding flow do we ship?");
-  await page.getByTestId("chip-dw").click();
-  await page.getByTestId("ripple-declare").fill("2 of 3 testers finish without help");
-  await page.getByTestId("ripple-declare").press("Enter");
-  await expect(page.getByTestId("dock-finish-line")).toContainText("done when 2 of 3 testers finish without help");
-
-  // the owner's agent asks to run something and reports checks; the owner gates it from the dock
-  await page.evaluate(() => {
-    const b = (window as any).__room.bridge;
-    b.emit({ v: 0, type: "status", text: "running e2e", checks: { passed: 2, total: 3 } });
-    b.emit({ v: 0, type: "run_request", id: "run-7", summary: "npm run test:e2e", estSec: 40 });
-  });
-  await expect(page.getByTestId("dock-halo")).toContainText("checks 2/3");
-  await page.getByTestId("dock-run-approve").tap();
-  await expect(page.getByTestId("dock-run-outcome")).toHaveText("run run-7: approved");
-  const outcome = await page.evaluate(() => (window as any).__room.room.events().filter((e: any) => e.kind === "hand_outcome").map((e: any) => e.data));
-  expect(outcome).toEqual([{ runId: "run-7", approved: true, via: "ripple" }]);
-
-  // pinch (two fingers closing) on the dock = zoom out = the canvas
-  const cdp = await ctx.newCDPSession(page);
-  const b2 = (await page.getByTestId("ripple-dock").boundingBox())!;
-  await pinch(cdp, b2.x + b2.width / 2, b2.y + b2.height / 2, 260, 80);
-  await expect(page.getByTestId("ripple")).toHaveAttribute("data-mode", "canvas");
-  await expect(page.getByTestId("canvas")).toBeVisible();
-
-  const native = await page.evaluate(() => (window as any).__native);
-  const events = native.filter((m: any) => m.ripple === "event").map((m: any) => [m.event.event_type, m.event.action, m.event.capture_id]);
-  expect(events).toEqual([["utterance", "declare", "finish-line"], ["utterance", "declare", "finish-line"], ["decision_pick", "gate", "run-7"]]);
-  expect(native.filter((m: any) => m.ripple === "mode")).toEqual([{ ripple: "mode", mode: "canvas" }]);
-  await ctx.close();
 });
 
 async function twoPeers(browser: Browser, aMode: string, bMode: string) {

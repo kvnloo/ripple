@@ -72,6 +72,8 @@ test("artifact header: owner, machine, built-ago, checks p/t; done only at compl
 
   // without a snapshot: placeholder
   await a.getByTestId("upload").setInputFiles({ name: "nosnap.html", mimeType: "text/html", buffer: Buffer.from("<p>x</p>") });
+  // the upload is read asynchronously: wait for its card before reading it (this raced ~1 in 8 runs)
+  await expect.poll(() => R(a, (r) => [...r.room.cards().values()].some((c: any) => c.data.title === "nosnap.html"))).toBe(true);
   const id = await R(a, (r) => [...r.room.cards().values()].find((c: any) => c.data.title === "nosnap.html").id);
   await R(a, (r) => r.rf.setViewport({ x: -5000, y: -5000, zoom: 1 }));
   await expect(card(a, id).locator('[data-snapshot="none"]')).toBeVisible();

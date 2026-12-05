@@ -1,4 +1,4 @@
-import { expect, type BrowserContext, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type CDPSession, type Page } from "@playwright/test";
 
 export const uniq = (p: string) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -26,4 +26,12 @@ export const cardsOfType = (page: Page, type: string) => page.locator(`.react-fl
 /** Create a human card through the model as this tab's user. */
 export function createCard(page: Page, init: Record<string, unknown>): Promise<string> {
   return R(page, (r, init) => r.room.create(r.me, init).id, init);
+}
+
+/** Two fingers closing (CDP touch): pinch out = zoom out. */
+export async function pinch(cdp: CDPSession, cx: number, cy: number, from: number, to: number) {
+  const pts = (d: number) => [{ x: cx - d / 2, y: cy, id: 1 }, { x: cx + d / 2, y: cy, id: 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: pts(from) });
+  for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: pts(from + ((to - from) * i) / 8) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }

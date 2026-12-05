@@ -19,24 +19,18 @@ opaque origin inside the proxy. Swapping in ext-apps' `AppBridge` behind the sam
 contained follow-up if you want the dependency. The Python side uses the MCP Python SDK (MIT), including
 `mcp.server.apps`, for the test fixture.
 
-**Q4. R1's canvas.** `origin/canvas/room` is not on `main`, so the e2e runs on `apps-host/harness`. The
-harness renders the same `AppCardNode` the canvas would register. The only canvas change needed is
-`nodeTypes.app` plus an `AppRoom` over the Loro doc. I did not touch `canvas/`, `sync/` or `turn-worker/`.
+**Q4. R1's canvas.** Answered: the Room canvas registers `AppCardNode` as `nodeTypes.app`, and
+`canvas/src/apps/appRoom.ts` is the `AppRoom` over the Loro doc (docs/APPS.md §8).
 
-**Q5. Room transport for apps.** The loopback relay in `plugin/web.py` is a harness stand-in: peer ids are
-self-declared. Pages enforce the v2 rules on receipt, and the owner's bridge re-checks everything locally,
-so a forged call cannot run anything the owner did not allow. But a real room needs `sync/`'s host-authoritative check
-to apply `rules.ts`, and the `appCalls` container in the doc. That is R1/sync work, so it is proposed in
-docs/APPS.md §2 rather than done.
+**Q5. Room transport for apps.** Answered: `sync/` applies the v2 rules (`sync/src/model/apps.ts`, `appup`,
+dropping unsigned app updates, the call chain). The loopback relay is used only by the harness.
 
-**Q6. "Asks A once per tool per room."** A yes is kept in memory until Hermes restarts, not on disk. A no
-also declines the calls queued behind it and holds for 60 s. Calls requested by agents ask every time. Should a
-yes survive restarts?
+**Q6. "Asks A once per tool per room."** Answered: yes survives restarts. Grants persist per
+(room, app, tool) in `app-grants.json`. Delete the file to revoke. Agent requests still ask every time.
 
-**Q7. ephemeral-ui intents from peers.** When B clicks inside an ephemeral-ui card, the intent is parsed by
-`parseEuiMessage` and only surfaced on B's page (`onIntent`). It is not sent to A's agent queue. Should a peer's
-card intent reach the card owner's agent as untrusted `card_intent` context, the way PR #7 queues the owner's
-own intents? That is the conservative open question, so it is not done.
+**Q7. ephemeral-ui intents from peers.** Answered: yes, as untrusted context. A peer's intent goes P2P to
+the owner's page (sender taken from the signed hello, ≤ 8 KiB, off the doc) and on to the owner's agent as
+`peer_content` with `source: peer:<id>`. It reuses the #15 untrusted envelope, so the bridge is unchanged.
 
 **Q8. Install scan.** `hermes plugins install <git>#plugin` installs hermes-ripple (real-Hermes test). The
 scanner reports medium findings for the minified harness bundle and the kit export `subprocess` call, and no

@@ -38,6 +38,21 @@ async function stopSampling(page: Page): Promise<Sample[]> {
   return page.evaluate(() => { const w = window as any; w.__sampling = false; return w.__samples; });
 }
 
+/**
+ * Run one dock ↔ canvas transition on a paused clock stepped 16 ms per frame, sampling every frame.
+ * The animation is time-based (rAF + performance.now), so on a loaded host real frames arrive 100-300 ms
+ * apart and one frame legitimately covers half the zoom; a fixed frame clock tests the zoom, not the host.
+ */
+async function sampleTransition(page: Page, trigger: () => Promise<void>): Promise<Sample[]> {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await startSampling(page);
+  await trigger();
+  for (let i = 0; i < 45; i++) await page.clock.runFor(16); // 720 ms > TRANSITION_MS (520)
+  const samples = await stopSampling(page);
+  await page.clock.resume();
+  return samples;
+}
+
 /** The frames of the transition: from the last frame at the start value to the first at the end value. */
 function transition(samples: Sample[], key: "top" | "zoom") {
   const vals = samples.map((s) => s[key]).filter((v) => Number.isFinite(v));
@@ -84,14 +99,14 @@ test("dock ↔ canvas: one continuous zoom both ways, no reload, same doc instan
   await page.evaluate(() => {
     const w = window as any;
     w.__noReload = Math.random();
+    w.__navigations = performance.getEntriesByType("navigation").length; // before the clock fakes performance
     w.__probe = { doc: w.__ripple.doc, room: w.__ripple.room, transport: w.__ripple.transport, sentinel: w.__noReload };
   });
+  await page.clock.install(); // flows in real time except inside sampleTransition
 
   // dock → canvas (zoom out)
-  await startSampling(page);
-  await page.getByTestId("ripple-expand").click();
+  const out = await sampleTransition(page, () => page.getByTestId("ripple-expand").click());
   await expect(page.getByTestId("ripple")).toHaveAttribute("data-mode", "canvas");
-  const out = await stopSampling(page);
   const clipOut = expectContinuous(out, "top", "down");
   expect(clipOut.first).toBeGreaterThan(300); // started clipped to the dock at the bottom
   expect(clipOut.last).toBe(0);
@@ -104,10 +119,8 @@ test("dock ↔ canvas: one continuous zoom both ways, no reload, same doc instan
 
   // canvas → dock: zoom into one card
   await page.locator(`.react-flow__node[data-id="${ids[1]}"]`).click();
-  await startSampling(page);
-  await page.getByTestId("ripple-collapse").click();
+  const back = await sampleTransition(page, () => page.getByTestId("ripple-collapse").click());
   await expect(page.getByTestId("ripple")).toHaveAttribute("data-mode", "dock");
-  const back = await stopSampling(page);
   const clipIn = expectContinuous(back, "top", "up");
   expect(clipIn.first).toBe(0);
   const zoomIn = expectContinuous(back, "zoom", "up");
@@ -124,7 +137,7 @@ test("dock ↔ canvas: one continuous zoom both ways, no reload, same doc instan
       doc: w.__ripple.doc === w.__probe.doc && w.__room.room.doc === w.__probe.doc,
       room: w.__ripple.room === w.__probe.room && w.__room.room === w.__probe.room,
       transport: w.__ripple.transport === w.__probe.transport,
-      navigations: performance.getEntriesByType("navigation").length,
+      navigations: w.__navigations,
       cards: w.__ripple.room.cards().size,
     };
   });

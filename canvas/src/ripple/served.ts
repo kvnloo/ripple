@@ -20,7 +20,8 @@ import { Sequencer, type Envelope } from "@ripple/review/events";
 import { initToken, stored } from "@ripple/web/auth";
 import { openRoom, type BootOptions, type RoomBoot } from "./boot";
 
-export type Channel = "dash" | "desktop";
+/** Where the page runs; tags its device id and events. `hermes`/`web`: the Hermes plugin's panes and browser tabs. */
+export type Channel = "dash" | "desktop" | "hermes" | "web";
 
 export type Served = {
   boot: RoomBoot;
@@ -36,7 +37,8 @@ export function servedByReview(doc: Document = document): boolean {
 }
 
 export function channelOf(search: string): Channel {
-  return new URLSearchParams(search).get("channel") === "dash" ? "dash" : "desktop";
+  const c = new URLSearchParams(search).get("channel");
+  return c === "dash" || c === "hermes" || c === "web" ? c : "desktop";
 }
 
 type RoomInfo = { secret: string | null; relay: string[] };

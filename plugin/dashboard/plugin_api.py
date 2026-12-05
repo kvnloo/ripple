@@ -47,14 +47,26 @@ def _settings() -> dict:
         return {}
 
 
+def _injection_granted() -> bool:
+    """The owner's grant for starting turns from outside a chat (off by default; Hermes enforces it)."""
+    try:
+        from hermes_cli.config import load_config_readonly
+        entry = ((load_config_readonly() or {}).get("plugins") or {}).get("entries", {}).get(PLUGIN) or {}
+        return entry.get("allow_gateway_injection") is True
+    except Exception:  # noqa: BLE001 — only picks the wording of a hint
+        return False
+
+
 def _on_turn(turn: dict) -> None:
     """Ripple's own session gets the turn first (it works with no chat on screen); otherwise the
-    desktop half sends it to the chat in focus, and that chat becomes Ripple's session."""
+    desktop half sends it to the chat in focus, and that chat becomes Ripple's session. When neither
+    can take it, ``reason`` lets the desktop half say what would."""
     from hermes_cli.plugin_events import broadcast_plugin_event
     deliver = getattr(_canvas_server(), "deliver_turn", None)
     delivered = bool(deliver and deliver(turn))
     broadcast_plugin_event(PLUGIN, "turn", {"id": turn["id"], "text": turn["text"],
-                                            "channel": turn.get("channel", ""), "delivered": delivered})
+                                            "channel": turn.get("channel", ""), "delivered": delivered,
+                                            "reason": None if delivered else "ungranted" if not _injection_granted() else "unbound"})
 
 
 @router.get("/launch")

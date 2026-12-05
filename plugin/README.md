@@ -3,8 +3,13 @@
 One package, id `ripple`. Guide: [`docs/HERMES.md`](../docs/HERMES.md). Hosts: [`docs/HOSTS.md`](../docs/HOSTS.md).
 
 ```sh
-hermes plugins install kvnloo/ripple#plugin --enable   # or bin/ripple-plugin-install from a checkout
+hermes plugins install kvnloo/ripple/plugin --enable   # or bin/ripple-plugin-install from a checkout
 ```
+
+The Desktop half is off until you turn it on in Desktop's Plugins page. Talking from the fullscreen
+canvas, where no chat is on screen, also needs Hermes's injection grant (off by default):
+`hermes config set plugins.entries.ripple.allow_gateway_injection true`. Without it the canvas says so
+and a chat beside the canvas still works.
 
 | Path | What | Built from |
 | --- | --- | --- |

@@ -241,13 +241,20 @@ function RipplePage() {
 }
 
 // ------------------------------------------------------------------ events
-/** A canvas turn the backend could not deliver itself → the chat on screen, once. */
+/** A canvas turn the backend could not deliver itself → the chat on screen, once. With no chat on
+ *  screen (the fullscreen canvas) say what would let it through. */
 const sent = new Set<string>();
+const UNDELIVERED = {
+  ungranted: "Ripple can't start a turn without a chat on screen until you allow it: run "
+    + "`hermes config set plugins.entries.ripple.allow_gateway_injection true`, or talk from a chat beside the canvas.",
+  unbound: "Ripple has no chat yet: open a chat beside the canvas and talk there once.",
+};
 function sendTurn({ payload }: { payload?: Record<string, unknown> }) {
   const id = String(payload?.id ?? ""), text = payload?.text;
   if (typeof text !== "string" || !text || payload?.delivered || sent.has(id) || !core?.panes().length) return;
   sent.add(id);
-  if (!host.composer.submit(null, text)) host.notify({ kind: "warning", message: 'Ripple has no chat yet: open a chat beside the canvas and talk there.' });
+  if (host.composer.submit(null, text)) return;
+  host.notify({ kind: "warning", message: payload?.reason === "ungranted" ? UNDELIVERED.ungranted : UNDELIVERED.unbound });
 }
 
 const withCore = (f: (c: Core) => unknown) => () => void getCore().then(f, (e) => host.notify({ kind: "error", message: `Ripple could not open: ${e?.message ?? e}` }));

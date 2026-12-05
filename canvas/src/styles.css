@@ -135,6 +135,10 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .ripple-dock { position: relative; z-index: 5; margin: 8px; max-height: calc(100% - 16px); overflow: auto; }
 .ripple--anim-in .ripple-dock { opacity: 0; }
 .ripple--anim-out .ripple-dock, .ripple--anim-in .ripple-dock { pointer-events: none; }
+/* Dash's stage (?channel=dash): the WebView is the whole stage and is not resized on {ripple:"mode"}, so the dock fills it */
+.ripple--fit .ripple-dock { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.ripple--fit .ripple-dock-body { flex: 1; min-height: 0; }
+.ripple--fit .ripple-live { flex: 1; min-height: 0; overflow: auto; }
 .ripple-dock-body { background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.12); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; touch-action: none; }
 .ripple-strip { display: flex; align-items: center; gap: 8px; }
 .ripple-node { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; flex: none; }

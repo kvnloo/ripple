@@ -9,7 +9,11 @@ export default defineConfig({
   resolve: {
     dedupe: ["loro-crdt", "react", "react-dom"],
     // ripple's own visual-review core (src/review): the event envelope the dock speaks
-    alias: { "@ripple/review": fileURLToPath(new URL("../src/review", import.meta.url)) },
+    // and the review page's token module (web/auth.ts): one token model when ripple-review serves the canvas
+    alias: {
+      "@ripple/review": fileURLToPath(new URL("../src/review", import.meta.url)),
+      "@ripple/web": fileURLToPath(new URL("../web", import.meta.url)),
+    },
   },
   build: { target: "es2022" },
   server: { port: 5173, strictPort: true, fs: { allow: [".."] } },

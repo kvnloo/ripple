@@ -64,7 +64,9 @@ export function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }: Doc
   if (!fl?.question) chips.push({ id: "fl", text: "finish line?", target: "question" });
   else if (!fl.doneWhen) chips.push({ id: "dw", text: "done when?", target: "doneWhen" });
   const [target, setTarget] = useState<"question" | "doneWhen" | "decision">(!fl?.question ? "question" : "decision");
-  useEffect(() => { if (!fl?.question) setTarget("question"); }, [fl?.question]);
+  // the Finish Line can arrive after mount (a dock joining a room syncs it from the host): then the
+  // default "question" target must not stay, or the next declaration would overwrite that Finish Line
+  useEffect(() => { setTarget((t) => (!fl?.question ? "question" : t === "question" ? "decision" : t)); }, [fl?.question]);
   const [depth, setDepth] = useState<NodeDepth>(ZOOM_NODE);
   const [draft, setDraft] = useState("");
   const input = useRef<HTMLInputElement>(null);

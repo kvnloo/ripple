@@ -112,8 +112,11 @@ async function openLocal(kind: "bc" | "mem", o: BootOptions): Promise<RoomBoot> 
   return { transport, room, me, agent, bridge };
 }
 
-/** Options from a page URL (`?t=&room=&name=&peer=&relay=&turn=&bridge=&title=`, invite secret in the fragment). */
-export function optionsFromUrl(loc: Location = location): BootOptions & { mode?: "dock" | "canvas" } {
+/**
+ * Options from a page URL (`?t=&room=&name=&peer=&relay=&turn=&bridge=&title=`, invite secret in the fragment).
+ * Size: `?mode=dock|canvas`; without it, `?channel=dash` (added by Dash's `forDash`) starts docked.
+ */
+export function optionsFromUrl(loc: Location = location): BootOptions & { mode?: "dock" | "canvas"; channel: "dash" | "desktop" } {
   const q = new URLSearchParams(loc.search);
   const t = q.get("t");
   const relay = q.getAll("relay").filter(Boolean);
@@ -127,6 +130,7 @@ export function optionsFromUrl(loc: Location = location): BootOptions & { mode?:
     turnUrl: q.get("turn") ?? undefined,
     bridge: q.get("bridge") === "mock" ? "mock" : undefined,
     title: q.get("title") ?? undefined,
-    mode: q.get("mode") === "dock" ? "dock" : q.get("mode") === "canvas" ? "canvas" : undefined,
+    mode: q.get("mode") === "dock" ? "dock" : q.get("mode") === "canvas" ? "canvas" : q.get("channel") === "dash" ? "dock" : undefined,
+    channel: q.get("channel") === "dash" ? "dash" : "desktop",
   };
 }

@@ -9,8 +9,11 @@
  * the React Flow viewport zooms out from the cards the dock was showing to the
  * whole board, and the reverse for "zoom into card". No page swap, no reload.
  *
- * Host integration (Dash WebView): size changes and Ripple events are posted to
- * `window.ReactNativeWebView` when present ({ripple: "mode", mode} and
+ * Host integration (Dash): Dash opens Ripple as a stage link served by bin/ripple-review; events
+ * reach the agent through that server (`onRippleEvent` → /api/events, see ./served.ts), and
+ * `fit` makes the dock fill the stage, which Dash does not resize. For a native host that
+ * listens (Dash's ArtifactStage sets no onMessage today), size changes and Ripple events are
+ * also posted to `window.ReactNativeWebView` when present ({ripple: "mode", mode} and
  * {ripple: "event", event}); a native host injects events into the page with
  * `window.postMessage({ripple: "event", event}, location.origin)` (same window
  * and origin only), an embedding React host with `handle.ingest(raw)`.
@@ -22,6 +25,7 @@ import { RoomApp } from "../app/App";
 import { ui } from "../app/ui";
 import { openRoom, type BootOptions, type RoomBoot } from "./boot";
 import { Dock, dockCards } from "./Dock";
+import type { Sequencer } from "@ripple/review/events";
 import { applyRippleEvent, declareEvent, gateEvent, rippleSequencer, type Applied, type Envelope } from "./events";
 import { bbox, clipInset, ease, expandTarget, lerpViewport, TRANSITION_MS, viewportFor, type Rect, type Viewport } from "./zoom";
 
@@ -47,6 +51,10 @@ export type RippleProps = {
   onModeChange?: (mode: RippleMode) => void;
   /** Every Ripple event the dock produces (declare, gate), for the host's agent queue. */
   onRippleEvent?: (e: Envelope) => void;
+  /** Sequencer for those events (session id, device, generation). Default: room id + this tab's peer. */
+  sequencer?: Sequencer;
+  /** Fill the host's viewport when docked (Dash's stage: the WebView is the whole stage and is not resized). */
+  fit?: boolean;
   onReady?: (h: RippleHandle) => void;
   /** Canvas test hooks (window.__room, window.__ripple). */
   test?: boolean;
@@ -91,7 +99,7 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const busy = useRef(false);
-  const seq = useMemo(() => rippleSequencer(boot.transport.roomId || "room", `${/Android|iPhone/.test(navigator.userAgent) ? "phone" : "web"}-${boot.me.peerId}`.slice(0, 64)), [boot]);
+  const seq = useMemo(() => props.sequencer ?? rippleSequencer(boot.transport.roomId || "room", `${/Android|iPhone/.test(navigator.userAgent) ? "phone" : "web"}-${boot.me.peerId}`.slice(0, 64)), [boot, props.sequencer]);
 
   const announce = useCallback((m: RippleMode) => {
     props.onModeChange?.(m);
@@ -246,7 +254,7 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
   const showDock = mode === "dock" || !!anim;
   const hidden = mode === "dock" && !anim;
   return (
-    <div ref={root} className={`ripple ripple--${mode}${anim ? ` ripple--anim-${anim.dir}` : ""}`} data-testid="ripple" data-mode={mode} data-anim={anim?.dir ?? ""}>
+    <div ref={root} className={`ripple ripple--${mode}${anim ? ` ripple--anim-${anim.dir}` : ""}${props.fit ? " ripple--fit" : ""}`} data-testid="ripple" data-mode={mode} data-anim={anim?.dir ?? ""}>
       <div ref={stage} className="ripple-stage" data-testid="ripple-stage" aria-hidden={hidden || undefined}>
         <RoomApp room={boot.room} transport={boot.transport} me={boot.me} agent={boot.agent} cull={props.cull ?? null} test={!!props.test}
           hidden={hidden} collapse={(id) => void collapse(id)} inviteLink={boot.inviteLink?.(location.origin + location.pathname + location.search)} />

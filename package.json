@@ -2,7 +2,7 @@
   "name": "@kvnloo/aodl-ui",
   "version": "0.1.0",
   "private": true,
-  "description": "Ripple: the ephemeral canvas. One object, two sizes: the dock Dash mounts (the IntentSurface is its smallest size) and the infinite multiplayer canvas (the Room). Visual review surface (draw + speak + pick).",
+  "description": "Ripple: the canvas app. One ephemeral canvas, two sizes: the dock Dash mounts (the IntentSurface is its smallest size) and the infinite multiplayer canvas (the Room). Visual review surface (draw + speak + pick).",
   "type": "module",
   "license": "MIT",
   "exports": {

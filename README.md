@@ -1,6 +1,6 @@
 # Ripple
 
-**Ripple is the ephemeral canvas.** It is one object at two sizes:
+**Ripple is the canvas app.** It is one ephemeral canvas at two sizes:
 
 - **Dock**: the small surface Dash mounts on the chat/composer path. Its job is to get **declared intent** out of a person quickly. The IntentSurface is Ripple's smallest size.
 - **Canvas**: the infinite multiplayer canvas (the Room). 2–6 people each bring their own Hermes agent. Agents run code on their owner's machine and put only artifacts on the board.

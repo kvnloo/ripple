@@ -11,8 +11,9 @@
  *
  * Host integration (Dash WebView): size changes and Ripple events are posted to
  * `window.ReactNativeWebView` when present ({ripple: "mode", mode} and
- * {ripple: "event", event}); a host injects events with
- * `window.postMessage({ripple: "event", event}, "*")` or `handle.ingest(raw)`.
+ * {ripple: "event", event}); a native host injects events into the page with
+ * `window.postMessage({ripple: "event", event}, location.origin)` (same window
+ * and origin only), an embedding React host with `handle.ingest(raw)`.
  * No React Native import: RN stays an optional peer of the package.
  */
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
@@ -168,8 +169,11 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anim]);
 
-  // controlled mode prop
+  // controlled mode prop: act only when the prop itself changes (a user-driven expand must not snap back)
+  const lastPropMode = useRef(props.mode);
   useEffect(() => {
+    if (props.mode === lastPropMode.current) return;
+    lastPropMode.current = props.mode;
     if (!props.mode || props.mode === modeRef.current) return;
     void (props.mode === "canvas" ? expand() : collapse());
   }, [props.mode, expand, collapse]);
@@ -202,8 +206,13 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
   const ingest = useCallback(async (raw: unknown): Promise<Applied> => {
     const r = await applyRippleEvent({ room: boot.room, transport: boot.transport, me: boot.me, agent: boot.agent }, raw);
     setStatus(r.ok ? null : r.error);
+    if (r.ok && r.effect === "focus" && r.cardId) {
+      const c = boot.room.card(r.cardId);
+      if (c && modeRef.current === "dock") setFocusId(c.id);
+      else if (c) void rf.fitBounds({ x: c.x, y: c.y, width: c.w, height: c.h }, { padding: 0.5, duration: 250 });
+    }
     return r;
-  }, [boot]);
+  }, [boot, rf]);
 
   const emit = useCallback(async (env: Envelope) => {
     const r = await ingest(env);
@@ -216,8 +225,9 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
 
   useEffect(() => {
     const onMsg = (ev: MessageEvent) => {
-      // only this window (a native WebView injecting) or the embedding parent may speak
-      if (ev.source !== window && ev.source !== window.parent) return;
+      // only this window may speak (a native WebView injects into the page itself); a framing page
+      // must not be able to forge the owner's gate/declare. Embedding hosts use the handle (onReady).
+      if (ev.source !== window || ev.origin !== location.origin) return;
       const d = ev.data as { ripple?: unknown; event?: unknown } | null;
       if (!d || typeof d !== "object" || d.ripple !== "event") return;
       void ingest(d.event);

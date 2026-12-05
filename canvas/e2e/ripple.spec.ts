@@ -282,3 +282,24 @@ test("ripple annotation → patch preview on the target card (agent, host-checke
   expect(await a.locator(".card.patch").count()).toBe(0);
   await close();
 });
+
+test("a framing page cannot inject the owner's gate; the page itself (native WebView injection) can", async ({ page }) => {
+  await page.setContent(`<iframe id="r" style="width:1200px;height:800px" src="http://127.0.0.1:4173/?t=bc&room=frame${Date.now()}&name=Ana&test=1&mode=dock"></iframe>`);
+  const frame = page.frameLocator("#r");
+  await expect(frame.getByTestId("ripple-dock")).toBeVisible();
+  const f = page.frames().find((x) => x.url().includes("4173"))!;
+  const env = await f.evaluate(() => {
+    const w = window as any;
+    w.__ripple.ui.set({ runRequests: [{ id: "run-x", summary: "deploy", estSec: 5 }], runOutcomes: [] });
+    return w.__ripple.seq.make("decision_pick", "run-x", { card_id: "run-x", pick: "approve" });
+  });
+  await expect(frame.getByTestId("dock-run")).toBeVisible();
+  // the (cross-origin) parent posts a perfectly valid owner gate: ignored
+  await page.evaluate((env) => (document.getElementById("r") as HTMLIFrameElement).contentWindow!.postMessage({ ripple: "event", event: env }, "*"), env);
+  await page.waitForTimeout(300);
+  await expect(frame.getByTestId("dock-run")).toBeVisible();
+  expect(await f.evaluate(() => (window as any).__ripple.room.events().filter((e: any) => e.kind === "hand_outcome").length)).toBe(0);
+  // injected into the page itself (how react-native-webview's injectJavaScript delivers it): applied
+  await f.evaluate((env) => window.postMessage({ ripple: "event", event: env }, location.origin), env);
+  await expect(frame.getByTestId("dock-run-outcome")).toHaveText("run run-x: approved");
+});

@@ -48,7 +48,7 @@ The e2e spec samples every frame. The clip and the zoom must each pass through a
 
 - Nothing imports React Native. The page is plain DOM, `touch-action: none` on the dock so pinch reaches the page.
 - Size changes post `{ripple: "mode", mode}` to `window.ReactNativeWebView` so Dash can grow or shrink the WebView. If Dash hosts the WebView full-screen, the dock simply sits at the bottom and the zoom runs inside it.
-- Dock events post `{ripple: "event", event}` (the `ripple.review/v1` envelope), so Dash/Hermes queue them like visual-review events. Dash injects events back with `window.postMessage({ripple: "event", event}, "*")`. Only the window itself or its parent may send them, and every event is parsed at the boundary by `parseEnvelope`.
+- Dock events post `{ripple: "event", event}` (the `ripple.review/v1` envelope), so Dash/Hermes queue them like visual-review events. Dash injects events back with `window.postMessage({ripple: "event", event}, location.origin)` from injected JavaScript. Only the page itself may send them (same window and origin), so a framing page cannot forge the owner's `gate` or `declare`. Every event is parsed at the boundary by `parseEnvelope`.
 - The e2e spec runs a 412×915 Android WebView user agent with touch, stubs `ReactNativeWebView`, pinches through CDP touch events, and checks the posted messages.
 
 ## Ripple events → cards

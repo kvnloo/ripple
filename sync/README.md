@@ -76,7 +76,7 @@ npm run typecheck
 npm run test:e2e    # Playwright: 3 headless Chromium contexts, real WebRTC, local Nostr relay (test/support/nostr-relay.mjs)
 ```
 
-The e2e web server (`test/e2e/serve.mjs`) starts the local relay on :7447, the page on :4317 and,
+The e2e web server (`test/e2e/serve.mjs`) starts the local relay on :7447, the page on :4417 and,
 if `turnserver` (coturn) is installed, a loopback TURN server on :3479 for the relay-only test
 (otherwise that test is skipped). Nothing in the tests talks to a public relay, STUN or TURN server.
 

@@ -12,7 +12,7 @@ const hasTurn = spawnSync('which', ['turnserver']).status === 0
 if (hasTurn) {
   const t = spawn('turnserver', ['-n', '--listening-ip=127.0.0.1', '--relay-ip=127.0.0.1', `--listening-port=${TURN_PORT}`,
     '--min-port=49160', '--max-port=49200', '--lt-cred-mech', '--user=hm:hm-test-pw', '--realm=hermes-room.test',
-    '--no-tls', '--no-dtls', '--no-cli', '--allow-loopback-peers', '--log-file=stdout', '--simple-log'], { stdio: ['ignore', 'pipe', 'pipe'] })
+    '--no-tls', '--no-cli', '--allow-loopback-peers', '--log-file=stdout', '--simple-log'], { stdio: ['ignore', 'pipe', 'pipe'] })
   t.stdout.on('data', (d) => { if (process.env.TURN_LOG) process.stdout.write(d) })
   process.on('exit', () => t.kill())
   for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { t.kill(); process.exit(0) })
@@ -33,4 +33,4 @@ http.createServer((req, res) => {
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.statusCode = 404; return res.end('not found') }
   res.setHeader('content-type', types[path.extname(file)] ?? 'application/octet-stream')
   fs.createReadStream(file).pipe(res)
-}).listen(Number(process.env.PAGE_PORT ?? 4317), '127.0.0.1', () => console.log(`e2e page on http://127.0.0.1:${process.env.PAGE_PORT ?? 4317} relay ${relay.url}`))
+}).listen(Number(process.env.PAGE_PORT ?? 4417), '127.0.0.1', () => console.log(`e2e page on http://127.0.0.1:${process.env.PAGE_PORT ?? 4417} relay ${relay.url}`))

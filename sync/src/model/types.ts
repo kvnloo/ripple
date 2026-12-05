@@ -1,12 +1,13 @@
 /**
- * Room document types, transcribed from docs/CONTRACT.md §2-§5, §7 (CONTRACT_VERSION = 0).
+ * Room document types, transcribed from docs/CONTRACT.md §2-§5, §7.
  *
- * This file is shared by lane L1 (canvas) and lane L2 (sync). Keep it a pure
- * transcription of the contract: anything that is an L1 choice the contract
- * does not pin down is marked "L1:" and listed in docs/CONTRACT-QUESTIONS-L1.md.
+ * The one copy of the model: the canvas (canvas/) and sync's host authority
+ * (sync/src/rules.ts) both import it from here. Keep it a pure transcription of
+ * the contract: anything the contract does not pin down is marked "L1:" (canvas
+ * reading, docs/CONTRACT-QUESTIONS-L1.md) or "L2:" (docs/CONTRACT-QUESTIONS-L2.md).
  */
 
-export const CONTRACT_VERSION = 0 as const;
+export const CONTRACT_VERSION = 1 as const;
 
 // ---------------------------------------------------------------- §3 blobs
 /** Content-addressed blob. Chunked 64 KiB over the data channel, max 25 MiB. */
@@ -23,6 +24,8 @@ export type CardType = (typeof CARD_TYPES)[number];
 
 export type AuthorKind = "human" | "agent";
 export type Author = { peerId: string; kind: AuthorKind; ownerPeerId?: string; name: string };
+/** Name used by sync before the merge. */
+export type CardAuthor = Author;
 export type CardState = "ghost" | "live" | "folded";
 
 export type CheckItem = { name: string; ok: boolean; evidence?: string };
@@ -133,11 +136,13 @@ export type Presence = {
 
 // ---------------------------------------------------------------- §5 bridge messages
 export type Shell = "own" | "meet" | "zoom" | "teams" | "discord";
+export type HelloRole = "room" | "dock" | "headless";
 export type Bounds = { x: number; y: number; w: number; h: number };
 export type Patch = { cardId: string; baseRev: number; data: Record<string, unknown> };
 
 export type PageToAgent =
-  | { v: 0; type: "hello"; roomId: string; peerId: string; origin: string; shell: Shell }
+  /** v1: one agent session per owner per room; `role` names which page connection this is (§5). */
+  | { v: 0; type: "hello"; roomId: string; peerId: string; origin: string; role: HelloRole; shell: Shell }
   | { v: 0; type: "context"; selection: Card[]; viewport: unknown; offscreen: { id: string; type: CardType; bounds: Bounds }[]; finishLine?: FinishLine; phase?: Phase; decisions: Decision[] }
   | { v: 0; type: "transcript"; speakerPeerId: string; isOwner: boolean; text: string; final: boolean; ts: number }
   | { v: 0; type: "peer_content"; envelope: { untrusted: true; source: string; cards: Card[] } }

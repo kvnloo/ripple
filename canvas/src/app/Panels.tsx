@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CanvasApi } from "../canvas/Canvas";
 import { ArtifactFrame } from "../cards/artifact";
 import { decisionsMarkdown, toJSONCanvas } from "../model/reel";
-import { visibleGhosts, receiptLine, ghostCount } from "../model/rules";
-import type { ArtifactData, Card, Mark } from "../model/types";
-import { BLOB_MAX_BYTES } from "../model/types";
+import { visibleGhosts, receiptLine, ghostCount } from "@kvnloo/ripple-sync/model";
+import type { ArtifactData, Card, Mark } from "@kvnloo/ripple-sync/model";
+import { BLOB_MAX_BYTES } from "@kvnloo/ripple-sync/model";
 import { tryRule, useCardsVersion, useDocLists, useMeta, useRoom } from "./ctx";
 import { ui, useUi, type Tool } from "./ui";
 

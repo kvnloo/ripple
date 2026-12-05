@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from "react";
-import type { Card } from "../model/types";
+import type { Card } from "@kvnloo/ripple-sync/model";
 
 export function AuthorBadge({ card }: { card: Card }) {
   const a = card.author;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Presence } from "../model/types";
-import { PHASES } from "../model/types";
+import type { Presence } from "@kvnloo/ripple-sync/model";
+import { PHASES } from "@kvnloo/ripple-sync/model";
 import { tryRule, useCardsVersion, useMeta, useRoom } from "./ctx";
 import { ui } from "./ui";
 

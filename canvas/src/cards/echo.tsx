@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect } from "react";
 import { tryRule, useRoom } from "../app/ctx";
-import type { EchoData } from "../model/types";
+import type { EchoData } from "@kvnloo/ripple-sync/model";
 import type { CardNodeProps } from "./basic";
 import { CardShell } from "./shell";
 

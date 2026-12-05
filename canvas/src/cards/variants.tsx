@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { tryRule, useCard, useRoom } from "../app/ctx";
-import { checksLabel } from "../model/rules";
-import type { ArtifactData, Card, Mark, VariantSetData } from "../model/types";
+import { checksLabel } from "@kvnloo/ripple-sync/model";
+import type { ArtifactData, Card, Mark, VariantSetData } from "@kvnloo/ripple-sync/model";
 import { ArtifactFrame, useInViewport } from "./artifact";
 import type { CardNodeProps } from "./basic";
 import { AuthorBadge, CardShell } from "./shell";

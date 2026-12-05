@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { tryRule, useBlobUrl, useRoom } from "../app/ctx";
 import { expectedPosition, safeUrl, youtubeId } from "../model/playback";
-import type { BlobRef, Card, Playback, VideoData } from "../model/types";
+import type { BlobRef, Card, Playback, VideoData } from "@kvnloo/ripple-sync/model";
 import type { CardNodeProps } from "./basic";
 import { CardShell } from "./shell";
 

@@ -2,8 +2,8 @@ import { useViewportStore, type ViewportStore } from "@xyflow/react";
 import { memo, useEffect, useState } from "react";
 import { timeAgo, tryRule, useBlobText, useBlobUrl, useRoom } from "../app/ctx";
 import { ui } from "../app/ui";
-import { checksLabel, isDone } from "../model/rules";
-import type { ArtifactData, Card } from "../model/types";
+import { checksLabel, isDone } from "@kvnloo/ripple-sync/model";
+import type { ArtifactData, Card } from "@kvnloo/ripple-sync/model";
 import type { CardNodeProps } from "./basic";
 import { CardShell } from "./shell";
 

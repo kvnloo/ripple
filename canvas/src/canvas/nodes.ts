@@ -1,7 +1,7 @@
 /** Pure card → React Flow node mapping (unit-tested). */
 import type { Node } from "@xyflow/react";
-import { variantMembers, visibleGhosts } from "../model/rules";
-import type { Card, Phase } from "../model/types";
+import { variantMembers, visibleGhosts } from "@kvnloo/ripple-sync/model";
+import type { Card, Phase } from "@kvnloo/ripple-sync/model";
 
 export type FlowNode = Node<{ card: Card }>;
 export const FOLDED_H = 36;

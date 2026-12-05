@@ -12,10 +12,10 @@
  *   {t:"blob", from, sha, mime, bytes} blob reply (hash verified on receipt)
  */
 import { LoroDoc } from "loro-crdt";
-import type { BridgeClient, RoomTransport } from "./transport";
-import { sha256Hex } from "./transport";
-import type { BlobRef, Presence } from "./types";
-import { BLOB_MAX_BYTES } from "./types";
+import type { BridgeClient, RoomTransport } from "@kvnloo/ripple-sync/transport";
+import { sha256Hex } from "@kvnloo/ripple-sync/b64";
+import type { BlobRef, Presence } from "@kvnloo/ripple-sync/model";
+import { BLOB_MAX_BYTES } from "@kvnloo/ripple-sync/model";
 
 type Msg =
   | { t: "hello"; from: string }

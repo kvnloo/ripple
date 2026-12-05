@@ -1,6 +1,6 @@
 /** A BridgeClient stand-in for tests and dev (`?bridge=mock`). Records sent messages. */
-import type { BridgeClient } from "./transport";
-import type { AgentToPage, PageToAgent } from "./types";
+import type { BridgeClient } from "@kvnloo/ripple-sync/transport";
+import type { AgentToPage, PageToAgent } from "@kvnloo/ripple-sync/model";
 
 export class MockBridge implements BridgeClient {
   sent: PageToAgent[] = [];

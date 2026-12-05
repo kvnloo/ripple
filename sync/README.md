@@ -21,10 +21,15 @@ const agent = room.agent(await loadOrCreateAgentIdentity(store, room.identity, '
 await agent.commit(d => d.getMap('cards').set(id, ghostCard))  // -> {ok:true} | {ok:false, reason}
 ```
 
-`RoomSession` implements `RoomTransport` (`src/transport.ts`): `getDoc()`, `onPresence(cb)`,
-`setPresence(p)`, `putBlob(bytes, mime)`, `getBlob(ref)`, `isHost`, `readOnly`, `onStatus(cb)`.
-`canvas/src/model/transport.ts` did not exist on `room/contract`, so the interface lives here;
-an L1 copy must stay structurally identical.
+`RoomSession` implements `RoomTransport` (`src/transport.ts`), the one transport interface the
+canvas imports (`@kvnloo/ripple-sync/transport`): `roomId`, `self`, `getDoc()`, `onPresence(cb)`
+(everyone, own records included), `setPresence(p)` (self, or this tab's own agent),
+`putBlob(bytes, mime)`, `getBlob(ref)`, `agentCommit(agent, fn)` (host-checked agent writes),
+`isHost`, `readOnly`, `onStatus(cb)`, `close()`.
+
+The room model and the §2 rules live in `src/model/` (`@kvnloo/ripple-sync/model`): the canvas
+runs `checkCardChange` & co. before its own writes, and the host authority (`src/rules.ts`) runs
+the same functions on every agent update. There is no second copy of either.
 
 ## What it does
 

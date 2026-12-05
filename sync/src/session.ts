@@ -19,11 +19,11 @@ import {
   type AgentCert, type AgentIdentity, type HumanIdentity,
 } from './identity'
 import { APP_ID, deriveRoomKeys, inviteLink, newSecret, parseInvite, type RoomKeys } from './invite'
-import type { BlobRef, Presence } from './model'
+import type { Author, BlobRef, Presence } from './model'
 import { trysteroNet, type Json, type Net } from './net'
 import { checkAgentUpdate } from './rules'
 import { defaultStore, type KV } from './store'
-import type { RoomStatus, RoomTransport } from './transport'
+import type { AgentVerdict, RoomStatus, RoomTransport } from './transport'
 import { fetchIceServers } from './turn'
 
 export type RoomOptions = {
@@ -48,7 +48,7 @@ export type RoomOptions = {
   onPersist?: (snapshot: Uint8Array) => void
 }
 
-export type AgentVerdict = { ok: true } | { ok: false; reason: string }
+export type { AgentVerdict }
 export type AgentRejection = { agentPeerId: string; ownerPeerId: string; reason: string; at: number }
 
 type PeerInfo = { tid: string; peerId: string; pub: string; host: boolean; agents: Set<string> }
@@ -80,6 +80,8 @@ export class RoomSession implements RoomTransport {
   private synced: boolean
   private presences = new Map<string, { p: Presence; tid: string }>()
   private me: Presence
+  /** presence records of this tab's own agents (published through this tab) */
+  private ownAgents = new Map<string, Presence>()
   private agents = new Map<string, AgentIdentity>()
   private statusCbs = new Set<(s: RoomStatus) => void>()
   private presenceCbs = new Set<(p: Presence[]) => void>()
@@ -142,7 +144,9 @@ export class RoomSession implements RoomTransport {
   get peerId() { return this.identity.peerId }
   get secret() { return this.keys.secret }
   get readOnly() { return !this.isHost && !(this.hostTid && this.synced) }
+  get self() { return { peerId: this.peerId, name: this.me.name, color: this.me.color } }
   getDoc() { return this.doc }
+  close() { void this.leave() }
   link(origin: string) { return inviteLink(origin, this.keys.secret) }
   getNet() { return this.net }
 
@@ -159,8 +163,14 @@ export class RoomSession implements RoomTransport {
   /** Host only: agent updates the host refused, with the rule that failed. */
   onAgentReject(cb: (r: AgentRejection) => void) { this.rejectCbs.add(cb); return () => { this.rejectCbs.delete(cb) } }
 
+  /** Merge into and broadcast our presence; a record for one of our own agents (`p.peerId`) goes out as that agent's. */
   setPresence(p: Partial<Presence>) {
+    if (p.peerId !== undefined && p.peerId !== this.peerId) {
+      if (this.agents.has(p.peerId)) this.setAgentPresence(p.peerId, p)
+      return
+    }
     Object.assign(this.me, p, { peerId: this.peerId, kind: 'human' })
+    this.emitPresence()
     if (this.presenceTimer) return
     this.presenceTimer = setTimeout(() => { this.presenceTimer = null; this.sendPresence(this.me) }, 16)
   }
@@ -176,6 +186,32 @@ export class RoomSession implements RoomTransport {
     return p
   }
 
+  /** RoomTransport write path for this tab's own agent (registered with `agent()`): host-checked. */
+  agentCommit(agent: Author, fn: (doc: LoroDoc) => void): Promise<AgentVerdict> {
+    const identity = this.agents.get(agent.peerId)
+    if (!identity) return Promise.resolve({ ok: false, reason: `agent ${agent.peerId} is not registered on this tab` })
+    return this.commitAsAgent(identity, fn)
+  }
+
+  private async commitAsAgent(identity: AgentIdentity, fn: (doc: LoroDoc) => void): Promise<AgentVerdict> {
+    if (this.readOnly) return { ok: false, reason: 'host offline: room is read-only' }
+    const fork = this.doc.fork()
+    fn(fork)
+    fork.commit()
+    return this.submitAgentUpdate(identity, fork.export({ mode: 'update', from: this.doc.oplogVersion() }))
+  }
+
+  private setAgentPresence(agentPeerId: string, p: Partial<Presence>) {
+    const prev = this.ownAgents.get(agentPeerId)
+    const rec: Presence = {
+      name: 'agent', color: this.me.color, cursor: null, selection: [], viewport: null, status: { text: '' }, headsDown: false,
+      ...prev, ...p, peerId: agentPeerId, kind: 'agent', ownerPeerId: this.peerId,
+    }
+    this.ownAgents.set(agentPeerId, rec)
+    this.emitPresence()
+    this.sendPresence(rec)
+  }
+
   /** Register an agent sub-identity this tab speaks for, and get its (rule-checked) write path. */
   agent(identity: AgentIdentity) {
     if (identity.ownerPeerId !== this.peerId) throw new Error('agent is not owned by this identity')
@@ -184,16 +220,10 @@ export class RoomSession implements RoomTransport {
     return {
       identity,
       /** Apply `fn` to a fork, then submit the delta to the host. Local doc changes only if accepted. */
-      commit: async (fn: (doc: LoroDoc) => void): Promise<AgentVerdict> => {
-        if (this.readOnly) return { ok: false, reason: 'host offline: room is read-only' }
-        const fork = this.doc.fork()
-        fn(fork)
-        fork.commit()
-        return this.submitAgentUpdate(identity, fork.export({ mode: 'update', from: this.doc.oplogVersion() }))
-      },
+      commit: (fn: (doc: LoroDoc) => void): Promise<AgentVerdict> => this.commitAsAgent(identity, fn),
       /** Submit a raw Loro update as this agent (e.g. produced by a headless Hermes). */
       submit: (update: Uint8Array) => this.submitAgentUpdate(identity, update),
-      setPresence: (p: Partial<Presence>) => this.sendPresence({ ...this.me, status: { text: '' }, headsDown: false, ...p, peerId: identity.peerId, kind: 'agent' }),
+      setPresence: (p: Partial<Presence>) => this.setAgentPresence(identity.peerId, p),
     }
   }
 
@@ -395,11 +425,13 @@ export class RoomSession implements RoomTransport {
   }
 
   // ---- presence ----------------------------------------------------------------------------------
-  private presenceList() { return [...this.presences.values()].map((v) => v.p) }
+  /** Everyone, own records first (RoomTransport: the list includes this tab's own human and agents). */
+  private presenceList() { return [{ ...this.me }, ...this.ownAgents.values(), ...[...this.presences.values()].map((v) => v.p)] }
   private emitPresence() { const l = this.presenceList(); this.presenceCbs.forEach((cb) => cb(l)) }
   private sendPresence(p: Presence, target?: string) { void this.ch.presence.send(p as unknown as Json, { target: target ?? null }).catch(() => {}) }
   private sendPresenceTo(tid: string) {
     this.sendPresence(this.me, tid)
+    for (const a of this.ownAgents.values()) this.sendPresence(a, tid)
   }
 
   private onPresenceMsg(d: Json, from: string) {

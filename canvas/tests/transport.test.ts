@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createBroadcastTransport } from "../src/model/broadcastTransport";
 import { MemoryHub } from "../src/model/memoryTransport";
 import { Room } from "../src/model/room";
-import type { RoomTransport } from "../src/model/transport";
-import type { Presence } from "../src/model/types";
+import type { RoomTransport } from "@kvnloo/ripple-sync/transport";
+import type { Presence } from "@kvnloo/ripple-sync/model";
 
 const until = async (fn: () => boolean, ms = 2000) => {
   const t0 = Date.now();

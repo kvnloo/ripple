@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkCardChange, checksLabel, foldCandidates, isDone, receiptLine, RuleViolation,
   validateChecks, visibleGhosts,
-} from "../src/model/rules";
-import type { Author, Card, Presence } from "../src/model/types";
+} from "@kvnloo/ripple-sync/model";
+import type { Author, Card, Presence } from "@kvnloo/ripple-sync/model";
 
 const human: Author = { peerId: "h1", kind: "human", name: "Ana" };
 const agent: Author = { peerId: "a1", kind: "agent", ownerPeerId: "h1", name: "Ana's Hermes" };

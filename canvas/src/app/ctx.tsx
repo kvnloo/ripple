@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Room } from "../model/room";
-import type { RoomTransport } from "../model/transport";
-import type { Author, Card, Meta, Presence } from "../model/types";
+import type { RoomTransport } from "@kvnloo/ripple-sync/transport";
+import type { Author, Card, Meta, Presence } from "@kvnloo/ripple-sync/model";
 
 export type Toast = { id: number; text: string; kind?: "info" | "error" };
 

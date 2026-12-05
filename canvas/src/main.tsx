@@ -6,8 +6,8 @@ import { createBroadcastTransport } from "./model/broadcastTransport";
 import { MemoryHub } from "./model/memoryTransport";
 import { MockBridge } from "./model/mockBridge";
 import { ensureMeta, Room } from "./model/room";
-import type { RoomTransport } from "./model/transport";
-import type { Author } from "./model/types";
+import type { RoomTransport } from "@kvnloo/ripple-sync/transport";
+import type { Author } from "@kvnloo/ripple-sync/model";
 
 const q = new URLSearchParams(location.search);
 const COLORS = ["#e5484d", "#30a46c", "#0090ff", "#f76b15", "#8e4ec6", "#12a594"];

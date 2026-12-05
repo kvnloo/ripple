@@ -1,8 +1,8 @@
 /**
  * Reel export: JSON Canvas 1.0 (https://jsoncanvas.org/spec/1.0/) + decisions markdown.
  */
-import { receiptLine } from "./rules";
-import type { Card, Decision, Edge, Meta } from "./types";
+import { receiptLine } from "@kvnloo/ripple-sync/model";
+import type { Card, Decision, Edge, Meta } from "@kvnloo/ripple-sync/model";
 
 export type JCNode =
   | { id: string; type: "text"; x: number; y: number; width: number; height: number; text: string; color?: string }

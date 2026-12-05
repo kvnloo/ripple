@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryHub } from "../src/model/memoryTransport";
 import { Room, ensureMeta } from "../src/model/room";
-import { RuleViolation } from "../src/model/rules";
-import type { Author, Presence } from "../src/model/types";
+import { RuleViolation } from "@kvnloo/ripple-sync/model";
+import type { Author, Presence } from "@kvnloo/ripple-sync/model";
 
 const ana: Author = { peerId: "ana", kind: "human", name: "Ana" };
 const bo: Author = { peerId: "bo", kind: "human", name: "Bo" };

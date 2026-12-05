@@ -1,7 +1,10 @@
 /**
- * Page-side rules from CONTRACT §2 ("enforced by the page, not trusted to agents").
- * Pure functions with no DOM or Loro dependency so lane L2's host authority can
- * reuse `checkCardChange` to reject agent updates.
+ * CONTRACT §2 rules ("enforced by the page, not trusted to agents").
+ *
+ * One copy, two callers: the canvas runs them before every local write
+ * (canvas/src/model/room.ts) and the host authority runs them on every agent
+ * update before importing it (sync/src/rules.ts). Pure functions with no DOM or
+ * Loro dependency. Messages are written so a rejected agent sees why.
  */
 import type { Author, Card, Checks, Edge, Meta, Presence } from "./types";
 import { CARD_TYPES } from "./types";
@@ -24,6 +27,19 @@ export class RuleViolation extends Error {
 const fail = (code: RuleCode, msg: string): never => {
   throw new RuleViolation(code, msg);
 };
+
+type J = Record<string, unknown>;
+export const isObj = (v: unknown): v is J => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Structural equality for JSON values (key order ignored: Loro `toJSON()` order differs per peer). */
+export function deepEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) return a.length === (b as unknown[]).length && a.every((x, i) => deepEqual(x, (b as unknown[])[i]));
+  const ka = Object.keys(a as J), kb = Object.keys(b as J);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && deepEqual((a as J)[k], (b as J)[k]));
+}
 
 /** An artifact may show "done" only when every check passed and there is at least one. */
 export function isDone(checks: Checks | undefined | null): boolean {
@@ -102,7 +118,14 @@ const IMMUTABLE: (keyof Card)[] = ["id", "type", "createdAt"];
 
 /**
  * Validate one card change by `actor`. `before`/`after` undefined = create/delete.
- * `all` is the board before the change (for the ghost limit).
+ * `all` is every other card on the board (the board before the change on the page;
+ * on the host, the board after the whole agent update minus this card, so a batch
+ * of creates is counted against the ghost limit together).
+ *
+ * Agent actors (`kind: "agent"`) may: create ghosts authored by themselves (and, when
+ * `actor.ownerPeerId` is set, by their owner's certificate), up to 3 counted ghosts;
+ * edit, move or delete their own cards without changing state. Never edit, move or
+ * delete anyone else's card (edits to human cards are patch proposals, §5).
  */
 export function checkCardChange(
   actor: Author,
@@ -114,46 +137,62 @@ export function checkCardChange(
   if (!before && !after) return;
   if (!before && after) {
     validateShape(after);
-    if (after.author.peerId !== actor.peerId || after.author.kind !== actor.kind) {
-      fail("author_mismatch", `card author ${after.author.peerId} != actor ${actor.peerId}`);
+    const au = after.author;
+    const ownerOk = !agent || actor.ownerPeerId === undefined || au?.ownerPeerId === actor.ownerPeerId;
+    if (!au || au.peerId !== actor.peerId || au.kind !== actor.kind || !ownerOk) {
+      fail("author_mismatch", agent
+        ? `author must be this agent (kind "agent", peerId ${actor.peerId}${actor.ownerPeerId ? `, ownerPeerId ${actor.ownerPeerId}` : ""})`
+        : `card author ${au?.peerId} != actor ${actor.peerId}`);
     }
     if (agent) {
-      if (after.state !== "ghost") fail("agent_must_ghost", "agents create cards only as ghosts");
+      if (after.state !== "ghost") fail("agent_must_ghost", 'agents create cards only as state "ghost"');
       const list = [...all];
       const isMember = variantMembers(list).has(after.id);
       if (!isMember && ghostCount(list, actor.peerId) >= MAX_VISIBLE_GHOSTS_PER_AGENT) {
-        fail("ghost_limit", `agent ${actor.peerId} already has ${MAX_VISIBLE_GHOSTS_PER_AGENT} ghosts`);
+        fail("ghost_limit", `agent ${actor.peerId} already has ${MAX_VISIBLE_GHOSTS_PER_AGENT} ghost cards; max ${MAX_VISIBLE_GHOSTS_PER_AGENT}`);
       }
     }
     return;
   }
   if (before && !after) {
-    if (agent && before.author.peerId !== actor.peerId) fail("agent_delete_foreign", "agents delete only their own cards");
+    if (agent && !ownedBy(before, actor)) fail("agent_delete_foreign", "agents may not delete cards they did not author");
     return;
   }
   const b = before!, a = after!;
   validateShape(a);
-  for (const k of IMMUTABLE) if (a[k] !== b[k]) fail("immutable_field", `${String(k)} cannot change`);
-  if (JSON.stringify(a.author) !== JSON.stringify(b.author)) fail("immutable_field", "author cannot change");
+  for (const k of IMMUTABLE) if (a[k] !== b[k]) fail("immutable_field", `${String(k)} is immutable`);
+  if (!deepEqual(a.author, b.author)) fail("immutable_field", "author is immutable");
   if (agent) {
-    if (b.author.peerId !== actor.peerId) {
-      const moved = a.x !== b.x || a.y !== b.y || a.parentId !== b.parentId;
-      if (moved && b.author.kind === "human") fail("agent_move_human", "agents never move human cards");
-      fail("agent_edit_foreign", "agents edit only cards they authored; propose a patch instead");
+    if (!ownedBy(b, actor)) {
+      const moved = a.x !== b.x || a.y !== b.y || a.w !== b.w || a.h !== b.h || a.parentId !== b.parentId;
+      if (moved) fail("agent_move_human", "agents never move human or other agents' cards");
+      fail("agent_edit_foreign", "agents may edit only cards they authored (send a patch proposal)");
     }
-    if (b.state === "ghost" && a.state !== "ghost") fail("agent_reveal", "only humans reveal ghosts (Drop/accept)");
-    if (b.state !== "ghost" && a.state === "live" && b.state !== "live") fail("agent_reveal", "agents cannot unfold to live");
+    if (a.state !== b.state) fail("agent_reveal", "agents may not change card state (Drop/fold is done by the page)");
   }
 }
 
-export function checkMetaChange(actor: Author, key: keyof Meta): void {
-  if (isAgent(actor)) fail("agent_meta", `agents cannot change meta.${String(key)}`);
+const ownedBy = (c: Card, actor: Author) => c.author?.kind === "agent" && c.author.peerId === actor.peerId;
+
+/** Meta (finish line, phase, dropAt, host, title) is human-only. */
+export function checkMetaChange(actor: Author, key: keyof Meta | string): void {
+  if (isAgent(actor)) fail("agent_meta", `agents may not change "meta" (meta.${String(key)})`);
 }
 
-export function checkEdgeChange(actor: Author, edge: Edge): void {
-  if (isAgent(actor) && (edge.kind !== "proposal" || !edge.label)) {
-    fail("agent_edge", "agents add only proposal edges with a reason label");
-  }
+/** Top-level containers other than cards/edges/meta (`decisions`, `events`, anything new) are human-only. */
+export function checkContainerChange(actor: Author, name: string): void {
+  if (isAgent(actor)) fail("agent_meta", `agents may not change "${name}"`);
+}
+
+/**
+ * Edges: agents only add new `proposal` edges with a reason label (layout proposals
+ * are ghost arrows, never moves). `before` set = modify/delete of an existing edge.
+ */
+export function checkEdgeChange(actor: Author, edge: Edge | undefined, before?: Edge): void {
+  if (!isAgent(actor)) return;
+  if (before !== undefined) fail("agent_edge", "agents may not modify or delete existing edges");
+  if (!edge || edge.kind !== "proposal") fail("agent_edge", 'agents may only add edges of kind "proposal"');
+  if (typeof edge!.label !== "string" || !edge!.label.trim()) fail("agent_edge", 'a layout proposal needs a reason in "label"');
 }
 
 /** Ids that anyone has selected, focused or open. */

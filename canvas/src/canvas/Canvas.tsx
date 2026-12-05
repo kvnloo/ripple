@@ -7,7 +7,7 @@ import { tryRule, useCardsVersion, useDocLists, useMeta, useRoom } from "../app/
 import { ui, useUi } from "../app/ui";
 import { nodeTypes } from "../cards";
 import { strokePath } from "../cards/basic";
-import type { Card } from "../model/types";
+import type { Card } from "@kvnloo/ripple-sync/model";
 import { buildNodes, canvasCards, dragMoves, type FlowNode } from "./nodes";
 
 export type CanvasApi = {

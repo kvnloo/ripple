@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { CARD_TYPES } from "../src/model/types";
+import { CARD_TYPES } from "@kvnloo/ripple-sync/model";
 import { createCard, openTab, R, uniq } from "./helpers";
 
 const PNG_B64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";

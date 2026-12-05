@@ -15,6 +15,7 @@
     "test:perf": "playwright test --config playwright.perf.config.ts"
   },
   "dependencies": {
+    "@kvnloo/ripple-sync": "file:../sync",
     "@xyflow/react": "^13.0.3",
     "loro-crdt": "^1.20.0",
     "perfect-freehand": "^1.2.3",

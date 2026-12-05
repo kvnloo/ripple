@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildNodes, canvasCards, dragMoves } from "../src/canvas/nodes";
-import type { Author, Card } from "../src/model/types";
+import type { Author, Card } from "@kvnloo/ripple-sync/model";
 
 const h: Author = { peerId: "h", kind: "human", name: "H" };
 const ag: Author = { peerId: "a", kind: "agent", ownerPeerId: "h", name: "A" };

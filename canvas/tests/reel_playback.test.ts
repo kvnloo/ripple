@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { expectedPosition, needsSeek, youtubeId } from "../src/model/playback";
 import { decisionsMarkdown, toJSONCanvas } from "../src/model/reel";
-import type { Card } from "../src/model/types";
+import type { Card } from "@kvnloo/ripple-sync/model";
 
 const h = { peerId: "h", kind: "human" as const, name: "H" };
 const mk = (o: Partial<Card>): Card => ({ id: "x", type: "sticky", x: 0.4, y: 0, w: 100, h: 50, author: h, createdAt: 1, rev: 0, state: "live", data: {}, ...o });

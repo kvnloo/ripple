@@ -1,5 +1,5 @@
 /** Synced watch-together (CONTRACT §3 video): position from setAt + clock offset. */
-import type { Playback } from "./types";
+import type { Playback } from "@kvnloo/ripple-sync/model";
 
 export const SYNC_TOLERANCE_SEC = 0.3;
 

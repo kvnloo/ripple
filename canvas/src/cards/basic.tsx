@@ -3,8 +3,8 @@ import { getStroke } from "perfect-freehand";
 import { memo, useEffect, useRef } from "react";
 import { tryRule, useBlobUrl, useRoom } from "../app/ctx";
 import { ui, useUi } from "../app/ui";
-import { receiptLine } from "../model/rules";
-import type { Card, CodeData, ImageData, LinkData, PollData, ReceiptData, StickyData, StrokeData } from "../model/types";
+import { receiptLine } from "@kvnloo/ripple-sync/model";
+import type { Card, CodeData, ImageData, LinkData, PollData, ReceiptData, StickyData, StrokeData } from "@kvnloo/ripple-sync/model";
 import { safeUrl, youtubeId } from "../model/playback";
 import { AuthorBadge, CardShell } from "./shell";
 

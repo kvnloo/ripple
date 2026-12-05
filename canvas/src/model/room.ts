@@ -13,13 +13,13 @@
  */
 import { LoroDoc, LoroList, LoroMap } from "loro-crdt";
 import {
-  checkCardChange, checkEdgeChange, checkMetaChange, foldCandidates, isAgent, isDone,
+  checkCardChange, checkContainerChange, checkEdgeChange, checkMetaChange, foldCandidates, isAgent, isDone,
   RuleViolation, validateChecks,
-} from "./rules";
+} from "@kvnloo/ripple-sync/model";
 import type {
   Author, Card, CardType, Checks, Decision, Edge, EventKind, FinishLine, Mark, Meta, Patch,
   Phase, Playback, Presence, RoomEvent,
-} from "./types";
+} from "@kvnloo/ripple-sync/model";
 
 export type CardInit = Partial<Omit<Card, "author" | "createdAt" | "rev">> & { type: CardType };
 export type CardUpdate = Partial<Pick<Card, "x" | "y" | "w" | "h" | "parentId" | "state" | "checks" | "assumption">> & {
@@ -318,14 +318,14 @@ export class Room {
     return edge;
   }
   removeEdge(actor: Author, id: string): void {
-    if (isAgent(actor)) throw new RuleViolation("agent_edge", "agents cannot remove edges");
+    checkEdgeChange(actor, undefined, this.edges().find((e) => e.id === id) ?? ({ id } as Edge));
     this.doc.getMap("edges").delete(id);
     this.commit();
   }
 
   // ------------------------------------------------------------ decisions, events
   addDecision(actor: Author, text: string, cardIds: string[] = []): Decision {
-    if (isAgent(actor)) throw new RuleViolation("agent_meta", "agents cannot log decisions");
+    checkContainerChange(actor, "decisions");
     const d: Decision = { id: newId("d"), text, by: actor.peerId, at: this.now(), cardIds };
     (this.doc.getList("decisions") as LoroList).push(d as never);
     this.commit();

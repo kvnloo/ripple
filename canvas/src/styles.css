@@ -104,6 +104,9 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .resume-chip i { font-style: normal; font-weight: 600; }
 .instruction { position: fixed; z-index: 30; background: #fff; border: 1px solid var(--accent); border-radius: 10px; padding: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.15); width: 320px; }
 .instruction form { display: flex; gap: 4px; }
+.talk-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 35; display: flex; gap: 6px; align-items: center; background: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 6px 8px 6px 16px; box-shadow: 0 4px 16px rgba(0,0,0,.15); width: min(560px, 90vw); }
+.talk-bar input { flex: 1; font: inherit; border: 0; outline: 0; }
+.talk-err { color: #e5484d; font-size: 12px; }
 .instruction input { flex: 1; font: inherit; padding: 3px 6px; }
 .ins-head { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 50; }

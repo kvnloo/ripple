@@ -49,6 +49,8 @@ export type RippleProps = {
   boot?: RoomBoot;
   options?: Omit<BootOptions, "roomLink">;
   onModeChange?: (mode: RippleMode) => void;
+  /** Card the dock shows first (a split widget's card: `?focus=<cardId>`). */
+  focus?: string;
   /** Every Ripple event the dock produces (declare, gate), for the host's agent queue. */
   onRippleEvent?: (e: Envelope) => void;
   /** Sequencer for those events (session id, device, generation). Default: room id + this tab's peer. */
@@ -91,7 +93,7 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
   const rf = useReactFlow();
   const [mode, setMode] = useState<RippleMode>(props.mode ?? "canvas");
   const [anim, setAnim] = useState<Anim | null>(null);
-  const [focusId, setFocusId] = useState<string | null>(null);
+  const [focusId, setFocusId] = useState<string | null>(props.focus ?? null);
   const [status, setStatus] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);

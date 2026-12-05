@@ -73,3 +73,14 @@ See the table in the README and the header of `canvas/src/ripple/events.ts`. In 
 - The page never sends a bridge `hello`, so `hello.role: "dock"` exists in the types but nothing uses it yet (no real bridge connection in this repo; L3 lives in hermes-meetings).
 - `clockOffsetMs` is not implemented by `RoomSession`, so synced video assumes the clocks agree.
 - While docked the canvas stays mounted. That is cheap for small boards, but a 2,000-card board still pays React Flow's cost behind the dock.
+
+## The spatial desk (`/?mode=desk&board=<id>`)
+
+Tiling workspaces on an infinite canvas, i3/Hyprland style. The window-manager mechanics are a separate pure library,
+[`kvnloo/canvas-wm`](https://github.com/kvnloo/canvas-wm) (pinned by SHA in `canvas/package.json`); `canvas/src/desk` renders it.
+
+- Workspaces are frames on the canvas; zoom-out (`Alt+O`) is the overview. Layouts: master-stack, dwindle, columns, grid, floating, tabbed, stacked. Kinds: review, build, media, research. `?` lists the keys.
+- Gigapixel: `dzi` windows draw from one tile canvas. Pyramids are DZI (WebP) or the quackles JSON; only tiles on screen are fetched, decoded bitmaps sit in a 192 MiB LRU.
+- Video plays only while on screen; off-screen video is paused on its poster (`preload=metadata`).
+- Boards: `data/boards/<id>.json` in the review session (token-guarded, canonical JSON), or localStorage off the server. `bin/ripple-review --assets name=/abs/dir` serves a directory at `/tiles/<name>/` (Range supported); `DESK-LINKS.txt` has one private link per board.
+- Perf: `canvas/perf/desk-perf.mjs`.

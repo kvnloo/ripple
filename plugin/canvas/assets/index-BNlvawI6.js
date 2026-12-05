@@ -1,3 +1,4 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DIw2yuuO.js","assets/protocol-CxI9IX4R.js","assets/boot-CtltvlCf.css"])))=>i.map(i=>d[i]);
 import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CxI9IX4R.js";
 // ../sync/src/model/apps.ts
 var TERMINAL = /* @__PURE__ */ new Set([
@@ -37590,6 +37591,11 @@ function initToken() {
 	}
 	return token;
 }
+/** Same-origin path + token, for URLs that cannot carry a header (img src). */
+function withT(u) {
+	if (!token || !u.startsWith("/")) return u;
+	return `${u}${u.includes("?") ? "&" : "?"}t=${token}`;
+}
 /** Device ids: localStorage may be missing in a WebView or sandbox; never crash on it. */
 function stored(key, make) {
 	try {
@@ -37793,11 +37799,119 @@ function TalkBar({ link }) {
 		]
 	});
 }
+// \0vite/preload-helper.js
+var scriptRel = "modulepreload";
+var assetsURL = function(dep) {
+	return "/" + dep;
+};
+var seen = {};
+var failedCssLinks = {};
+var isCssPreloadUrl = function isCssPreloadUrl(url) {
+	return url.pathname.endsWith(".css");
+};
+var preloadOnce = function preloadOnce(seen, href, preload) {
+	if (href in seen) return seen[href];
+	const promise = preload();
+	if (!promise) {
+		seen[href] = void 0;
+		return;
+	}
+	const preloadPromise = promise.then(() => {
+		seen[href] = void 0;
+	}, (err) => {
+		delete seen[href];
+		throw err;
+	});
+	seen[href] = preloadPromise;
+	return preloadPromise;
+};
+var __vitePreload = function preload(baseModule, deps, importerUrl) {
+	let promise = Promise.resolve();
+	if (deps && deps.length > 0) {
+		let preloadedHrefs;
+		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
+		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
+		function allSettled(promises) {
+			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
+				status: "fulfilled",
+				value
+			}), (reason) => ({
+				status: "rejected",
+				reason
+			}))));
+		}
+		function importMetaResolve(specifier) {
+			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
+			return new URL(
+				specifier,
+				/** #__KEEP__ */
+				import.meta.url
+			);
+		}
+		promise = allSettled(deps.map((depString) => {
+			depString = assetsURL(depString, importerUrl);
+			const dep = importMetaResolve(depString);
+			const isCss = isCssPreloadUrl(dep);
+			return preloadOnce(seen, dep.href, () => {
+				if (preloadedHrefs === void 0) {
+					preloadedHrefs = {
+						all: /* @__PURE__ */ new Set(),
+						styles: /* @__PURE__ */ new Set()
+					};
+					const links = document.getElementsByTagName("link");
+					for (let i = links.length - 1; i >= 0; i--) {
+						const link = links[i];
+						preloadedHrefs.all.add(link.href);
+						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
+					}
+				}
+				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
+				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
+				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
+				const link = document.createElement("link");
+				link.rel = isCss ? "stylesheet" : scriptRel;
+				if (!isCss) link.as = "script";
+				link.crossOrigin = "";
+				link.href = dep.href;
+				if (cspNonce) link.setAttribute("nonce", cspNonce);
+				if (failedCssLink) delete failedCssLinks[dep.href];
+				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
+				else document.head.appendChild(link);
+				if (isCss) return new Promise((res, rej) => {
+					const handleSettle = (e) => {
+						link.removeEventListener("load", handleSettle);
+						link.removeEventListener("error", handleSettle);
+						if (e.type === "error") {
+							failedCssLinks[dep.href] = link;
+							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
+						} else res(e);
+					};
+					link.addEventListener("load", handleSettle);
+					link.addEventListener("error", handleSettle);
+				});
+			});
+		}).filter((p) => p !== void 0));
+	}
+	function handlePreloadError(err) {
+		const e = new Event("vite:preloadError", { cancelable: true });
+		e.payload = err;
+		window.dispatchEvent(e);
+		if (!e.defaultPrevented) throw err;
+	}
+	return promise.then((res) => {
+		for (const item of res || []) {
+			if (item.status !== "rejected") continue;
+			handlePreloadError(item.reason);
+		}
+		return baseModule().catch(handlePreloadError);
+	});
+};
 // src/main.tsx
 /**
 * The Ripple page. Default transport: sync's RoomSession (P2P, host authority).
 * Served by bin/ripple-review (stage links `/?mode=dock|canvas#t=<token>`): see ./ripple/served.ts
 * (review token, the session's room from /api/room, events to /api/events).
+*   /?mode=desk&board=<id>        the spatial desk (src/desk): tiling workspaces on an infinite canvas, no room
 *   /?mode=dock|canvas            which size to start at (default canvas; docked under ?channel=dash)
 *   ?channel=dash                 opened in Dash's stage (Dash's forDash adds it): starts docked, the dock
 *                                 fills the stage viewport, events are recorded from a `dash-…` device
@@ -37819,7 +37933,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-DIw2yuuO.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	agent: hostedByHermes() ? "hermes" : void 0
@@ -37856,3 +37970,4 @@ var withApps = async (boot, plugin = true) => {
 	rootEl.setAttribute("role", "alert");
 	rootEl.textContent = `Ripple could not open the room: ${String(e?.message ?? e)}`;
 });
+export { withT as n, initToken as t };

@@ -32,6 +32,21 @@ copying anything. The mic stays in the host's top page and never enters a frame.
 Tests: `canvas/tests/hostCore.test.ts` runs the core against a fake host. `canvas/e2e/web-host.spec.ts`
 drives the web app headless (open, split + sync, fullscreen + restore).
 `canvas/e2e/hermes-plugin.spec.ts` covers the canvas server and turn delivery.
+`docs/proof/ripple-desktop-proof.spec.ts` drives real Hermes Desktop: it installs a pinned commit
+with `--no-enable` into a throwaway HERMES_HOME, then covers the inline card, widget, split,
+fullscreen and a talk turn. It runs from a hermes-agent checkout's `apps/desktop/e2e/`, because
+it uses that repo's fixtures and mock provider:
+
+```sh
+cp docs/proof/ripple-desktop-proof.spec.ts <hermes-agent>/apps/desktop/e2e/
+cd <hermes-agent>/apps/desktop && RIPPLE_SHA=<40-char sha> RIPPLE_SHOTS=<dir> \
+  pnpm exec playwright test e2e/ripple-desktop-proof.spec.ts
+```
+
+Size (measured at the desktop-host merge):
+- `plugin/desktop/plugin.js` is 22 KB (8 KB gzipped). It is the only code Desktop loads into the app.
+- The framed canvas `plugin/canvas/` is 6.2 MB, of which 4.4 MB is Loro's wasm. The canvas server
+  serves it to the panes' frames. It is never inlined into `plugin.js`.
 
 ## Dash (not built)
 

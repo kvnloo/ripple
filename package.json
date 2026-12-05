@@ -14,7 +14,8 @@
     "test": "bun test src",
     "build:web": "bun build web/app.ts --outdir web/dist --target browser --minify-whitespace",
     "review": "bun run build:web && bun server/serve.ts",
-    "smoke": "python3 tests/browser/smoke.py"
+    "smoke": "python3 tests/browser/smoke.py",
+    "phone-stroke": "bun run build:web && node tests/browser/phone_stroke.mjs"
   },
   "peerDependencies": {
     "react": "*",

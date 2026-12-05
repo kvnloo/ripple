@@ -45,8 +45,12 @@ cd <hermes-agent>/apps/desktop && RIPPLE_SHA=<40-char sha> RIPPLE_SHOTS=<dir> \
 
 Size (measured at the desktop-host merge):
 - `plugin/desktop/plugin.js` is 22 KB (8 KB gzipped). It is the only code Desktop loads into the app.
-- The framed canvas `plugin/canvas/` is 6.2 MB, of which 4.4 MB is Loro's wasm. The canvas server
-  serves it to the panes' frames. It is never inlined into `plugin.js`.
+- The framed canvas `plugin/canvas/` is 1.8 MB of readable JS/CSS/HTML. The canvas server serves it to
+  the panes' frames. It is never inlined into `plugin.js`.
+- Loro's 4.4 MB wasm is not committed (Hermes catalog rule 17: no compiled binaries). The build writes
+  `plugin/canvas/wasm.json` instead: the npm tarball, its lockfile integrity, the member and its
+  sha256. On start the canvas server downloads that tarball once from registry.npmjs.org (8.8 MB),
+  verifies both hashes, and caches the file under `$HERMES_HOME/ripple/vendor/`.
 
 ## Dash (not built)
 

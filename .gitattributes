@@ -1,0 +1,4 @@
+# Committed builds (canvas/build-plugin.mjs, apps-host/build.mjs); CI checks each against a fresh build.
+plugin/canvas/** linguist-generated=true -diff
+plugin/desktop/plugin.js linguist-generated=true
+plugin/web/** linguist-generated=true

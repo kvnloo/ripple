@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Install Ripple's Hermes plugin from this checkout: build the canvas, copy hermes-plugin/ and the
-# built canvas to $HERMES_HOME/plugins/ripple, enable it. Re-running replaces the install.
-# The desktop half stays opt-in: Hermes desktop → Capabilities → Plugins → Ripple.
+# Install Ripple's Hermes plugin from this checkout into $HERMES_HOME/plugins/ripple and enable it.
+# Re-running replaces the install. `hermes plugins install kvnloo/ripple#plugin` does the same from
+# GitHub; this one is for a working tree (rebuilds plugin/canvas and plugin/desktop/plugin.js first).
+# The desktop half stays opt-in: Hermes Desktop → Capabilities → Plugins → Ripple.
 # The gateway loads the backend on its next start (`hermes gateway restart` drains first).
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 dest="${HERMES_HOME:-$HOME/.hermes}/plugins/ripple"
 
 if [[ "${1:-}" != "--no-build" ]]; then
-  (cd "$repo/canvas" && npm run build >/dev/null 2>&1) || { echo "canvas build failed: cd canvas && npm run build" >&2; exit 1; }
+  (cd "$repo/canvas" && npm run build:plugin >/dev/null 2>&1) || { echo "build failed: cd canvas && npm run build:plugin" >&2; exit 1; }
 fi
-[[ -f "$repo/canvas/dist/index.html" ]] || { echo "no canvas/dist: run npm ci && npm run build in canvas/" >&2; exit 1; }
+[[ -f "$repo/plugin/canvas/index.html" ]] || { echo "no plugin/canvas: run npm ci && npm run build:plugin in canvas/" >&2; exit 1; }
 
 mkdir -p "$dest"
-rsync -a --delete --exclude __pycache__ --exclude canvas "$repo/hermes-plugin/" "$dest/"
-rsync -a --delete "$repo/canvas/dist/" "$dest/canvas/"
+rsync -a --delete --exclude __pycache__ --exclude tests "$repo/plugin/" "$dest/"
 hermes plugins enable ripple >/dev/null
 # Lets a turn typed or spoken on the canvas reach Ripple's chat when no composer is on screen
 # (fullscreen canvas, a browser tab, Dash). Only the chat that last opened Ripple receives them.

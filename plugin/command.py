@@ -113,7 +113,7 @@ def start_site(config: Callable[[str, Any], Any], args, mode: str, out=sys.stdou
     print(f"  app sandbox origin: {site.sandbox_origin} (different origin, CSP from each app's metadata)", file=out)
     if site.canvas_origin not in origins:
         print("  To let this page reach your Hermes, allow its origin once:\n"
-              f"    hermes config set plugins.entries.hermes-ripple.settings.room_origins "
+              f"    hermes config set plugins.entries.ripple.settings.room_origins "
               f"'{json.dumps(sorted({*origins, site.canvas_origin}))}'", file=out)
     out.flush()
     return site, url
@@ -140,7 +140,7 @@ def run_open(config: Callable[[str, Any], Any], args, mode: str, out=sys.stdout,
 def run_apps(config, args, out=sys.stdout) -> int:
     from .service import RippleService
     service = RippleService(config, ConsoleApprover(), state_dir=lambda: Path(os.environ.get(
-        "HERMES_HOME", Path.home() / ".hermes")) / "plugin-data" / "hermes-ripple")
+        "HERMES_HOME", Path.home() / ".hermes")) / "plugin-data" / "ripple")
     try:
         listing = service.ripple_apps({"refresh": args.refresh})
     finally:

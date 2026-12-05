@@ -1,10 +1,12 @@
-"""The Ripple canvas server inside Hermes: one built canvas (``canvas/dist``), one token, one room.
+"""The Ripple canvas server inside Hermes: one built canvas (``plugin/canvas``), one token, one room.
 
 The desktop panes, a browser tab and Dash's stage all load the URL this prints. It speaks the
 canvas's served mode (``canvas/src/ripple/served.ts``, the same routes as ``server/serve.ts``)
 plus two routes for talking to Hermes (``canvas/src/ripple/hermes.ts``):
 
   GET  /, /assets/*         the canvas shell, marked ``ripple-review`` + ``ripple-host=hermes``; public
+                            (each ``.wasm`` in ``wasm.json`` comes from its pinned npm tarball, cached)
+  GET  /app.html            the web app host (widgets, split, fullscreen) around that canvas; public
   GET  /manifest.json       {session_id}
   GET  /api/room            {secret, relay}: the room every pane joins (first POST wins)
   GET  /api/events          stored Ripple envelopes;   POST: append (deduped by device/generation/sequence)
@@ -18,14 +20,19 @@ another process, read and write the same room.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
+import io
 import json
 import mimetypes
 import os
 import secrets
 import ssl
+import tarfile
 import threading
 import time
+import urllib.request
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -45,11 +52,73 @@ def state_dir() -> Path:
 
 
 def canvas_dir(configured: str = "") -> Path:
-    """The built canvas: the setting, else the copy installed beside the plugin, else the checkout's."""
+    """The built canvas: the setting, else the committed build beside this file, else a checkout's dev build."""
     for c in (configured, HERE / "canvas", HERE.parent / "canvas" / "dist"):
         if c and (Path(c).expanduser() / "index.html").is_file():
             return Path(c).expanduser()
-    raise FileNotFoundError("no built canvas: run `npm run build` in canvas/ or bin/ripple-plugin-install")
+    raise FileNotFoundError("no built canvas: run `npm run build:plugin` in canvas/")
+
+
+# ------------------------------------------------------------------ WebAssembly, fetched not committed
+# Hermes's plugin catalog admits no compiled binary (catalog rule 17), so the canvas build
+# (canvas/build-plugin.mjs) drops each .wasm it emits and writes canvas/wasm.json instead: the npm
+# tarball it came from (the lockfile's resolved URL and integrity), the member inside it, and its
+# sha256. The first request for one downloads that exact tarball from the npm registry, checks both
+# hashes and caches the member under <state>/vendor/. The plugin directory is never written.
+NPM_REGISTRY = "https://registry.npmjs.org/"
+MAX_TARBALL = 64 << 20
+_vendor_lock = threading.Lock()
+
+
+class VendorError(Exception):
+    """A pinned file could not be fetched, or it did not verify."""
+
+
+def wasm_pins(canvas: Path) -> dict[str, dict]:
+    """``/assets/… → pin`` from ``wasm.json`` beside the built canvas (empty for a dev build)."""
+    f = canvas / "wasm.json"
+    if not f.is_file():
+        return {}
+    pins = {}
+    for p in json.loads(f.read_text()):
+        if not str(p.get("tarball", "")).startswith(NPM_REGISTRY):
+            raise VendorError(f"{p.get('asset')}: tarball is not on {NPM_REGISTRY}")
+        pins["/" + p["asset"]] = p
+    return pins
+
+
+def _integrity_ok(data: bytes, integrity: str) -> bool:
+    algo, _, want = integrity.partition("-")
+    return algo in ("sha512", "sha384", "sha256") and \
+        base64.b64encode(hashlib.new(algo, data).digest()).decode() == want
+
+
+def fetch_pinned(pin: dict, cache: Path, opener: Callable = urllib.request.urlopen) -> bytes:
+    """The verified bytes for ``pin``, downloading its tarball into ``cache`` once."""
+    out = cache / f"{pin['package'].replace('/', '+')}-{pin['version']}" / Path(pin["member"]).name
+    with _vendor_lock:
+        if out.is_file() and hashlib.sha256(body := out.read_bytes()).hexdigest() == pin["sha256"]:
+            return body
+        try:
+            with opener(pin["tarball"], timeout=60) as r:
+                data = r.read(MAX_TARBALL + 1)
+        except OSError as e:
+            raise VendorError(f"download {pin['tarball']}: {e}") from e
+        if len(data) > MAX_TARBALL or not _integrity_ok(data, pin["integrity"]):
+            raise VendorError(f"{pin['tarball']}: integrity mismatch")
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+            try:
+                member = tar.extractfile(pin["member"])
+            except KeyError:
+                member = None
+            body = member.read() if member else b""
+        if hashlib.sha256(body).hexdigest() != pin["sha256"]:
+            raise VendorError(f"{pin['member']}: sha256 mismatch")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(out.name + ".part")
+        tmp.write_bytes(body)
+        os.replace(tmp, out)
+        return body
 
 
 # ------------------------------------------------------------------ state shared with tools/hooks
@@ -176,6 +245,7 @@ class CanvasServer:
                  on_turn: Callable[[dict], None] = lambda t: None,
                  tls: tuple[str, str] | None = None, token: str | None = None, relay: list[str] | None = None):
         self.dist, self.store, self.on_turn = dist.resolve(), store, on_turn
+        self.wasm = wasm_pins(self.dist)
         self.relay = [r for r in (relay or []) if r.startswith(("ws://", "wss://"))]
         self.token = token or secrets.token_hex(16)
         self.session_id = store.read("session.json", {}).get("session_id") or f"ripple-{secrets.token_hex(4)}"
@@ -201,10 +271,27 @@ class CanvasServer:
         q = f"mode={mode}&channel={channel}" + (f"&focus={focus}" if focus else "")
         return f"{self.origin}/?{q}#t={self.token}"
 
+    @property
+    def app_url(self) -> str:
+        """The web app: widgets, split and fullscreen around the canvas, in any browser tab."""
+        return f"{self.origin}/app.html#t={self.token}"
+
     def start(self) -> CanvasServer:
         self.thread = threading.Thread(target=self.httpd.serve_forever, name="ripple-canvas", daemon=True)
         self.thread.start()
+        if self.wasm:  # warm the cache so the first canvas load doesn't wait on the download
+            threading.Thread(target=self._prefetch, name="ripple-wasm", daemon=True).start()
         return self
+
+    def _prefetch(self) -> None:
+        for pin in self.wasm.values():
+            try:
+                fetch_pinned(pin, self.store.root / "vendor")
+            except VendorError:
+                pass  # the request that needs it retries and reports the error
+
+    def wasm_bytes(self, path: str) -> bytes:
+        return fetch_pinned(self.wasm[path], self.store.root / "vendor")
 
     def stop(self) -> None:
         self.httpd.shutdown()
@@ -249,6 +336,12 @@ class _Handler(BaseHTTPRequestHandler):
                 "<head>", '<head>\n    <meta name="ripple-review" content="1" />\n'
                           '    <meta name="ripple-host" content="hermes" />', 1)
             return self._send(200, html.encode(), "text/html; charset=utf-8")
+        if path in self.app.wasm:
+            try:
+                body = self.app.wasm_bytes(path)
+            except VendorError as e:
+                return self._send(502, str(e).encode(), "text/plain")
+            return self._send(200, body, "application/wasm", {"cache-control": "public, max-age=3600"})
         f = (self.app.dist / path.lstrip("/")).resolve()
         if not f.is_relative_to(self.app.dist) or not f.is_file():
             return self._send(404, b"not found", "text/plain")
@@ -330,7 +423,7 @@ def ensure_server(settings: dict | None = None, on_turn: Callable[[dict], None] 
                                    port=int(s.get("port") or 43260), on_turn=on_turn, tls=tls,
                                    relay=list(s.get("relay") or [])).start()
             store.write("launch.json", {"origin": _server.origin, "token": _server.token, "pid": os.getpid(),
-                                        "canvas": _server.url("canvas"), "dock": _server.url("dock"),
+                                        "app": _server.app_url, "canvas": _server.url("canvas"), "dock": _server.url("dock"),
                                         "dash": _server.url("dock", "dash")})
         return _server
 
@@ -348,7 +441,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     srv = ensure_server({"host": a.host, "port": a.port, "canvas_dir": a.canvas_dir, "tls_cert": a.tls_cert,
                          "tls_key": a.tls_key, "relay": a.relay})
-    print(f"Ripple web:  {srv.url('canvas')}\nRipple dock: {srv.url('dock')}\nDash:        dash://stage?url={srv.url('dock', 'dash')}", flush=True)
+    print(f"Ripple app:  {srv.app_url}\nRipple web:  {srv.url('canvas')}\nRipple dock: {srv.url('dock')}\nDash:        dash://stage?url={srv.url('dock', 'dash')}", flush=True)
     try:
         while True:
             time.sleep(3600)

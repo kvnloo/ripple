@@ -1,0 +1,23 @@
+name: ripple
+version: "0.1.0"
+manifest_version: 2
+kind: standalone
+description: "Ripple inside Hermes: a small widget beside the chat, several widgets split side by side, or the fullscreen canvas you talk to. One built canvas, also served as a web app and to Dash's stage."
+requires_hermes: ">=0.23.5"
+license: MIT
+author: Kevin Rajan (kvnloo)
+homepage: https://github.com/kvnloo/ripple
+provides_tools:
+  - ripple_open
+  - ripple_split
+  - ripple_close
+  - ripple_put
+provides_hooks:
+  - post_llm_call
+config_schema:
+  host: {type: str, default: "127.0.0.1", description: "Address the canvas server binds. A tailnet address (100.x) serves the web app to your other devices; give it tls_cert/tls_key (tailscale cert), WebCrypto needs https off loopback."}
+  port: {type: int, default: 43260, description: "Canvas server port."}
+  tls_cert: {type: str, default: "", description: "TLS certificate (e.g. from tailscale cert)."}
+  tls_key: {type: str, default: "", description: "TLS key."}
+  relay: {type: list, default: [], description: "Nostr relays (ws/wss) the panes signal through. Default: Trystero's public list."}
+  canvas_dir: {type: str, default: "", description: "Built canvas (canvas/dist). Default: the copy beside this plugin, else ../canvas/dist."}

@@ -166,8 +166,8 @@ connections; 4 rooms awaiting approval. Schemas: [`protocol.py`](protocol.py).
 ## Tests
 
 ```bash
-python3 -m venv /tmp/roomvenv && /tmp/roomvenv/bin/pip install -r room/bridge/tests/requirements.txt
-/tmp/roomvenv/bin/python -B -m pytest -c room/bridge/tests/pytest.ini room/bridge/tests
+uv run --no-project --with-requirements plugin/bridge/tests/requirements.txt \
+  python -B -m pytest -c plugin/bridge/tests/pytest.ini plugin/bridge/tests   # from the repo root
 ```
 
 `tests/test_hermes.py` runs against the Hermes installed on the machine, in a

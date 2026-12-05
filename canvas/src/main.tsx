@@ -1,7 +1,8 @@
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
-import { openRoom, optionsFromUrl } from "./ripple/boot";
+import { attachApps } from "./apps";
+import { openRoom, optionsFromUrl, type RoomBoot } from "./ripple/boot";
 import { Ripple } from "./ripple/Ripple";
 import { openServed, servedByReview } from "./ripple/served";
 
@@ -27,13 +28,18 @@ const mode = o.mode ?? "canvas";
 const fit = o.channel === "dash";
 const cull = cullParam === null ? null : cullParam === "1";
 
+// MCP App cards ride on the P2P session; only a canvas page served by its owner's `hermes ripple open` forwards calls
+const role = mode === "dock" || fit ? "dock" : "room";
+const withApps = async <B extends RoomBoot>(boot: B) => { boot.apps = await attachApps(boot, role); return boot; };
+
 const start = servedByReview()
-  ? openServed({ ...o, roomLink: undefined }).then((s) => {
+  ? openServed({ ...o, roomLink: undefined }).then(async (s) => {
+    await withApps(s.boot);
     createRoot(rootEl).render(
       <Ripple boot={s.boot} mode={mode} fit={fit} sequencer={s.sequencer} onRippleEvent={s.post} test={q.has("test")} cull={cull} />,
     );
   })
-  : openRoom(o).then((boot) => {
+  : openRoom(o).then(withApps).then((boot) => {
     // keep the invite secret in the fragment so a reload rejoins (the host stays the host)
     if (boot.session && !location.hash) history.replaceState(history.state, "", `${location.pathname}${location.search}#${boot.session.secret}`);
     createRoot(rootEl).render(<Ripple boot={boot} mode={mode} fit={fit} test={q.has("test")} cull={cull} />);

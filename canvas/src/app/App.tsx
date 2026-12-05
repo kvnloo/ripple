@@ -26,6 +26,7 @@ export type AppProps = {
   /** Ripple: "zoom into card" collapses the canvas back into the dock. */
   collapse?: (cardId?: string) => void;
   inviteLink?: string;
+  apps?: RoomCtx["apps"];
 };
 
 export function App(props: AppProps) {
@@ -46,7 +47,7 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
-function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink }: AppProps) {
+function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink, apps }: AppProps) {
   const [presences, setPresences] = useState<Presence[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const api = useRef<CanvasApi | null>(null);
@@ -77,13 +78,13 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
   }, []);
 
   const ctx: RoomCtx = useMemo(() => ({
-    room, transport, me, agent, presences, toast, eos, hidden, collapse, inviteLink,
+    room, transport, me, agent, presences, toast, eos, hidden, collapse, inviteLink, apps,
     setOpen: (id, o) => { if (o) open.current.add(id); else open.current.delete(id); pushPresence(); },
     focusCard: (id) => focusFn.current(id),
     registerFocus: (fn) => { focusFn.current = fn; },
     publish: (p) => { last.current = p; pushPresence(); },
     undo: (redo) => { if (redo) undoMgr.redo(); else undoMgr.undo(); },
-  }), [room, transport, me, agent, presences, toast, eos, pushPresence, undoMgr, hidden, collapse, inviteLink]);
+  }), [room, transport, me, agent, presences, toast, eos, pushPresence, undoMgr, hidden, collapse, inviteLink, apps]);
 
   // ---------------------------------------------------------------- echo / point-echo-patch
   const stageEcho = useCallback((heard: string, cardIds: string[], revs: Record<string, number>, intent: string, eosAt: number): Card | undefined => {
@@ -190,13 +191,13 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
     if (!test) return;
     (window as unknown as Record<string, unknown>).__room = {
       // __room.room is the same Room instance in dock and canvas (Ripple keeps one per page)
-      room, transport, me, agent, bridge: transport.bridge, ui, rf, api, eos,
+      room, transport, me, agent, bridge: transport.bridge, ui, rf, api, eos, apps: apps?.room,
       transcript: (text: string, final: boolean, ts = Date.now()) => {
         if (final) lastEos.current = ts;
         transport.bridge?.send({ v: 0, type: "transcript", speakerPeerId: me.peerId, isOwner: true, text, final, ts });
       },
     };
-  }, [test, room, transport, me, agent, rf, eos]);
+  }, [test, room, transport, me, agent, rf, eos, apps]);
 
   return (
     <Ctx.Provider value={ctx}>

@@ -5,6 +5,7 @@ import { EchoNode } from "./echo";
 import { PatchNode } from "./patch";
 import { VariantSetNode } from "./variants";
 import { VideoNode } from "./video";
+import { AppNode } from "../apps";
 
 /** One custom React Flow node per card type, plus "folded" and "patch" renderings. */
 export const nodeTypes: NodeTypes = {
@@ -12,4 +13,6 @@ export const nodeTypes: NodeTypes = {
   video: VideoNode, link: LinkNode, code: CodeNode, artifact: ArtifactNode, variant_set: VariantSetNode,
   receipt: ReceiptNode, poll: PollNode, decision: DecisionNode, echo: EchoNode,
   folded: FoldedNode, patch: PatchNode,
+  // MCP App cards (docs/APPS.md): kept in the room's `appCards`, written only through the host's v2 check
+  app: AppNode,
 } as NodeTypes;

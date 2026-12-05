@@ -5,6 +5,8 @@ import type { Author, Card, Meta, Presence } from "@kvnloo/ripple-sync/model";
 
 export type Toast = { id: number; text: string; kind?: "info" | "error" };
 
+import type { Apps } from "../apps";
+
 export type RoomCtx = {
   room: Room;
   transport: RoomTransport;
@@ -26,6 +28,8 @@ export type RoomCtx = {
   collapse?: (cardId?: string) => void;
   /** Invite link for this room (P2P transport only). */
   inviteLink?: string;
+  /** MCP App cards (P2P rooms): their room, and the sandbox origin when this page has one. */
+  apps?: Apps;
 };
 
 export const Ctx = createContext<RoomCtx | null>(null);

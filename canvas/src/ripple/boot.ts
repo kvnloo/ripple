@@ -19,6 +19,8 @@ import { MemoryHub } from "../model/memoryTransport";
 import { MockBridge } from "../model/mockBridge";
 import { ensureMeta, Room } from "../model/room";
 
+import type { Apps } from "../apps";
+
 export type TransportKind = "p2p" | "bc" | "mem";
 
 export type BootOptions = {
@@ -48,6 +50,8 @@ export type RoomBoot = {
   session?: RoomSession;
   /** `<page url>#<secret>`: the page URL (query kept, e.g. `?relay=`) plus the invite secret (CONTRACT §4). */
   inviteLink?: (pageUrl: string) => string;
+  /** MCP App cards (`../apps`), attached after the room opens. */
+  apps?: Apps;
 };
 
 const COLORS = ["#e5484d", "#30a46c", "#0090ff", "#f76b15", "#8e4ec6", "#12a594"];

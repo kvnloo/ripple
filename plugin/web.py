@@ -76,6 +76,7 @@ class CanvasHandler(_Base):
         site = self.server.site
         if path == "/ripple-config.json":
             body = json.dumps({"sandboxOrigin": site.sandbox_origin, "bridge": site.bridge_url,
+                               "machine": site.machine,
                                "relay": f"ws://{HOST}:{site.relay_port}/relay" if site.relay_port else None}).encode()
             return self._send(200, body, "application/json")
         root = site.canvas_dir.resolve()
@@ -134,9 +135,10 @@ SANDBOX_HTML = """<!doctype html>
 
 class Site:
     def __init__(self, canvas_dir: Path, sandbox_dir: Path, canvas_port: int, sandbox_port: int,
-                 bridge_url: str = "ws://127.0.0.1:8797/bridge", relay: bool = True):
+                 bridge_url: str = "ws://127.0.0.1:8797/bridge", relay: bool = True, machine: str = ""):
         if canvas_port and canvas_port == sandbox_port:
             raise ValueError("the sandbox must be a different origin: use two different ports")
+        self.machine = machine
         self.canvas_dir, self.sandbox_dir = Path(canvas_dir), Path(sandbox_dir)
         self.canvas_port, self.sandbox_port, self.bridge_url = canvas_port, sandbox_port, bridge_url
         self.relay_enabled = relay

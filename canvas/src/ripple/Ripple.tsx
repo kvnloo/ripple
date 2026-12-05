@@ -257,7 +257,7 @@ function Sized(props: RippleProps & { boot: RoomBoot }) {
     <div ref={root} className={`ripple ripple--${mode}${anim ? ` ripple--anim-${anim.dir}` : ""}${props.fit ? " ripple--fit" : ""}`} data-testid="ripple" data-mode={mode} data-anim={anim?.dir ?? ""}>
       <div ref={stage} className="ripple-stage" data-testid="ripple-stage" aria-hidden={hidden || undefined}>
         <RoomApp room={boot.room} transport={boot.transport} me={boot.me} agent={boot.agent} cull={props.cull ?? null} test={!!props.test}
-          hidden={hidden} collapse={(id) => void collapse(id)} inviteLink={boot.inviteLink?.(location.origin + location.pathname + location.search)} />
+          hidden={hidden} collapse={(id) => void collapse(id)} apps={boot.apps} inviteLink={boot.inviteLink?.(location.origin + location.pathname + location.search)} />
       </div>
       {showDock && (
         <div ref={dock} className="ripple-dock">

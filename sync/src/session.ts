@@ -213,7 +213,16 @@ export class RoomSession implements RoomTransport {
    * App cards and calls (docs/APPS.md §3): apply `fn` to a fork and send the delta to the host, which checks
    * the v2 rules with this tab's peer as the writer. The local doc changes only when the host accepts.
    */
-  async appCommit(fn: (doc: LoroDoc) => void): Promise<AgentVerdict> {
+  appCommit(fn: (doc: LoroDoc) => void): Promise<AgentVerdict> {
+    // One at a time: each write forks after the previous one landed, so `running` then `ok` stay causal
+    // (two forks of one version would tie in Loro's last-writer-wins and either could win).
+    const run = this.appChain.then(() => this.appCommitNow(fn))
+    this.appChain = run.catch(() => {})
+    return run
+  }
+  private appChain: Promise<unknown> = Promise.resolve()
+
+  private async appCommitNow(fn: (doc: LoroDoc) => void): Promise<AgentVerdict> {
     if (this.readOnly) return { ok: false, reason: 'host offline: room is read-only' }
     const fork = this.doc.fork()
     fn(fork)

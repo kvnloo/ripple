@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { openRoom, optionsFromUrl } from "./ripple/boot";
 import { Ripple } from "./ripple/Ripple";
 import { ask } from "./host/frame";
-import { hostedByHermes, linkHermes } from "./ripple/hermes";
+import { hermesAuthority, hostedByHermes, linkHermes } from "./ripple/hermes";
 import { channelOf, openServed, servedByReview } from "./ripple/served";
 import { TalkBar } from "./ripple/TalkBar";
 
@@ -31,7 +31,7 @@ const fit = o.channel === "dash";
 const cull = cullParam === null ? null : cullParam === "1";
 
 const start = servedByReview()
-  ? openServed({ ...o, roomLink: undefined, agent: hostedByHermes() ? "hermes" : undefined }).then((s) => {
+  ? openServed({ ...o, roomLink: undefined, ...(hostedByHermes() ? { agent: "hermes", authority: hermesAuthority() } : {}) }).then((s) => {
     const link = hostedByHermes() ? linkHermes(s.boot, channelOf(location.search)) : null;
     // A dock answered (declare or gate): an ephemeral Hermes widget closes itself.
     const post = link ? (e: Parameters<typeof s.post>[0]) => {

@@ -43,6 +43,8 @@ jobs:
           node-version: '26'
       - uses: oven-sh/setup-bun@v2
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      # dash-stage.spec.ts binds only loopback or a tailnet address; give it one.
+      - run: sudo ip addr add 100.100.7.7/32 dev lo
       - run: bun install --frozen-lockfile
       - run: npm ci
         working-directory: sync
@@ -54,6 +56,61 @@ jobs:
         working-directory: canvas
       - run: npx playwright test
         working-directory: canvas
+
+  plugin:
+    name: plugin + bridge (pytest)
+    runs-on: ubuntu-latest
+    env:
+      RIPPLE_EUI: ${{ github.workspace }}/ephemeral-ui
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: kvnloo/ephemeral-ui
+          path: ephemeral-ui
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - uses: astral-sh/setup-uv@v7
+      - run: npm ci
+        working-directory: apps-host
+      - run: >-
+          ESBUILD=$PWD/apps-host/node_modules/.bin/esbuild
+          uv run --no-project --with-requirements plugin/tests/requirements.txt
+          python -B -m pytest -c plugin/tests/pytest.ini plugin/tests
+      - run: >-
+          uv run --no-project --with-requirements plugin/bridge/tests/requirements.txt
+          python -B -m pytest -c plugin/bridge/tests/pytest.ini plugin/bridge/tests
+
+  apps-host:
+    name: apps-host (unit + e2e)
+    runs-on: ubuntu-latest
+    env:
+      RIPPLE_EUI: ${{ github.workspace }}/ephemeral-ui
+    defaults:
+      run:
+        working-directory: apps-host
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: kvnloo/ephemeral-ui
+          path: ephemeral-ui
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - run: npm ci
+      - run: npm run build:check
+      - run: npm test
+      - run: python -m venv ~/.venvs/ripple && ~/.venvs/ripple/bin/pip install -r ../plugin/tests/requirements.txt
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
   turn-worker:
     name: turn-worker (unit)

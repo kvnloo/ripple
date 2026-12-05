@@ -13,6 +13,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "build:plugin": "node build-plugin.mjs",
+    "build:plugin:check": "node build-plugin.mjs --check",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",

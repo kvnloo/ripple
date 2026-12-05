@@ -1,0 +1,131 @@
+[
+ {
+  "name": "nothing declared: restrictive defaults",
+  "meta": {},
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {}
+ },
+ {
+  "name": "not an object",
+  "meta": [
+   "https://evil.example"
+  ],
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {}
+ },
+ {
+  "name": "declared connect and resource domains",
+  "meta": {
+   "connectDomains": [
+    "https://api.example.com",
+    "wss://live.example.com"
+   ],
+   "resourceDomains": [
+    "https://cdn.example.com"
+   ]
+  },
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.example.com; style-src 'self' 'unsafe-inline' https://cdn.example.com; img-src 'self' data: https://cdn.example.com; font-src 'self' https://cdn.example.com; media-src 'self' data: https://cdn.example.com; connect-src https://api.example.com wss://live.example.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {
+   "connectDomains": [
+    "https://api.example.com",
+    "wss://live.example.com"
+   ],
+   "resourceDomains": [
+    "https://cdn.example.com"
+   ]
+  }
+ },
+ {
+  "name": "frame and base-uri domains",
+  "meta": {
+   "frameDomains": [
+    "https://www.youtube.com"
+   ],
+   "baseUriDomains": [
+    "https://cdn.example.com"
+   ]
+  },
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src 'none'; frame-src https://www.youtube.com; object-src 'none'; base-uri https://cdn.example.com; form-action 'none'",
+  "clean": {
+   "frameDomains": [
+    "https://www.youtube.com"
+   ],
+   "baseUriDomains": [
+    "https://cdn.example.com"
+   ]
+  }
+ },
+ {
+  "name": "injection attempts are dropped",
+  "meta": {
+   "connectDomains": [
+    "https://a.example; script-src *",
+    "*",
+    "'unsafe-eval'",
+    "data:",
+    "https://*",
+    "http://evil.example",
+    "https://ok.example:8443",
+    "javascript:alert(1)",
+    "https://x.example/path"
+   ]
+  },
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src https://ok.example:8443; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {
+   "connectDomains": [
+    "https://ok.example:8443"
+   ]
+  }
+ },
+ {
+  "name": "loopback http allowed, case folded, duplicates dropped",
+  "meta": {
+   "connectDomains": [
+    "http://127.0.0.1:8080",
+    "HTTPS://API.Example.com",
+    "https://api.example.com",
+    "http://localhost"
+   ]
+  },
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src http://127.0.0.1:8080 https://api.example.com http://localhost; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {
+   "connectDomains": [
+    "http://127.0.0.1:8080",
+    "https://api.example.com",
+    "http://localhost"
+   ]
+  }
+ },
+ {
+  "name": "wildcard subdomain",
+  "meta": {
+   "resourceDomains": [
+    "https://*.example.com"
+   ]
+  },
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline' https://*.example.com; style-src 'self' 'unsafe-inline' https://*.example.com; img-src 'self' data: https://*.example.com; font-src 'self' https://*.example.com; media-src 'self' data: https://*.example.com; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {
+   "resourceDomains": [
+    "https://*.example.com"
+   ]
+  }
+ },
+ {
+  "name": "frame-ancestors limited to the canvas",
+  "meta": {},
+  "frameAncestors": "http://127.0.0.1:8798 http://localhost:8798",
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors http://127.0.0.1:8798 http://localhost:8798",
+  "clean": {}
+ },
+ {
+  "name": "unknown keys ignored",
+  "meta": {
+   "scriptDomains": [
+    "https://evil.example"
+   ],
+   "connectDomains": "https://notalist.example"
+  },
+  "policy": "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'",
+  "clean": {}
+ }
+]

@@ -1,5 +1,5 @@
 /**
- * The Hermes plugin's room outlives the pane that hosted it (hermes-plugin/canvas_server.py's
+ * The Hermes plugin's room outlives the pane that hosted it (plugin/canvas_server.py's
  * host lease). Pane A hosts and gets an agent card; A's browser goes away; pane B, a fresh
  * browser with nothing in storage, takes over within the lease (15 s) plus one claim retry (5 s),
  * starts from A's last uploaded snapshot, and takes new agent cards.
@@ -11,8 +11,8 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const REPO = join(import.meta.dirname, "..", "..");
-const PLUGIN = join(REPO, "hermes-plugin");
-const PORT = 43481;
+const PLUGIN = join(REPO, "plugin");
+const PORT = 43482;
 const BASE = `http://127.0.0.1:${PORT}`;
 const TAKEOVER_MS = 15_000 + 5_000 + 10_000; // lease + claim retry + slack
 
@@ -28,7 +28,7 @@ function ripplePut(text: string) {
 spec = importlib.util.spec_from_file_location("ripple_plugin", sys.argv[1], submodule_search_locations=[])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 print(m.ripple_put({"text": sys.argv[2]}))`;
-  const r = spawnSync("python3", ["-c", code, join(PLUGIN, "__init__.py"), text], { env: { ...process.env, HERMES_HOME: home }, encoding: "utf8" });
+  const r = spawnSync("python3", ["-c", code, join(PLUGIN, "canvas_tools.py"), text], { env: { ...process.env, HERMES_HOME: home }, encoding: "utf8" });
   if (r.status !== 0) throw new Error(r.stderr);
   expect(JSON.parse(r.stdout)).toMatchObject({ ok: true });
 }

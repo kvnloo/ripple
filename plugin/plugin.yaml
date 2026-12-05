@@ -1,0 +1,57 @@
+name: ripple
+version: "0.2.0"
+manifest_version: 2
+kind: standalone
+description: "Ripple: a canvas you and your Hermes share. In Hermes Desktop it is a small widget beside the chat, several widgets split on one canvas, a fullscreen canvas you talk to, or a card inline in chat. The same canvas is a web app, and a multiplayer room with MCP Apps (Room bridge, owner consent, untrusted envelope)."
+requires_hermes: ">=0.23.5"
+license: MIT
+author: Kevin Rajan (kvnloo)
+homepage: https://github.com/kvnloo/ripple
+provides_tools:
+  - ripple_open
+  - ripple_split
+  - ripple_close
+  - ripple_put
+  - room_context
+  - room_propose_card
+  - room_propose_patch
+  - room_status
+  - room_echo
+  - room_request_run
+  - room_publish_artifact
+  - ripple_show
+  - ripple_apps
+  - ripple_request_call
+provides_hooks:
+  - post_llm_call
+  - pre_tool_call
+  - post_approval_response
+python_dependencies:
+  - "websockets>=13,<16"
+  - "jsonschema>=4.10,<5"
+  - "mcp>=1.20,<3"
+config_schema:
+  # The canvas: desktop panes, the web app, Dash's stage
+  host: {type: str, default: "127.0.0.1", description: "Address the canvas server binds. A tailnet address (100.x) serves the web app to your other devices; give it tls_cert/tls_key (tailscale cert), WebCrypto needs https off loopback."}
+  port: {type: int, default: 43260, description: "Canvas server port."}
+  tls_cert: {type: str, default: "", description: "TLS certificate (e.g. from tailscale cert)."}
+  tls_key: {type: str, default: "", description: "TLS key."}
+  relay: {type: list, default: [], description: "Nostr relays (ws/wss) the panes signal through. Default: Trystero's public list."}
+  canvas_dir: {type: str, default: "", description: "Built canvas directory. Default: canvas/ beside this plugin (committed build), else ../canvas/dist."}
+  # Rooms and MCP Apps
+  owner_only: {type: bool, default: false, description: "Required for the room and app tools: enable only on an authenticated owner-only Hermes profile."}
+  room_origins: {type: list, default: [], description: "Exact web origins of Room pages allowed to connect, e.g. https://room.example.com or http://127.0.0.1:8798 for hermes ripple open. Empty allows none."}
+  room_guard: {type: str, default: "approve", description: "After a session reads room data, tools that run code, change things or share to the room: approve (ask you), block, or off."}
+  room_guard_tools: {type: list, default: [], description: "Extra tool names the room guard also covers."}
+  room_artifact_roots: {type: list, default: [], description: "Extra absolute directories artifacts may be read from (besides the session directory and the plugin outbox)."}
+  room_machine_name: {type: str, default: "", description: "Machine label shown on artifacts (default: OS and architecture, not the hostname)."}
+  ripple_machine_name: {type: str, default: "", description: "Label on app cards: runs on <this>, e.g. Kevin's Studio (default: room_machine_name, else OS and architecture)."}
+  ripple_owner_name: {type: str, default: "", description: "Your name as app cards show it."}
+  ripple_shared_apps: {type: list, default: [], description: "Apps that may be shown in rooms. Entries: mcp:<server>, {app: mcp:<server>, auto_read_only: true, tools: [...]}, eui:<kind> or eui:*. Default: nothing is shared."}
+  ripple_local_servers: {type: dict, default: {}, description: "Local MCP servers for Ripple only (same shape as mcp_servers). Hermes's own mcp_servers are always listed."}
+  ripple_eui_path: {type: str, default: "", description: "Your ephemeral-ui checkout (as RIPPLE_EUI for bin/ripple-cards): its catalog lists the cards and its tools/export-cards.mjs renders them. Needs Node.js."}
+  ripple_catalog_path: {type: str, default: "", description: "Another ephemeral-ui catalog/catalog.json to list (default: the one in ripple_eui_path)."}
+  ripple_esbuild: {type: str, default: "", description: "esbuild binary for the kit's export tool, if the kit has no node_modules (as ESBUILD for bin/ripple-cards)."}
+  ripple_canvas_dir: {type: str, default: "", description: "Built canvas directory for hermes ripple open (default: the apps-host build next to this plugin)."}
+  ripple_canvas_port: {type: int, default: 8798, description: "Loopback port hermes ripple open serves the canvas on."}
+  ripple_sandbox_port: {type: int, default: 8799, description: "Loopback port of the app sandbox origin (must differ from the canvas port)."}

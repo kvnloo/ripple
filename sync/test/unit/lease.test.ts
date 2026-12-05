@@ -11,7 +11,7 @@ afterEach(async () => { await Promise.all(open.map((s) => s.leave().catch(() => 
 const cards = (s: RoomSession) => (s.doc.toJSON() as { cards?: Record<string, unknown> }).cards ?? {}
 const edit = (s: RoomSession, f: (d: LoroDoc) => void) => { f(s.doc); s.doc.commit() }
 
-/** hermes-plugin/canvas_server.py's Store lease, in memory, with a short lease. */
+/** plugin/canvas_server.py's Store lease, in memory, with a short lease. */
 function memoryAuthority(leaseMs: number) {
   let h = { hostPeerId: null as string | null, epoch: 0, leaseUntil: 0 }
   let snap: Uint8Array | null = null

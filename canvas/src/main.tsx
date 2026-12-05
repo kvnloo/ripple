@@ -3,7 +3,8 @@ import "./styles.css";
 import { createRoot } from "react-dom/client";
 import { openRoom, optionsFromUrl } from "./ripple/boot";
 import { Ripple } from "./ripple/Ripple";
-import { hermesAuthority, hostedByHermes, linkHermes, tellHost } from "./ripple/hermes";
+import { ask } from "./host/frame";
+import { hermesAuthority, hostedByHermes, linkHermes } from "./ripple/hermes";
 import { channelOf, openServed, servedByReview } from "./ripple/served";
 import { TalkBar } from "./ripple/TalkBar";
 
@@ -35,7 +36,7 @@ const start = servedByReview()
     // A dock answered (declare or gate): an ephemeral Hermes widget closes itself.
     const post = link ? (e: Parameters<typeof s.post>[0]) => {
       s.post(e);
-      if (e.event_type === "utterance" || e.event_type === "decision_pick") tellHost({ ripple: "resolved", kind: e.event_type });
+      if (e.event_type === "utterance" || e.event_type === "decision_pick") ask({ ripple: "resolved", kind: e.event_type });
     } : s.post;
     createRoot(rootEl).render(<>
       <Ripple boot={s.boot} mode={mode} fit={fit} focus={o.focus} sequencer={s.sequencer} onRippleEvent={post} test={q.has("test")} cull={cull} />

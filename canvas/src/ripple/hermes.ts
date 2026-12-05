@@ -1,5 +1,5 @@
 /**
- * Ripple hosted by the Hermes plugin (hermes-plugin/canvas_server.py marks the page
+ * Ripple hosted by the Hermes plugin (plugin/canvas_server.py marks the page
  * `<meta name="ripple-host" content="hermes">`). One room, any number of panes:
  *
  * - talk(text): the owner's typed or spoken turn. It lands on the canvas as the owner's text
@@ -12,11 +12,12 @@
  *   pane or a new host only places newer replies (a removed card is not brought back).
  * - host lease (`hermesAuthority`): the plugin's `/api/host/*` and `/api/snapshot` routes let any
  *   pane host the room, so it stays writable after the pane that created it closes.
- * - The framing desktop pane hears `{ripple: "close"}` (Esc) and `{ripple: "resolved"}` (a
- *   declare or gate from the dock), and closes an ephemeral widget.
+ * - The framing host (../host/protocol.ts) hears `{ripple: "close"}` (Esc) and
+ *   `{ripple: "resolved"}` (a declare or gate from the dock), and closes an ephemeral widget.
  */
 import type { HostAuthority, HostLease } from "@kvnloo/ripple-sync";
 import type { Card } from "@kvnloo/ripple-sync/model";
+import { ask, onHost } from "../host/frame";
 import { agentWrite } from "../model/agentWrite";
 import type { RoomBoot } from "./boot";
 
@@ -43,7 +44,7 @@ function nextRow(cards: ReadonlyMap<string, Card>): { x: number; y: number } {
   return { x: Number.isFinite(x) ? x : 0, y };
 }
 
-/** The plugin's host lease and snapshot store (hermes-plugin/canvas_server.py). Bearer token: web/auth.ts. */
+/** The plugin's host lease and snapshot store (plugin/canvas_server.py). Bearer token: web/auth.ts. */
 export function hermesAuthority(): HostAuthority {
   const lease = async (path: string, body: unknown): Promise<HostLease> => {
     const r = await fetch(path, { method: "POST", headers: write, body: JSON.stringify(body) });
@@ -72,17 +73,16 @@ export function hermesAuthority(): HostAuthority {
   };
 }
 
-/** Message the framing Hermes pane, if any (a browser tab or Dash has no parent). */
-export function tellHost(msg: { ripple: "close" | "resolved"; kind?: string }) {
-  if (window.parent !== window) window.parent.postMessage(msg, "*");
-}
-
 export type HermesLink = { talk(text: string): Promise<void>; stop(): void };
 
 export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
   const { room, transport, me, agent } = boot;
   let busy = false;
   const placed = () => room.meta().agentSeq ?? -1;
+  // A hidden pane (host said so: tab away, zone minimized) stops polling; any other open pane on
+  // the doc still places replies, and this one catches up from `agentSeq` when it shows again.
+  let hidden = false;
+  const offHost = onHost((m) => { if (m.ripple === "visible") { hidden = !m.on; if (m.on) void poll(); } });
   const place = async (r: Reply) => {
     const id = `te-hermes-${r.seq}`;
     if (!room.card(id)) {
@@ -97,7 +97,7 @@ export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
   };
   const poll = async () => {
     // Writing a reply needs a host; while there is none (a takeover in progress) replies wait.
-    if (busy || !agent || transport.readOnly) return;
+    if (busy || hidden || !agent || transport.readOnly) return;
     busy = true;
     try {
       const res = await fetch(`/api/agent?after=${placed()}`);
@@ -112,7 +112,7 @@ export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
   void poll();
   const timer = window.setInterval(() => void poll(), 1000);
 
-  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") tellHost({ ripple: "close" }); };
+  const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ask({ ripple: "close" }); };
   window.addEventListener("keydown", onKey);
 
   return {
@@ -122,6 +122,6 @@ export function linkHermes(boot: RoomBoot, channel: string): HermesLink {
       const r = await fetch("/api/turn", { method: "POST", headers: write, body: JSON.stringify({ id: turn, text, channel }) });
       if (!r.ok) throw new Error(`could not reach Hermes: HTTP ${r.status}`);
     },
-    stop() { window.clearInterval(timer); window.removeEventListener("keydown", onKey); },
+    stop() { window.clearInterval(timer); window.removeEventListener("keydown", onKey); offHost(); },
   };
 }

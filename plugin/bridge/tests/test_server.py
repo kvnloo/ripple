@@ -1,5 +1,7 @@
 """Who may talk to the bridge: loopback bind, Origin, Host, path, consent and the per-tab token."""
+import os
 import socket
+import subprocess
 import threading
 import time
 
@@ -23,11 +25,19 @@ def test_refuses_any_other_bind(host):
         BridgeServer(RoomHub(), [ORIGIN], host=host)
 
 
+def _listening_addresses(port):
+    """Local addresses with a TCP socket in LISTEN on ``port``: /proc on Linux, lsof elsewhere (macOS)."""
+    if os.path.exists("/proc/net/tcp"):
+        sockets = [line.split() for line in open("/proc/net/tcp").read().splitlines()[1:]]
+        return {socket.inet_ntoa(bytes.fromhex(s[1].split(":")[0])[::-1]) for s in sockets
+                if s[3] == "0A" and int(s[1].split(":")[1], 16) == port}
+    out = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-a", "-p", str(os.getpid()), "-Fn"],
+                         capture_output=True, text=True).stdout
+    return {line[1:].rsplit(":", 1)[0] for line in out.splitlines() if line.startswith("n")}
+
+
 def test_listens_on_loopback_only(service):
-    sockets = [line.split() for line in open("/proc/net/tcp").read().splitlines()[1:]]
-    listening = {s[1].split(":")[0] for s in sockets
-                 if s[3] == "0A" and int(s[1].split(":")[1], 16) == service.server.port}
-    assert listening == {"0100007F"}
+    assert _listening_addresses(service.server.port) == {"127.0.0.1"}
 
 
 @pytest.mark.parametrize("origins", [[], ["*"], ["null"], ["https://*.example.com"], ["http://room.example.com"],

@@ -37,6 +37,8 @@ export type BootOptions = {
   turnUrl?: string;
   /** Pair a stand-in for the owner's Hermes (`?bridge=mock`). */
   bridge?: "mock";
+  /** Register this tab's own Hermes as the room's agent (the Hermes plugin's server: replies land as its cards). */
+  agent?: "hermes";
   title?: string;
 };
 
@@ -86,12 +88,14 @@ export async function openRoom(o: BootOptions = {}): Promise<RoomBoot> {
   const me = { peerId: session.peerId, kind: "human" as const, name, color: opts.color };
   let agent: Author | undefined;
   let bridge: MockBridge | undefined;
-  if (o.bridge === "mock") {
+  if (o.bridge === "mock" || o.agent === "hermes") {
     const aid = await loadOrCreateAgentIdentity(store, identity, "hermes");
     session.agent(aid);
     agent = { peerId: aid.peerId, kind: "agent", ownerPeerId: session.peerId, name: `${name}'s Hermes` };
-    bridge = new MockBridge({ peerId: aid.peerId, name: agent.name });
-    session.bridge = bridge;
+    if (o.bridge === "mock") {
+      bridge = new MockBridge({ peerId: aid.peerId, name: agent.name });
+      session.bridge = bridge;
+    }
   }
   const room = new Room(session.getDoc());
   if (session.isHost) ensureMeta(room, me, { phase: "diverge", title: o.title ?? "Room" });
@@ -120,7 +124,7 @@ async function openLocal(kind: "bc" | "mem", o: BootOptions): Promise<RoomBoot> 
  * Options from a page URL (`?t=&room=&name=&peer=&relay=&turn=&bridge=&title=`, invite secret in the fragment).
  * Size: `?mode=dock|canvas`; without it, `?channel=dash` (added by Dash's `forDash`) starts docked.
  */
-export function optionsFromUrl(loc: Location = location): BootOptions & { mode?: "dock" | "canvas"; channel: "dash" | "desktop" } {
+export function optionsFromUrl(loc: Location = location): BootOptions & { mode?: "dock" | "canvas"; channel: "dash" | "desktop"; focus?: string } {
   const q = new URLSearchParams(loc.search);
   const t = q.get("t");
   const relay = q.getAll("relay").filter(Boolean);
@@ -136,5 +140,6 @@ export function optionsFromUrl(loc: Location = location): BootOptions & { mode?:
     title: q.get("title") ?? undefined,
     mode: q.get("mode") === "dock" ? "dock" : q.get("mode") === "canvas" ? "canvas" : q.get("channel") === "dash" ? "dock" : undefined,
     channel: q.get("channel") === "dash" ? "dash" : "desktop",
+    focus: q.get("focus") ?? undefined,
   };
 }

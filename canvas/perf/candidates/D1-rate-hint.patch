@@ -1,0 +1,42 @@
+diff --git i/canvas/src/desk/Desk.tsx w/canvas/src/desk/Desk.tsx
+index f7c5ceb..6d19667 100644
+--- i/canvas/src/desk/Desk.tsx
++++ w/canvas/src/desk/Desk.tsx
+@@ -9,6 +9,7 @@ import type { Pyramid } from "./pyramid";
+ import type { Store } from "./store";
+ import { WindowBody } from "./windows";
+ import { DemoBus, DemoStrip } from "./demo";
++import { MOVING_MS, rateHint } from "./rate";
+ import "./desk.css";
+ 
+ /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
+@@ -97,6 +98,20 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
+     });
+     ro.observe(el);
+     let raf = 0;
++    let lastMove = -Infinity;
++    const sent = new WeakMap<HTMLIFrameElement, string>();
++    // tell each web page how fast it may run: posted on change, and once a second
++    const hintRates = (root: HTMLElement, moving: boolean, now: number) => {
++      for (const art of root.querySelectorAll<HTMLElement>("article[data-kind='web']")) {
++        const f = art.querySelector("iframe");
++        if (!f?.contentWindow) continue;
++        const fps = rateHint(art.classList.contains("is-focus"), moving);
++        const key = `${fps}:${Math.floor(now / 1000)}`; // re-sent each second: a reloaded page missed the last post
++        if (sent.get(f) === key) continue;
++        sent.set(f, key);
++        f.contentWindow.postMessage({ ripple: "rate", fps }, "*");
++      }
++    };
+     const frame = (now: number) => {
+       raf = requestAnimationFrame(frame);
+       const t = tween.current;
+@@ -108,6 +123,8 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
+         if (k >= 1) { cam.current = t.to; tween.current = null; boardRef.current = { ...boardRef.current, camera: t.to }; persist(); }
+         dirty.current = true;
+       }
++      if (dirty.current) lastMove = now;
++      hintRates(el, now - lastMove < MOVING_MS, now);
+       if (!dirty.current) return;
+       dirty.current = false;
+       const c = cam.current, v = vp.current, dpr = Math.min(2, window.devicePixelRatio || 1);

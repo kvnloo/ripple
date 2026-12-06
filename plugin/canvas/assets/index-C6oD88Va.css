@@ -1026,3 +1026,7 @@ kbd { font: 11px var(--mono); padding: 1px 6px; border: 1px solid var(--line); b
 .ripple-chip { border-color: var(--line); }
 .ripple-chip.on, .ripple-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .ripple-strip + .ripple-fl, .ripple-fl { color: var(--text); }
+.app:has(.empty-board) .react-flow__minimap, .app:has(.empty-board) .resume-chip { display: none; }
+.toolrail button { width: 40px; height: 40px; }
+.topbar { flex-wrap: nowrap; min-height: 52px; }
+@media (max-width: 1100px) { .topbar { flex-wrap: wrap; } }

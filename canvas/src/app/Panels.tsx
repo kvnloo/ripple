@@ -107,7 +107,7 @@ export function AgentTray() {
           <h3>Agent Tray</h3>
           <button type="button" className="tray-close" data-testid="tray-close" aria-label="Close Agent Tray" onClick={closeTray}>✕</button>
         </div>
-        {(meta.phase ?? "diverge") === "diverge" && <p className="hint">Ghosts stay off the board until Drop.</p>}
+        {(meta.phase ?? "diverge") === "diverge" && <p className="hint">Agents draft here as ghost cards. Review them, then Drop to place them on the board.</p>}
         {runs.map((r) => (
           <div key={r.id} className="run-request">Run request: {r.summary} (~{r.estSec}s) <small>approve on your phone / Hermes</small>
             <button onClick={() => ui.set((s) => ({ runRequests: s.runRequests.filter((x) => x.id !== r.id) }))}>dismiss</button></div>

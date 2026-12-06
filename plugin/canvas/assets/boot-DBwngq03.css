@@ -99,3 +99,4 @@ html, body, #root { height: 100%; margin: 0; }
   .dk-telemetry { margin-left: 0; width: 100%; }
   .dk-tools { margin-left: 0; }
 }
+.dk-menu:not([open]) > div { display: none; }

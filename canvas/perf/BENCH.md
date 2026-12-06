@@ -58,6 +58,7 @@ Findings:
   is slow in most launches, for both game rounds. **Round 2 did not fix it** (speed 5: 3 of 3 slow). Chromium never shows it.
 - It is the combination: one game alone in WebKit at DPR 2 is 60 fps (`perf/solo.mjs`, 6 of 6 launches p95 19 ms), and the `kinds` board at DPR 2 is 60 fps
   (4 of 4). Three game iframes under the desk's transformed world layer trigger it.
+- Late control (r2 s5, DPR 2, 3 launches each): overview fit (tiny iframes) 19/19/135 ms, workspace fit 107/19/19 ms. The slow mode also hits the tiny-iframe layout, so it is per-launch, not caused by iframe size or pan target. One-iframe isolation was not completed (the one-window board failed to load).
 - Not yet explained. Ruled out by A/B below: per-window layers, the world's `will-change`, the desk-to-game rate hint.
 - Caveat: Playwright WebKit is the Safari engine in a test window, not Safari. A real Safari check is still owed.
 

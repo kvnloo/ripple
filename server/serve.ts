@@ -98,6 +98,40 @@ for (const r of RELAYS)
     console.error(`--relay must be a ws:// or wss:// URL: ${r}`);
     process.exit(2);
   }
+/**
+ * Desk assets: `--assets name=/abs/dir` (repeatable) serves a directory read-only at `/tiles/<name>/…` behind the
+ * review token (DZI pyramids, posters, video; GET with Range). Boards: `<session>/data/boards/<id>.json`.
+ */
+const ASSETS = new Map<string, string>();
+args.forEach((a, i) => {
+  if (args[i - 1] !== '--assets') return;
+  const m = /^([a-z0-9-]{1,32})=(\/.+)$/.exec(a);
+  if (!m || !existsSync(m[2]!)) {
+    console.error(`--assets name=/abs/dir (existing dir): ${a}`);
+    process.exit(2);
+  }
+  ASSETS.set(m[1]!, resolve(m[2]!));
+});
+const BOARDS = join(DATA, 'boards');
+mkdirSync(BOARDS, { recursive: true });
+const BOARD_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const MAX_BOARD = 1 << 20;
+
+/** Static file with Range support (video seeks) and a long cache: tiles never change under a name. */
+async function serveAsset(req: Request, base: string, rel: string): Promise<Response> {
+  const p = normalize(join(base, rel));
+  if (!p.startsWith(base + '/') || /\/\./.test(p.slice(base.length)) || !existsSync(p) || !statSync(p).isFile()) return new Response('not found', { status: 404 });
+  const f = Bun.file(p);
+  const headers: Record<string, string> = { 'content-type': ct(p), 'cache-control': 'private, max-age=86400', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '');
+  if (!range || (!range[1] && !range[2])) return new Response(f, { headers });
+  const size = f.size;
+  const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+  const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+  return new Response(f.slice(start, end + 1), { status: 206, headers: { ...headers, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } });
+}
+
 /** The session's room: an invite secret (32 bytes, base64url), first registered wins; 0600, survives restarts. */
 const ROOM_FILE = join(SESSION, '.room');
 const isSecret = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{43}$/.test(v);
@@ -212,7 +246,7 @@ function transcribe(path: string): Promise<Record<string, unknown>> {
 
 // ---------- http ----------
 const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-const CT: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
+const CT: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.dzi': 'application/xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.pdf': 'application/pdf', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.md': 'text/plain; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 const ct = (p: string) => CT[p.slice(p.lastIndexOf('.'))] ?? 'application/octet-stream';
 
 function serveFile(base: string, rel: string): Response {
@@ -238,7 +272,7 @@ async function handle(req: Request): Promise<Response> {
   if (g) return g;
   const path = url.pathname;
   const size = url.searchParams.get('mode');
-  if (path === '/' && (size === 'dock' || size === 'canvas')) return serveCanvasShell();
+  if (path === '/' && (size === 'dock' || size === 'canvas' || size === 'desk')) return serveCanvasShell();
   if (path === '/' || path === '/index.html') return serveFile(join(ROOT, 'web'), 'index.html');
   if (path.startsWith('/assets/')) return serveFile(join(CANVAS, 'assets'), path.slice(8));
   if (path.startsWith('/dist/')) return serveFile(join(ROOT, 'web', 'dist'), path.slice(6));
@@ -254,6 +288,36 @@ async function handle(req: Request): Promise<Response> {
   if (!authed(req, url)) return json({ error: 'token' }, 401);
   if (path === '/manifest.json') return serveFile(SESSION, 'manifest.json');
   if (path.startsWith('/media/')) return serveFile(join(SESSION, 'media'), decodeURIComponent(path.slice(7)));
+  if (path.startsWith('/tiles/') && (req.method === 'GET' || req.method === 'HEAD')) {
+    const [name, ...rest] = decodeURIComponent(path.slice(7)).split('/');
+    const base = ASSETS.get(name ?? '');
+    return base ? serveAsset(req, base, rest.join('/')) : new Response('not found', { status: 404 });
+  }
+  if (path === '/api/boards' && req.method === 'GET') {
+    const list = readdirSync(BOARDS).filter((f) => f.endsWith('.json') && BOARD_ID.test(f.slice(0, -5))).map((f) => {
+      try { return { id: f.slice(0, -5), name: String(JSON.parse(readFileSync(join(BOARDS, f), 'utf8')).name ?? f) }; } catch { return { id: f.slice(0, -5), name: f }; }
+    });
+    return json(list);
+  }
+  const boardM = /^\/api\/boards\/([^/]+)$/.exec(path);
+  if (boardM) {
+    const id = decodeURIComponent(boardM[1]!);
+    if (!BOARD_ID.test(id)) return json({ error: 'board id' }, 400);
+    const file = join(BOARDS, `${id}.json`);
+    if (req.method === 'GET') return existsSync(file) ? new Response(Bun.file(file), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ error: 'no such board' }, 404);
+    if (req.method === 'PUT') {
+      const text = await req.text();
+      if (text.length > MAX_BOARD) return json({ error: 'board too large' }, 413);
+      let b: { v?: unknown; id?: unknown };
+      try { b = JSON.parse(text); } catch { return json({ error: 'not JSON' }, 400); }
+      if (b.v !== 1 || b.id !== id) return json({ error: 'board v1 with the same id required' }, 400);
+      const tmp = join(BOARDS, `.${id}.${process.pid}.tmp`);
+      writeFileSync(tmp, text);
+      renameSync(tmp, file);
+      return json({ saved: id, bytes: text.length });
+    }
+    if (req.method === 'DELETE') return (rmSync(file, { force: true }), json({ removed: id }));
+  }
   if (path === '/api/status')
     return json({ whisper: { ready: workerReady, info: workerInfo, disabled: NO_WHISPER }, bridge: bridgeStatus(), session: SESSION, port: PORT, host: HOST, token: !!TOKEN });
   if (path === '/api/events' && req.method === 'GET') {
@@ -361,6 +425,11 @@ if (TOKEN) {
   writeFileSync(join(SESSION, 'DASH-LINK.txt'), `${link}\ndash://stage?url=${encodeURIComponent(link)}\n`, { mode: 0o600 });
   // The canvas, docked and full size: same server, same token, path `/` so Dash's STAGE_RE matches.
   // Plain http on the tailnet is not a secure context, so the canvas could not open its room there.
+  // The spatial desk: one link per saved board (private: the token is the key).
+  if (SCHEME === 'https') {
+    const boards = readdirSync(BOARDS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
+    writeFileSync(join(SESSION, 'DESK-LINKS.txt'), [...new Set(['dirt-to-ai', ...boards])].map((b) => `${b}  ${ORIGIN}/?mode=desk&board=${b}#t=${TOKEN}`).join('\n') + '\n', { mode: 0o600 });
+  }
   for (const [file, m] of [['DASH-DOCK.txt', 'dock'], ['DASH-CANVAS.txt', 'canvas']] as const) {
     const l = `${ORIGIN}/?mode=${m}#t=${TOKEN}`;
     if (SCHEME === 'https') writeFileSync(join(SESSION, file), `${l}\ndash://stage?url=${encodeURIComponent(l)}\n`, { mode: 0o600 });

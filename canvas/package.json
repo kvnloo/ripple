@@ -21,6 +21,7 @@
     "test:perf": "playwright test --config playwright.perf.config.ts"
   },
   "dependencies": {
+    "@kvnloo/canvas-wm": "github:kvnloo/canvas-wm#5eabbbde945437b69c003e0d2169f635cecbacfb",
     "@kvnloo/ripple-sync": "file:../sync",
     "@xyflow/react": "^13.0.3",
     "loro-crdt": "^1.20.0",

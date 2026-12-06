@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-DmLFX_LQ.js","assets/protocol-CxI9IX4R.js","assets/index-BRzXoqWU.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-DuAcssY7.js","assets/protocol-CxI9IX4R.js","assets/index-CJow-S99.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-BRzXoqWU.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-CJow-S99.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1767,7 +1767,7 @@ function Code({ text, lang }) {
 }
 var langOf = (src = "", given) => typeof given === "string" && given ? given : (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1] ?? "txt").toLowerCase();
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-DmLFX_LQ.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-DuAcssY7.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and

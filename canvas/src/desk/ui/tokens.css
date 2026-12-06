@@ -22,6 +22,8 @@
   --dk-ease-io: cubic-bezier(.65, 0, .35, 1);      /* the desk is driving: travel between places */
   --dk-dur-breath: 4800ms; --dk-hint-hold: 6400ms; --dk-delay-ui: 200ms; --dk-delay-win: 120ms; --dk-stagger: 70ms;
   --dk-scale-in: .985; --dk-glow-lo: 10px; --dk-glow-hi: 24px; --dk-orb-hi: #fff;
+  --dk-dur-pulse: 900ms; --dk-pop-y: 6px; --dk-pop-scale: .97; --dk-sheet-y: 40px; --dk-scrim: rgba(0, 0, 0, .46);
+  --dk-glow-dot: 12px; --dk-fade-op: .9;
   --dk-hit: 44px;                                    /* minimum touch target */
   --dk-safe-b: env(safe-area-inset-bottom, 0px);
   --dk-safe-t: env(safe-area-inset-top, 0px);

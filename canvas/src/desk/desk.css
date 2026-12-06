@@ -81,14 +81,16 @@ html, body, #root { height: 100%; margin: 0; }
 .dk-hint { position: absolute; bottom: calc(100% + var(--dk-s2)); left: 0; right: 0; margin: 0 auto; width: max-content; max-width: 100%; box-sizing: border-box; padding: var(--dk-s2) var(--dk-s4); border-radius: 999px; border: 1px solid var(--dk-hairline-strong); background: var(--dk-surface-solid); color: var(--dk-ink); box-shadow: var(--dk-e2); font: 500 var(--dk-fs-2)/1.2 var(--dk-font-body); animation: dk-rise var(--dk-dur-slow) var(--dk-ease-out) both, dk-fade var(--dk-dur-slow) var(--dk-ease-out) var(--dk-hint-hold) forwards; }
 @keyframes dk-rise { from { opacity: 0; transform: translateY(var(--dk-rise)); } to { opacity: 1; transform: none; } }
 @keyframes dk-fade { to { opacity: 0; transform: translateY(var(--dk-rise)); } }
-.dk-dock, .dk-pager { display: flex; align-items: center; gap: var(--dk-s2); padding: var(--dk-s2); border: 1px solid var(--dk-hairline); border-radius: var(--dk-r3); background: var(--dk-surface); -webkit-backdrop-filter: var(--dk-glass); backdrop-filter: var(--dk-glass); box-shadow: var(--dk-e3); animation: dk-rise var(--dk-dur-slow) var(--dk-ease-out) var(--dk-delay-ui) both; max-width: 100%; box-sizing: border-box; }
+.dk-dock, .dk-pager { --dk-bar-bg: var(--dk-surface); --dk-bar-glass: var(--dk-glass); }
+.dk-pager { --dk-bar-bg: var(--dk-surface-solid); --dk-bar-glass: none; }
+.dk-dock, .dk-pager { display: flex; align-items: center; gap: var(--dk-s2); padding: var(--dk-s2); border: 1px solid var(--dk-hairline); border-radius: var(--dk-r3); background: var(--dk-bar-bg); -webkit-backdrop-filter: var(--dk-bar-glass); backdrop-filter: var(--dk-bar-glass); box-shadow: var(--dk-e3); animation: dk-rise var(--dk-dur-slow) var(--dk-ease-out) var(--dk-delay-ui) both; max-width: 100%; box-sizing: border-box; }
 .dk-dock-wide { display: flex; gap: var(--dk-s2); } .dk-dock-more { display: none; }
-.dk-pager { width: 100%; touch-action: pan-y; background: var(--dk-surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dk-pager { width: 100%; touch-action: pan-y; }
 .dk-pager-mid { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 6px; }
 .dk-pager-mid b { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: var(--dk-display-w) var(--dk-fs-5)/1 var(--dk-font-display); letter-spacing: var(--dk-display-track); }
 .dk-pager-mid span { display: flex; gap: 6px; }
-.dk-pager-mid i { width: 6px; height: 6px; border-radius: 50%; background: var(--dk-ink-3); transition: width var(--dk-dur-med) var(--dk-ease-out), background var(--dk-dur-med) var(--dk-ease-out); }
-.dk-pager-mid i.is-on { width: 18px; border-radius: 3px; background: var(--dk-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--dk-accent) 60%, transparent); }
+.dk-pager-mid i { width: 6px; height: 6px; border-radius: 50%; background: var(--dk-ink-3); }
+.dk-pager-mid i.is-on { width: 18px; border-radius: 3px; background: var(--dk-accent); box-shadow: 0 0 var(--dk-glow-dot) color-mix(in srgb, var(--dk-accent) 60%, transparent); }
 .dk-pager-mid i { transition: width var(--dk-dur-med) var(--dk-ease-out), background var(--dk-dur-med) var(--dk-ease-out), box-shadow var(--dk-dur-med) var(--dk-ease-out), border-radius var(--dk-dur-med) var(--dk-ease-out); }
 /* a floor under the phone controls: whatever the canvas holds never shows in the gap around them */
 @media (max-width: 700px) { .dk-bottom::before { content: ""; position: absolute; z-index: -1; left: calc(var(--dk-s2) * -1); right: calc(var(--dk-s2) * -1); top: var(--dk-s2); bottom: calc((var(--dk-s2) + var(--dk-safe-b)) * -1); background: linear-gradient(to bottom, transparent, var(--dk-bg) 30%); pointer-events: none; } }
@@ -115,4 +117,4 @@ html, body, #root { height: 100%; margin: 0; }
 @media (prefers-reduced-motion: reduce) { .dk-win, .dk-top, .dk-dock, .dk-pager, .dk-orb { animation: none; } .dk-hint { animation: dk-fade 1ms linear var(--dk-hint-hold) forwards; } }
 
 /* a soft floor on game windows: content that scrolls inside the frame fades out instead of being cut */
-.dk-win-body:has(> iframe)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--dk-s5); pointer-events: none; background: linear-gradient(to bottom, transparent, var(--dk-win)); opacity: .9; }
+.dk-win-body:has(> iframe)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--dk-s5); pointer-events: none; background: linear-gradient(to bottom, transparent, var(--dk-win)); opacity: var(--dk-fade-op); }

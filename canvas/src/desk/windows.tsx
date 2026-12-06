@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Win } from "@kvnloo/canvas-wm";
 import { withT } from "@ripple/web/auth";
 import type { DemoBus } from "./demo";
@@ -27,7 +27,7 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
       return <audio src={src} controls preload="none" />;
     case "pdf":
     case "web":
-      return <iframe ref={p.demo ? (el) => bus.register(win.id, el) : undefined} src={src} title={win.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" data-testid={`frame-${win.id}`} />;
+      return <Frame win={win} src={src} bus={p.demo ? bus : undefined} />;
     case "glb":
       return <Suspense fallback={<div className="dk-note">loading 3D…</div>}><GlbView src={src} title={win.title} spin={typeof p.spin === "number" ? p.spin : undefined} /></Suspense>;
     case "code":
@@ -57,4 +57,10 @@ function TextBody({ src, text, render }: { src?: string; text?: string; render: 
     return () => { live = false; };
   }, [src, text]);
   return <>{render(text ?? body)}</>;
+}
+
+/** A stable ref callback: an inline one would unregister and re-register the frame on every render of the desk. */
+function Frame({ win, src, bus }: { win: Win; src?: string; bus?: DemoBus }) {
+  const ref = useCallback((el: HTMLIFrameElement | null) => { if (bus) bus.register(win.id, el); }, [bus, win.id]);
+  return <iframe ref={ref} src={src} title={win.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" data-testid={`frame-${win.id}`} />;
 }

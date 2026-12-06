@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BMKEpSdh.js","assets/protocol-CxI9IX4R.js","assets/index-8zq3Ma_c.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-OeolDeY7.js","assets/protocol-CxI9IX4R.js","assets/index-CsLY5KAe.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-8zq3Ma_c.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-CsLY5KAe.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1417,7 +1417,7 @@ function Code({ text, lang }) {
 }
 var langOf = (src = "", given) => typeof given === "string" && given ? given : (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1] ?? "txt").toLowerCase();
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BMKEpSdh.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-OeolDeY7.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -1456,13 +1456,10 @@ function WindowBody({ win, src, bus }) {
 			preload: "none"
 		});
 		case "pdf":
-		case "web": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("iframe", {
-			ref: p.demo ? (el) => bus.register(win.id, el) : void 0,
+		case "web": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Frame, {
+			win,
 			src,
-			title: win.title,
-			loading: "lazy",
-			sandbox: "allow-scripts allow-same-origin allow-popups",
-			"data-testid": `frame-${win.id}`
+			bus: p.demo ? bus : void 0
 		});
 		case "glb": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Suspense, {
 			fallback: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -1537,6 +1534,20 @@ function TextBody({ src, text, render }) {
 		};
 	}, [src, text]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: render(text ?? body) });
+}
+/** A stable ref callback: an inline one would unregister and re-register the frame on every render of the desk. */
+function Frame({ win, src, bus }) {
+	const ref = (0, import_react.useCallback)((el) => {
+		if (bus) bus.register(win.id, el);
+	}, [bus, win.id]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("iframe", {
+		ref,
+		src,
+		title: win.title,
+		loading: "lazy",
+		sandbox: "allow-scripts allow-same-origin allow-popups",
+		"data-testid": `frame-${win.id}`
+	});
 }
 // src/desk/demo.tsx
 /**
@@ -1619,89 +1630,341 @@ var DemoBus = class {
 };
 var useDemo = (bus) => (0, import_react.useSyncExternalStore)(bus.subscribe, bus.getSnapshot);
 var fmt = (n) => n === void 0 ? "–" : n >= 1e6 ? n.toExponential(1) : Math.round(n).toLocaleString();
-/** The synced Demo Control Strip: review workspaces show it whenever their windows include live demos. */
-function DemoStrip({ bus, ids, titles }) {
+// src/desk/ui/kit.tsx
+function Button({ tone = "quiet", width, on, icon, children, ...p }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+		type: "button",
+		...p,
+		className: `ku-btn ku-${tone}${on ? " is-on" : ""}${p.className ? " " + p.className : ""}`,
+		style: width ? {
+			width,
+			...p.style
+		} : p.style,
+		children: [icon && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "ku-ico",
+			"aria-hidden": true,
+			children: icon
+		}), children !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "ku-lab",
+			children
+		})]
+	});
+}
+function IconButton({ label, children, on, ...p }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+		type: "button",
+		"aria-label": label,
+		title: label,
+		...p,
+		className: `ku-btn ku-quiet ku-icon${on ? " is-on" : ""}${p.className ? " " + p.className : ""}`,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "ku-ico",
+			"aria-hidden": true,
+			children
+		})
+	});
+}
+function Segmented({ value, options, onChange, label, testid, fit }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+		className: `ku-seg${fit ? " is-fit" : ""}`,
+		role: "group",
+		"aria-label": label,
+		"data-testid": testid,
+		children: options.map((o) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			type: "button",
+			className: o.id === value ? "is-on" : "",
+			"aria-pressed": o.id === value,
+			"data-testid": o.testid,
+			onClick: () => onChange(o.id),
+			children: o.label
+		}, String(o.id)))
+	});
+}
+/** A designed menu: replaces the native <select>. Opens up or down, closes on outside press / Escape / choice. */
+function Menu({ label, trigger, items, onPick, dir = "down", align = "start", testid, width, head, bare }) {
+	const [open, setOpen] = (0, import_react.useState)(false);
+	const root = (0, import_react.useRef)(null);
+	const id = (0, import_react.useId)();
+	(0, import_react.useEffect)(() => {
+		if (!open) return;
+		const away = (e) => {
+			if (!root.current?.contains(e.target)) setOpen(false);
+		};
+		const key = (e) => {
+			if (e.key === "Escape") setOpen(false);
+		};
+		window.addEventListener("pointerdown", away, true);
+		window.addEventListener("keydown", key);
+		return () => {
+			window.removeEventListener("pointerdown", away, true);
+			window.removeEventListener("keydown", key);
+		};
+	}, [open]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: "ku-menu",
+		ref: root,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			className: `ku-btn ku-quiet ku-trigger${open ? " is-on" : ""}`,
+			"aria-haspopup": "menu",
+			"aria-expanded": open,
+			"aria-controls": id,
+			"aria-label": label,
+			"data-testid": testid,
+			style: width ? { width } : void 0,
+			onClick: () => setOpen((o) => !o),
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "ku-lab",
+				children: trigger
+			}), !bare && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "ku-caret",
+				"aria-hidden": true
+			})]
+		}), open && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			id,
+			role: "menu",
+			className: `ku-pop ku-${dir} ku-al-${align}`,
+			"data-chrome": true,
+			children: [head && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "ku-pop-head",
+				children: head
+			}), items.map((it) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				role: "menuitem",
+				disabled: it.disabled,
+				className: it.active ? "is-on" : "",
+				"data-testid": testid ? `${testid}-${it.id}` : void 0,
+				onClick: () => {
+					setOpen(false);
+					onPick(it.id);
+				},
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: it.label }), it.hint !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: it.hint })]
+			}, String(it.id)))]
+		})]
+	});
+}
+/** Save state: a fixed-width pill whose dot carries the meaning (still / pulsing / red). */
+function StatusPill({ state, testid }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: "ku-status",
+		"data-state": state,
+		"data-testid": testid,
+		role: "status",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { "aria-hidden": true }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: state === "saved" ? "Saved" : state === "saving" ? "Saving" : "Not saved" })]
+	});
+}
+var Kbd = ({ children }) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("kbd", {
+	className: "ku-kbd",
+	children
+});
+function Chip({ children, tone, testid }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+		className: `ku-chip${tone ? " is-" + tone : ""}`,
+		"data-testid": testid,
+		children
+	});
+}
+/** A modal-ish panel: a centred card on desktop, a bottom sheet on phones. Fades/rises in, and out. */
+function Sheet({ open, onClose, title, children }) {
+	const [mounted, setMounted] = (0, import_react.useState)(open);
+	const [shown, setShown] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		if (open) {
+			setMounted(true);
+			const r = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+			return () => cancelAnimationFrame(r);
+		}
+		setShown(false);
+		const t = window.setTimeout(() => setMounted(false), 300);
+		return () => window.clearTimeout(t);
+	}, [open]);
+	(0, import_react.useEffect)(() => {
+		if (!open) return;
+		const k = (e) => {
+			if (e.key === "Escape") onClose();
+		};
+		window.addEventListener("keydown", k);
+		return () => window.removeEventListener("keydown", k);
+	}, [open, onClose]);
+	if (!mounted) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: `ku-sheet${shown ? " is-open" : ""}`,
+		"data-chrome": true,
+		onPointerDown: (e) => {
+			if (e.target === e.currentTarget) onClose();
+		},
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			role: "dialog",
+			"aria-modal": "true",
+			"aria-label": title,
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: title }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+				label: "Close",
+				onClick: onClose,
+				children: "×"
+			})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "ku-sheet-body",
+				children
+			})]
+		})
+	});
+}
+// src/desk/ui/dock.tsx
+/**
+* The demo dock: one control surface that drives every live prototype in lockstep (ripple.demo/v1).
+* Fixed footprints: Play/Pause is the same width in both states; the speed segments never reflow.
+* Phones keep play + speed in view and fold era / unlock / reset into one menu.
+*/
+function DemoDock({ bus, ids }) {
 	const { states } = useDemo(bus);
 	const live = ids.filter((i) => states.has(i));
 	const playing = live.length > 0 && live.every((i) => states.get(i).playing);
-	const speed = states.get(live[0] ?? "")?.speed ?? 1;
+	const speed = states.get(live[0] ?? "")?.speed ?? 5;
+	const era = states.get(live[0] ?? "")?.era ?? 0;
+	const eras = states.get(live[0] ?? "")?.eras ?? [...ERAS];
 	const send = (cmd, value) => {
 		bus.send(cmd, value, ids);
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "dk-strip",
+		className: "dk-dock",
 		"data-chrome": true,
 		"data-testid": "demo-strip",
 		role: "toolbar",
 		"aria-label": "Demo controls",
 		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				className: playing ? "on" : "",
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				tone: "primary",
+				width: 116,
 				"data-testid": "demo-play",
+				icon: playing ? "❚❚" : "▶",
 				onClick: () => send(playing ? "pause" : "play"),
-				children: playing ? "⏸ Pause all" : "▶ Play all"
+				children: playing ? "Pause" : "Play"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Segmented, {
+				label: "Speed",
+				value: speed,
+				onChange: (s) => send("speed", s),
+				options: SPEEDS.map((s) => ({
+					id: s,
+					label: `${s}×`,
+					testid: `demo-speed-${s}`
+				}))
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+				className: "dk-dock-wide",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+						label: "Jump to era",
+						dir: "up",
+						testid: "demo-era",
+						width: 132,
+						head: "Jump every game to",
+						trigger: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: ["Era · ", eras[era] ?? ERAS[era]] }),
+						items: eras.map((n, i) => ({
+							id: i,
+							label: n,
+							hint: i + 1,
+							active: i === era
+						})),
+						onPick: (i) => send("era", i)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						"data-testid": "demo-unlock",
+						onClick: () => send("unlock"),
+						children: "Unlock"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						tone: "ghost",
+						"data-testid": "demo-reset",
+						onClick: () => send("reset"),
+						children: "Reset"
+					})
+				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "dk-seg",
-				role: "group",
-				"aria-label": "speed",
-				children: SPEEDS.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-					className: speed === s ? "on" : "",
-					"data-testid": `demo-speed-${s}`,
-					onClick: () => send("speed", s),
-					children: [s, "x"]
-				}, s))
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { children: ["Jump era", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
-				"data-testid": "demo-era",
-				defaultValue: "",
-				onChange: (e) => {
-					if (e.target.value !== "") send("era", Number(e.target.value));
-					e.target.value = "";
-				},
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-					value: "",
-					disabled: true,
-					children: "…"
-				}), ERAS.map((n, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
-					value: i,
-					children: n
-				}, n))]
-			})] }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				"data-testid": "demo-unlock",
-				onClick: () => send("unlock"),
-				children: "Trigger unlock"
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-				"data-testid": "demo-reset",
-				onClick: () => send("reset"),
-				children: "Reset all"
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "dk-telemetry",
-				"data-testid": "demo-telemetry",
-				children: ids.map((i) => {
-					const s = states.get(i);
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-						"data-win": i,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: titles[i] ?? i }),
-							" ",
-							s ? `${s.playing ? "▶" : "⏸"} ${s.speed}x · ${s.eras?.[s.era] ?? ERAS[s.era]} · $${fmt(s.cash)} · ${fmt(s.units)} units · ${fmt(s.t)}s` : "waiting…"
-						]
-					}, i);
+				className: "dk-dock-more",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+					label: "More",
+					dir: "up",
+					align: "end",
+					trigger: "More",
+					width: 84,
+					items: [
+						...eras.map((n, i) => ({
+							id: `e${i}`,
+							label: `Jump to ${n}`,
+							hint: i + 1,
+							active: i === era
+						})),
+						{
+							id: "unlock",
+							label: "Trigger unlock"
+						},
+						{
+							id: "reset",
+							label: "Reset all"
+						}
+					],
+					onPick: (id) => {
+						const s = String(id);
+						if (s === "unlock") send("unlock");
+						else if (s === "reset") send("reset");
+						else send("era", Number(s.slice(1)));
+					}
 				})
 			})
 		]
 	});
 }
+/** The live readout of one game, shown inside its own title bar so each number sits next to what it measures. */
+function WinTelemetry({ s }) {
+	if (!s) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Chip, {
+		tone: "idle",
+		children: "waiting…"
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Chip, {
+		tone: s.playing ? "live" : "idle",
+		children: [
+			s.playing ? "▶" : "❚❚",
+			" ",
+			s.eras?.[s.era] ?? ERAS[s.era],
+			" · $",
+			fmt(s.cash)
+		]
+	});
+}
 // src/desk/Desk.tsx
 /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
-var TWEEN_MS = 380;
-var ease = (t) => 1 - (1 - t) ** 3;
+var TWEEN_MS = 800;
+var ease = (t) => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 var reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 var isView = (c) => c.t === "view" || c.t === "camera";
+var THEMES = [
+	{
+		id: "a",
+		name: "Night Atlas",
+		note: "warm black, gold light"
+	},
+	{
+		id: "b",
+		name: "Paper Studio",
+		note: "cream paper, ink blue"
+	},
+	{
+		id: "c",
+		name: "Console",
+		note: "graphite, mint signal"
+	}
+];
+var pickTheme = () => {
+	const q = new URLSearchParams(location.search).get("theme");
+	if (q === "a" || q === "b" || q === "c") return q;
+	try {
+		const s = localStorage.getItem("ripple.desk.theme");
+		if (s === "a" || s === "b" || s === "c") return s;
+	} catch {}
+	return "a";
+};
+var PHONE_Q = "(max-width: 700px)";
 function Desk({ initial, store, test }) {
 	const [board, setBoard] = (0, import_react.useState)(initial);
 	const boardRef = (0, import_react.useRef)(initial);
@@ -1709,9 +1972,15 @@ function Desk({ initial, store, test }) {
 	const host = (0, import_react.useRef)(null);
 	const world = (0, import_react.useRef)(null);
 	const canvas = (0, import_react.useRef)(null);
+	const topEl = (0, import_react.useRef)(null);
+	const botEl = (0, import_react.useRef)(null);
 	const vp = (0, import_react.useRef)({
 		w: 1440,
 		h: 900
+	});
+	const inset = (0, import_react.useRef)({
+		top: 0,
+		bottom: 0
 	});
 	const dirty = (0, import_react.useRef)(true);
 	const tween = (0, import_react.useRef)(null);
@@ -1724,13 +1993,30 @@ function Desk({ initial, store, test }) {
 	});
 	const km = (0, import_react.useMemo)(() => keymap(), []);
 	const saveTimer = (0, import_react.useRef)(0);
+	const fitted = (0, import_react.useRef)(false);
 	const [saveState, setSaveState] = (0, import_react.useState)("saved");
 	const [help, setHelp] = (0, import_react.useState)(false);
 	const [ready, setReady] = (0, import_react.useState)(0);
+	const [theme, setTheme] = (0, import_react.useState)(pickTheme);
+	const [phone, setPhone] = (0, import_react.useState)(() => matchMedia(PHONE_Q).matches);
+	const [leaving, setLeaving] = (0, import_react.useState)(/* @__PURE__ */ new Set());
+	const [hint, setHint] = (0, import_react.useState)(null);
 	const bus = (0, import_react.useMemo)(() => new DemoBus(), []);
 	const placements = (0, import_react.useMemo)(() => resolve(board), [board]);
 	const ws = activeWorkspace(board);
 	const demoIds = (0, import_react.useMemo)(() => ws.order.filter((id) => board.windows[id]?.props?.demo), [ws, board.windows]);
+	const { states } = useDemo(bus);
+	const pager = (placements.find((p) => p.ws.id === board.active)?.placements ?? []).filter((p) => p.visible && !p.titlebarOnly).map((p) => p.id);
+	(0, import_react.useEffect)(() => {
+		try {
+			localStorage.setItem("ripple.desk.theme", theme);
+		} catch {}
+	}, [theme]);
+	(0, import_react.useEffect)(() => {
+		const m = matchMedia(PHONE_Q), on = () => setPhone(m.matches);
+		m.addEventListener("change", on);
+		return () => m.removeEventListener("change", on);
+	}, []);
 	const persist = (0, import_react.useCallback)(() => {
 		setSaveState("saving");
 		window.clearTimeout(saveTimer.current);
@@ -1741,17 +2027,34 @@ function Desk({ initial, store, test }) {
 			}).then(() => setSaveState("saved"), () => setSaveState("error"));
 		}, 400);
 	}, [store]);
-	const dispatch = (0, import_react.useCallback)((c) => {
-		const next = reduce({
+	/** Every view command fits into the space between the header and the dock, not under them. */
+	const dispatch = (0, import_react.useCallback)((c, instant = false) => {
+		const cur = {
 			...boardRef.current,
 			camera: cam.current
-		}, c, { viewport: vp.current });
-		if (isView(c) && !reduced()) tween.current = {
+		};
+		const i = inset.current, v = vp.current;
+		const view = c.t === "view";
+		let next = reduce(cur, c, { viewport: view ? {
+			w: v.w,
+			h: Math.max(160, v.h - i.top - i.bottom)
+		} : v });
+		if (view) next = {
+			...next,
+			camera: {
+				...next.camera,
+				y: next.camera.y - i.top / next.camera.zoom
+			}
+		};
+		if (isView(c) && !reduced() && !instant) tween.current = {
 			from: cam.current,
 			to: next.camera,
 			t0: performance.now()
 		};
-		else cam.current = next.camera;
+		else {
+			tween.current = null;
+			cam.current = next.camera;
+		}
 		const keep = tween.current ? {
 			...next,
 			camera: cam.current
@@ -1761,6 +2064,19 @@ function Desk({ initial, store, test }) {
 		dirty.current = true;
 		persist();
 	}, [persist]);
+	const dispatchRef = (0, import_react.useRef)(dispatch);
+	dispatchRef.current = dispatch;
+	/** First paint: if the saved camera leaves the active workspace tiny (or off screen), fit it. Phones fit the focused window. */
+	const autofit = (0, import_react.useCallback)(() => {
+		const b = boardRef.current, c = cam.current, v = vp.current;
+		const w = activeWorkspace(b);
+		const f = w.frame, z = c.zoom;
+		const sx = (f.x - c.x) * z, sy = (f.y - c.y) * z;
+		if (Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)) * Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0)) / (v.w * v.h) < .35 || matchMedia(PHONE_Q).matches) dispatchRef.current({
+			t: "view",
+			to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace"
+		}, true);
+	}, []);
 	(0, import_react.useEffect)(() => {
 		for (const w of Object.values(board.windows)) {
 			if (w.kind !== "dzi" || !w.src || pyramids.current.has(w.src)) continue;
@@ -1781,15 +2097,27 @@ function Desk({ initial, store, test }) {
 			dirty.current = true;
 		};
 		const el = host.current;
-		const ro = new ResizeObserver(() => {
+		const measure = () => {
 			const r = el.getBoundingClientRect();
 			vp.current = {
 				w: r.width,
 				h: r.height
 			};
+			const t = topEl.current?.getBoundingClientRect(), b = botEl.current?.getBoundingClientRect();
+			inset.current = {
+				top: t ? Math.max(0, t.bottom - r.top) + 8 : 0,
+				bottom: b && b.height ? Math.max(0, r.bottom - b.top) + 8 : 16
+			};
 			dirty.current = true;
-		});
+			if (!fitted.current && r.width > 0 && t) {
+				fitted.current = true;
+				autofit();
+			}
+		};
+		const ro = new ResizeObserver(measure);
 		ro.observe(el);
+		if (topEl.current) ro.observe(topEl.current);
+		if (botEl.current) ro.observe(botEl.current);
 		let raf = 0;
 		const frame = (now) => {
 			raf = requestAnimationFrame(frame);
@@ -1816,7 +2144,13 @@ function Desk({ initial, store, test }) {
 			if (!dirty.current) return;
 			dirty.current = false;
 			const c = cam.current, v = vp.current, dpr = Math.min(2, window.devicePixelRatio || 1);
-			world.current.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
+			const wd = world.current;
+			wd.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
+			wd.style.setProperty("--inv", String(Math.min(8, Math.max(1, 1 / c.zoom))));
+			let s = 40 * c.zoom;
+			while (s < 18) s *= 4;
+			el.style.backgroundSize = `${s}px ${s}px`;
+			el.style.backgroundPosition = `${(-c.x * c.zoom % s + s) % s}px ${(-c.y * c.zoom % s + s) % s}px`;
 			const cv = canvas.current;
 			if (cv.width !== Math.round(v.w * dpr) || cv.height !== Math.round(v.h * dpr)) {
 				cv.width = Math.round(v.w * dpr);
@@ -1862,15 +2196,35 @@ function Desk({ initial, store, test }) {
 				else if (!show && !vid.paused) vid.pause();
 			}
 		};
+		measure();
 		raf = requestAnimationFrame(frame);
 		return () => {
 			cancelAnimationFrame(raf);
 			ro.disconnect();
 		};
-	}, [cache, persist]);
+	}, [
+		cache,
+		persist,
+		autofit
+	]);
 	(0, import_react.useEffect)(() => {
 		dirty.current = true;
 	}, [board, ready]);
+	const focusOn = (id) => {
+		dispatch({
+			t: "focus",
+			to: { id }
+		});
+		if (phone) dispatch({
+			t: "view",
+			to: "window"
+		});
+	};
+	const step = (by) => {
+		if (pager.length < 2) return;
+		const i = Math.max(0, pager.indexOf(ws.focus ?? pager[0]));
+		focusOn(pager[(i + by + pager.length) % pager.length]);
+	};
 	(0, import_react.useEffect)(() => {
 		const on = (e) => {
 			if (e.target?.closest("input,textarea,[contenteditable]")) return;
@@ -2030,11 +2384,60 @@ function Desk({ initial, store, test }) {
 		window.addEventListener("pagehide", flush);
 		return () => window.removeEventListener("pagehide", flush);
 	}, [store]);
+	(0, import_react.useEffect)(() => {
+		let seen = false;
+		try {
+			seen = localStorage.getItem("ripple.desk.hinted") === "1";
+		} catch {}
+		if (seen) return;
+		const t1 = window.setTimeout(() => setHint(phone ? "Swipe the bar below or tap ‹ › to move between games" : "Drag to pan · scroll to zoom · press ? for every shortcut"), 1400);
+		const t2 = window.setTimeout(() => {
+			setHint(null);
+			try {
+				localStorage.setItem("ripple.desk.hinted", "1");
+			} catch {}
+		}, 7e3);
+		return () => {
+			window.clearTimeout(t1);
+			window.clearTimeout(t2);
+		};
+	}, [phone]);
+	const close = (id) => {
+		setLeaving((s) => new Set(s).add(id));
+		window.setTimeout(() => {
+			dispatch({
+				t: "close",
+				id
+			});
+			setLeaving((s) => {
+				const n = new Set(s);
+				n.delete(id);
+				return n;
+			});
+		}, reduced() ? 0 : 240);
+	};
+	const gotoWs = (i) => {
+		dispatch({
+			t: "goto",
+			ws: i + 1
+		});
+		dispatch({
+			t: "view",
+			to: phone ? "window" : "workspace"
+		});
+	};
+	const nWin = Object.keys(board.windows).length;
+	const idx = Math.max(0, pager.indexOf(ws.focus ?? ""));
+	const swipe = useSwipe((d) => step(d));
+	const focusTitle = ws.focus ? board.windows[ws.focus]?.title ?? "" : "";
+	const themeName = THEMES.find((t) => t.id === theme).name;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "dk",
 		ref: host,
 		"data-testid": "desk",
 		"data-board": board.id,
+		"data-theme": theme,
+		"data-phone": phone ? "1" : "0",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
 				className: "dk-tiles",
@@ -2058,21 +2461,19 @@ function Desk({ initial, store, test }) {
 						className: "dk-ws-title",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: w.name }),
-							" ",
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { children: w.kind }),
-							" ",
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: w.layout })
 						]
-					}), ps.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowView, {
+					}), ps.map((p, n) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowView, {
 						bus,
 						p,
+						n,
 						win: board.windows[p.id],
+						telemetry: states.get(p.id),
+						leaving: leaving.has(p.id),
 						focused: w.id === board.active && w.focus === p.id,
 						offset: w.frame,
-						onClose: () => dispatch({
-							t: "close",
-							id: p.id
-						}),
+						onClose: () => close(p.id),
 						onFocus: () => dispatch({
 							t: "focus",
 							to: { id: p.id }
@@ -2080,122 +2481,317 @@ function Desk({ initial, store, test }) {
 					}, p.id))]
 				}, w.id))
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
-				className: "dk-bar",
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+				className: "dk-top",
+				ref: topEl,
 				"data-chrome": true,
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "dk-board",
-						title: board.id,
-						children: board.name
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "dk-brand",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
+							className: "dk-orb",
+							"aria-hidden": true
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "dk-brand-t",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+								title: board.id,
+								children: board.name
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+								nWin,
+								" windows · ",
+								board.workspaces.length,
+								" workspaces · live, nothing is a recording"
+							] })]
+						})]
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "dk-tabs",
-						children: board.workspaces.map((w, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							className: w.id === board.active ? "on" : "",
-							"data-testid": `ws-${w.id}`,
-							onClick: () => {
-								dispatch({
-									t: "goto",
-									ws: i + 1
-								});
-								dispatch({
-									t: "view",
-									to: "workspace"
-								});
-							},
-							children: w.name
-						}, w.id))
+					!phone && board.workspaces.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Segmented, {
+						label: "Workspace",
+						value: board.active,
+						onChange: (id) => gotoWs(board.workspaces.findIndex((w) => w.id === id)),
+						options: board.workspaces.map((w) => ({
+							id: w.id,
+							label: w.name,
+							testid: `ws-${w.id}`
+						}))
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-						className: "dk-tools",
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "dk-top-r",
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
-								"aria-label": "layout",
-								value: ws.layout,
-								onChange: (e) => dispatch({
-									t: "layout",
-									to: e.target.value
+							!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+									label: "Layout",
+									align: "end",
+									width: 150,
+									head: "Tiling layout",
+									trigger: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: ["Layout · ", ws.layout] }),
+									items: LAYOUTS.map((l) => ({
+										id: l,
+										label: l,
+										active: l === ws.layout
+									})),
+									onPick: (l) => dispatch({
+										t: "layout",
+										to: l
+									})
 								}),
-								children: LAYOUTS.map((l) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", { children: l }, l))
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								onClick: () => dispatch({
-									t: "view",
-									to: "overview"
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+									"data-testid": "overview",
+									title: "Alt+O",
+									onClick: () => dispatch({
+										t: "view",
+										to: "overview"
+									}),
+									children: "Overview"
 								}),
-								"data-testid": "overview",
-								title: "Alt+O",
-								children: "overview"
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+									title: "Alt+F",
+									onClick: () => dispatch({
+										t: "view",
+										to: "window"
+									}),
+									children: "Fit window"
+								})
+							] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusPill, {
+								state: saveState,
+								testid: "save"
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								onClick: () => dispatch({
-									t: "view",
-									to: "window"
-								}),
-								title: "Alt+F",
-								children: "fit window"
+							!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+								label: "Look",
+								align: "end",
+								width: 136,
+								head: "Look",
+								trigger: themeName,
+								items: THEMES.map((t) => ({
+									id: t.id,
+									label: t.name,
+									hint: t.id.toUpperCase(),
+									active: t.id === theme
+								})),
+								onPick: (t) => setTheme(t)
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								onClick: () => setHelp((h) => !h),
-								"aria-label": "keys",
+							!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+								label: "Shortcuts",
+								onClick: () => setHelp(true),
 								children: "?"
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", {
-								"data-testid": "save",
-								"data-state": saveState,
-								children: saveState
+							phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+								label: "More",
+								bare: true,
+								align: "end",
+								trigger: "⋯",
+								width: 40,
+								items: [
+									...board.workspaces.length > 1 ? board.workspaces.map((w, i) => ({
+										id: `ws${i}`,
+										label: `Go to ${w.name}`,
+										hint: w.kind,
+										active: w.id === board.active
+									})) : [],
+									{
+										id: "fit",
+										label: "Fit this game"
+									},
+									{
+										id: "overview",
+										label: "See everything"
+									},
+									{
+										id: "layout",
+										label: "Next layout",
+										hint: ws.layout
+									},
+									{
+										id: "look",
+										label: `Look · ${themeName}`,
+										hint: "A B C"
+									},
+									{
+										id: "help",
+										label: "Help"
+									}
+								],
+								onPick: (id) => {
+									if (id.startsWith("ws")) gotoWs(Number(id.slice(2)));
+									else if (id === "fit") dispatch({
+										t: "view",
+										to: "window"
+									});
+									else if (id === "overview") dispatch({
+										t: "view",
+										to: "overview"
+									});
+									else if (id === "layout") dispatch({
+										t: "layout",
+										to: "next"
+									});
+									else if (id === "look") setTheme(THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length].id);
+									else setHelp(true);
+								}
 							})
 						]
 					})
 				]
 			}),
-			demoIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoStrip, {
-				bus,
-				ids: demoIds,
-				titles: Object.fromEntries(demoIds.map((i) => [i, board.windows[i].title.replace(/^Pretotype \d: /, "")]))
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "dk-bottom",
+				ref: botEl,
+				children: [
+					hint && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "dk-hint",
+						role: "status",
+						"data-chrome": true,
+						children: hint
+					}),
+					phone && pager.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
+						className: "dk-pager",
+						"data-chrome": true,
+						"aria-label": "Windows",
+						...swipe,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+								label: "Previous window",
+								onClick: () => step(-1),
+								children: "‹"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "dk-pager-mid",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: focusTitle.replace(/^Pretotype \W*\s*/i, "") }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": true,
+									children: pager.map((id, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: i === idx ? "is-on" : "" }, id))
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+								label: "Next window",
+								onClick: () => step(1),
+								children: "›"
+							})
+						]
+					}),
+					demoIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoDock, {
+						bus,
+						ids: demoIds
+					})
+				]
 			}),
-			help && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("aside", {
-				className: "dk-help",
-				"data-chrome": true,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { children: HELP })
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sheet, {
+				open: help,
+				onClose: () => setHelp(false),
+				title: "Move around the desk",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HelpBody, { phone })
 			})
 		]
 	});
 }
-var HELP = `Alt+h/j/k/l or arrows  focus      Alt+Shift+…  move window
-Alt+Ctrl+…             resize     Alt+1..9     workspace
-Alt+Shift+1..9         send to    Alt+[ ]      prev / next
-Alt+T  next layout    Alt+Enter  make master
-Alt+Shift+Space float  Alt+Shift+Q close
-Alt+F  fit window     Alt+W fit workspace   Alt+O overview
-Alt+= / Alt+-  zoom   drag = pan   wheel = zoom   pinch = zoom`;
+function HelpBody({ phone }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "dk-help",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "dk-help-lede",
+			children: "A desk is a board of windows you can tile, zoom and save. Everything here is live and every change is saved to the board."
+		}), (phone ? [["Touch", [
+			["Drag", "pan the canvas"],
+			["Pinch", "zoom"],
+			["‹ ›", "next / previous game"],
+			["⋯ → See everything", "zoom out to all windows"]
+		]], ["The dock", [
+			["Play / Pause", "all games together"],
+			["1× 5× 25×", "game speed"],
+			["More", "jump era, unlock, reset"]
+		]]] : [
+			["Look around", [
+				["Drag", "pan"],
+				["Scroll / pinch", "zoom"],
+				["Alt+O", "overview"],
+				["Alt+F", "fit window"],
+				["Alt+W", "fit workspace"]
+			]],
+			["Windows", [
+				["Alt+H J K L", "focus"],
+				["Alt+Shift+H J K L", "move"],
+				["Alt+Ctrl+H J K L", "resize"],
+				["Alt+Enter", "make master"],
+				["Alt+Shift+Q", "close"]
+			]],
+			["Workspaces", [
+				["Alt+1…9", "go to"],
+				["Alt+Shift+1…9", "send window to"],
+				["Alt+[  Alt+]", "previous / next"],
+				["Alt+T", "next layout"]
+			]]
+		]).map(([h, items]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: h }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dl", { children: items.map(([k, v]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: k.includes("+") ? k.split("+").map((x) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Kbd, { children: x }, x)) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Kbd, { children: k }) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: v })] }, k)) })] }, h))]
+	});
+}
+/** Horizontal swipe on an element: a quick sideways flick steps by ±1. */
+function useSwipe(on) {
+	const s = (0, import_react.useRef)(null);
+	return {
+		onPointerDown: (e) => {
+			s.current = {
+				x: e.clientX,
+				y: e.clientY
+			};
+		},
+		onPointerUp: (e) => {
+			const a = s.current;
+			s.current = null;
+			if (!a) return;
+			const dx = e.clientX - a.x, dy = e.clientY - a.y;
+			if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) on(dx < 0 ? 1 : -1);
+		}
+	};
+}
 function findPlacement(b, id) {
 	for (const { placements } of resolve(b)) {
 		const p = placements.find((x) => x.id === id);
 		if (p) return p;
 	}
 }
-function WindowView({ p, win, bus, focused, offset, onClose, onFocus }) {
+var GLYPH = {
+	web: "◈",
+	note: "✎",
+	markdown: "¶",
+	code: "{ }",
+	repo: "⑂",
+	dzi: "◩",
+	video: "▶",
+	image: "▣",
+	audio: "♪",
+	glb: "⬡",
+	pdf: "❏"
+};
+function WindowView({ p, n, win, bus, telemetry, leaving, focused, offset, onClose, onFocus }) {
 	const r = p.rect;
+	const demo = !!win.props?.demo;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
-		className: `dk-win${focused ? " is-focus" : ""}${p.visible ? "" : " is-hidden"}${p.titlebarOnly ? " is-bar" : ""}`,
+		className: `dk-win${focused ? " is-focus" : ""}${p.visible ? "" : " is-hidden"}${p.titlebarOnly ? " is-bar" : ""}${leaving ? " is-leaving" : ""}`,
 		"data-win": win.id,
 		"data-kind": win.kind,
 		style: {
 			left: r.x - offset.x,
 			top: r.y - offset.y,
 			width: r.w,
-			height: r.h
+			height: r.h,
+			["--i"]: n
 		},
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 			className: "dk-win-bar",
 			onPointerDown: onFocus,
 			"data-chrome": true,
 			children: [
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [p.tab ? `${p.tab.index + 1}/${p.tab.count} ` : "", win.title] }),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: win.kind }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "dk-win-glyph",
+					"aria-hidden": true,
+					children: GLYPH[win.kind] ?? "◇"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "dk-win-title",
+					children: [p.tab ? `${p.tab.index + 1}/${p.tab.count} ` : "", win.title]
+				}),
+				demo && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WinTelemetry, { s: telemetry }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: "dk-win-x",
 					"aria-label": `close ${win.title}`,
 					onPointerDown: (e) => e.stopPropagation(),
 					onClick: onClose,

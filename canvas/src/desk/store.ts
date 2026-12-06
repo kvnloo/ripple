@@ -76,10 +76,13 @@ export function fitColumns(b: Board): Board {
   return changed ? { ...b, workspaces } : b;
 }
 
+/** Boards opened from a save: their camera is the user's and is never auto-fitted away. */
+export const restoredIds = new Set<string>();
+
 /** The saved board, or a fresh seed for a known id (saved at once, so the next open is the same board). */
 export async function openBoard(store: Store, id: string): Promise<Board> {
   const saved = await store.load(id);
-  if (saved) return fitColumns(saved);
+  if (saved) { restoredIds.add(saved.id); return fitColumns(saved); }
   const seed = SEEDS[id];
   if (!seed) throw new Error(`no board "${id}"`);
   const b = seed();

@@ -89,7 +89,10 @@ html, body, #root { height: 100%; margin: 0; }
 .dk-pager-mid span { display: flex; gap: 6px; }
 .dk-pager-mid i { width: 6px; height: 6px; border-radius: 50%; background: var(--dk-ink-3); transition: width var(--dk-dur-med) var(--dk-ease-out), background var(--dk-dur-med) var(--dk-ease-out); }
 .dk-pager-mid i.is-on { width: 18px; border-radius: 3px; background: var(--dk-accent); box-shadow: 0 0 12px color-mix(in srgb, var(--dk-accent) 60%, transparent); }
-.dk-pager { background: var(--dk-surface-solid); }
+.dk-pager { background: var(--dk-surface-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dk-pager-mid i { transition: width var(--dk-dur-med) var(--dk-ease-out), background var(--dk-dur-med) var(--dk-ease-out), box-shadow var(--dk-dur-med) var(--dk-ease-out), border-radius var(--dk-dur-med) var(--dk-ease-out); }
+/* a floor under the phone controls: whatever the canvas holds never shows in the gap around them */
+@media (max-width: 700px) { .dk-bottom::before { content: ""; position: absolute; z-index: -1; left: calc(var(--dk-s2) * -1); right: calc(var(--dk-s2) * -1); top: var(--dk-s2); bottom: calc((var(--dk-s2) + var(--dk-safe-b)) * -1); background: linear-gradient(to bottom, transparent, var(--dk-bg) 30%); pointer-events: none; } }
 
 /* help */
 .dk-help-lede { margin: 0 0 var(--dk-s4); color: var(--dk-ink-2); font: 400 var(--dk-fs-4)/1.5 var(--dk-font-body); }

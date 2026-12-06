@@ -414,7 +414,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
           <nav className="dk-pager" data-chrome aria-label="Windows" {...swipe}>
             <IconButton label="Previous window" onClick={() => step(-1)}>‹</IconButton>
             <div className="dk-pager-mid">
-              <b>{focusTitle.replace(/^Pretotype \W*\s*/i, "")}</b>
+              <b key={focusTitle}>{focusTitle.replace(/^Pretotype \W*\s*/i, "")}</b>
               <span aria-hidden>{pager.map((id, i) => <i key={id} className={i === idx ? "is-on" : ""} />)}</span>
             </div>
             <IconButton label="Next window" onClick={() => step(1)}>›</IconButton>

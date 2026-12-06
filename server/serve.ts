@@ -119,7 +119,7 @@ const MAX_BOARD = 1 << 20;
 
 /** Static file with Range support (video seeks) and a long cache: tiles never change under a name. */
 async function serveAsset(req: Request, base: string, rel: string): Promise<Response> {
-  const p = normalize(join(base, rel));
+  const p = normalize(join(base, rel === '' ? 'index.html' : rel)); // `/pretotypes/` is the staged game's index
   if (!p.startsWith(base + '/') || /\/\./.test(p.slice(base.length)) || !existsSync(p) || !statSync(p).isFile()) return new Response('not found', { status: 404 });
   const f = Bun.file(p);
   const headers: Record<string, string> = { 'content-type': ct(p), 'cache-control': 'private, max-age=86400', 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff' };
@@ -286,15 +286,17 @@ async function handle(req: Request): Promise<Response> {
   }
   // Desk assets. A page iframed from here (web/pdf windows) fetches its own sub-resources without a header or `?t=`,
   // so a valid token on a /tiles request also sets a cookie that only /tiles requests accept (read-only, same-site).
-  if (path.startsWith('/tiles/') && (req.method === 'GET' || req.method === 'HEAD')) {
+  // `/pretotypes/` is the same family: the live pretotypes are staged at `--assets pretotypes=<dir>` and iframed same-origin.
+  const pre = path.startsWith('/pretotypes/') ? '/pretotypes/' : '/tiles/';
+  if ((path.startsWith('/tiles/') || pre === '/pretotypes/') && (req.method === 'GET' || req.method === 'HEAD')) {
     const tilesCookie = TOKEN ? createHmac('sha256', TOKEN).update('tiles').digest('hex') : '';
     const has = TOKEN ? /(?:^|; )ripple_tiles=([a-f0-9]+)/.exec(req.headers.get('cookie') ?? '')?.[1] : '';
     const viaCookie = !!TOKEN && !!has && same(has, tilesCookie);
     if (!viaCookie && !authed(req, url)) return json({ error: 'token' }, 401);
-    const [name, ...rest] = decodeURIComponent(path.slice(7)).split('/');
+    const [name, ...rest] = (pre === '/pretotypes/' ? `pretotypes/${decodeURIComponent(path.slice(12))}` : decodeURIComponent(path.slice(7))).split('/');
     const base = ASSETS.get(name ?? '');
     const res = base ? await serveAsset(req, base, rest.join('/')) : new Response('not found', { status: 404 });
-    if (TOKEN && !viaCookie && res.ok) res.headers.append('set-cookie', `ripple_tiles=${tilesCookie}; Path=/tiles/; HttpOnly; SameSite=Strict${SCHEME === 'https' ? '; Secure' : ''}`);
+    if (TOKEN && !viaCookie && res.ok) res.headers.append('set-cookie', `ripple_tiles=${tilesCookie}; Path=${pre}; HttpOnly; SameSite=Strict${SCHEME === 'https' ? '; Secure' : ''}`);
     return res;
   }
   // Everything below reads or writes the session: tailnet mode needs the review token.

@@ -8,6 +8,7 @@ import { loadPyramid, paint, TileCache } from "./tiles";
 import type { Pyramid } from "./pyramid";
 import type { Store } from "./store";
 import { WindowBody } from "./windows";
+import { DemoBus, DemoStrip } from "./demo";
 import "./desk.css";
 
 /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
@@ -43,8 +44,11 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   const [help, setHelp] = useState(false);
   const [ready, setReady] = useState(0); // bumps when a pyramid descriptor arrives (the canvas repaints)
 
+  const bus = useMemo(() => new DemoBus(), []);
   const placements = useMemo(() => resolve(board), [board]);
   const ws = activeWorkspace(board);
+  // the windows of the active workspace that speak ripple.demo/v1: the Demo Control Strip drives exactly these
+  const demoIds = useMemo(() => ws.order.filter((id) => board.windows[id]?.props?.demo), [ws, board.windows]);
 
   const persist = useCallback(() => {
     setSaveState("saving");
@@ -166,6 +170,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     const down = (e: PointerEvent) => {
       if ((e.target as HTMLElement).closest("[data-chrome]")) return;
       el.setPointerCapture(e.pointerId);
+      el.classList.add("is-dragging"); // shields iframes so a pan that crosses one keeps its pointer
       pts.set(e.pointerId, rel(e));
       downAt = rel(e); moved = 0;
       if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y); }
@@ -196,6 +201,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
         if (hit) dispatch({ t: "focus", to: { id: hit.id } });
       }
       pts.delete(e.pointerId); pinch = 0;
+      if (pts.size === 0) el.classList.remove("is-dragging");
     };
     const wheel = (e: WheelEvent) => {
       if ((e.target as HTMLElement).closest("[data-scroll]")) return;
@@ -215,6 +221,18 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
       el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); el.removeEventListener("wheel", wheel);
     };
   }, [dispatch, persist]);
+
+  // a click inside an iframe never reaches the desk, but the desk window blurs and the iframe becomes the active element:
+  // that is the focus event for embedded pages
+  useEffect(() => {
+    const onBlur = () => requestAnimationFrame(() => {
+      const a = document.activeElement;
+      const id = a instanceof HTMLIFrameElement ? a.closest<HTMLElement>("[data-win]")?.dataset.win : undefined;
+      if (id && activeWorkspace(boardRef.current).focus !== id) dispatch({ t: "focus", to: { id } });
+    });
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [dispatch]);
 
   useEffect(() => {
     if (!test) return;
@@ -237,7 +255,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
           <section key={w.id} className={`dk-ws${w.id === board.active ? " is-active" : ""}`} data-ws={w.id} data-kind={w.kind}
             style={{ left: w.frame.x, top: w.frame.y, width: w.frame.w, height: w.frame.h }}>
             <header className="dk-ws-title"><b>{w.name}</b> <i>{w.kind}</i> <span>{w.layout}</span></header>
-            {ps.map((p) => <WindowView key={p.id} p={p} win={board.windows[p.id]!} focused={w.id === board.active && w.focus === p.id} offset={w.frame} onClose={() => dispatch({ t: "close", id: p.id })} onFocus={() => dispatch({ t: "focus", to: { id: p.id } })} />)}
+            {ps.map((p) => <WindowView key={p.id} bus={bus} p={p} win={board.windows[p.id]!} focused={w.id === board.active && w.focus === p.id} offset={w.frame} onClose={() => dispatch({ t: "close", id: p.id })} onFocus={() => dispatch({ t: "focus", to: { id: p.id } })} />)}
           </section>
         ))}
       </div>
@@ -256,6 +274,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
           <em data-testid="save" data-state={saveState}>{saveState}</em>
         </span>
       </nav>
+      {demoIds.length > 0 && <DemoStrip bus={bus} ids={demoIds} titles={Object.fromEntries(demoIds.map((i) => [i, board.windows[i]!.title.replace(/^Pretotype \d: /, "")]))} />}
       {help && <aside className="dk-help" data-chrome><pre>{HELP}</pre></aside>}
     </div>
   );
@@ -274,7 +293,7 @@ function findPlacement(b: Board, id: string): Placement | undefined {
   return undefined;
 }
 
-function WindowView({ p, win, focused, offset, onClose, onFocus }: { p: Placement; win: Win; focused: boolean; offset: { x: number; y: number }; onClose: () => void; onFocus: () => void }) {
+function WindowView({ p, win, bus, focused, offset, onClose, onFocus }: { bus: DemoBus; p: Placement; win: Win; focused: boolean; offset: { x: number; y: number }; onClose: () => void; onFocus: () => void }) {
   const r = p.rect;
   return (
     <article className={`dk-win${focused ? " is-focus" : ""}${p.visible ? "" : " is-hidden"}${p.titlebarOnly ? " is-bar" : ""}`} data-win={win.id} data-kind={win.kind}
@@ -284,7 +303,7 @@ function WindowView({ p, win, focused, offset, onClose, onFocus }: { p: Placemen
         <small>{win.kind}</small>
         <button aria-label={`close ${win.title}`} onPointerDown={(e) => e.stopPropagation()} onClick={onClose}>×</button>
       </header>
-      {!p.titlebarOnly && <div className="dk-win-body"><WindowBody win={win} focused={focused} src={win.src ? srcOf(win.src) : undefined} /></div>}
+      {!p.titlebarOnly && <div className="dk-win-body"><WindowBody win={win} bus={bus} src={win.src ? srcOf(win.src) : undefined} /></div>}
     </article>
   );
 }

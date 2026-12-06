@@ -1,13 +1,19 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import type { Win } from "@kvnloo/canvas-wm";
 import { withT } from "@ripple/web/auth";
+import type { DemoBus } from "./demo";
+import { Code, langOf, Markdown } from "./md";
+
+const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView })));
 
 /**
  * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
  * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
- * paused by the desk's frame loop (only on-screen video plays), iframes load lazily.
+ * paused by the desk's frame loop (only on-screen video plays), iframes load lazily, three.js loads with the first GLB.
+ * Iframes always take pointer events: a click inside one plays it and, via the window blur the desk listens for,
+ * focuses its window. A pan or window drag in progress (`.is-dragging` on the desk) shields them.
  */
-export function WindowBody({ win, focused, src }: { win: Win; focused: boolean; src?: string }) {
+export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: DemoBus }) {
   const p = win.props ?? {};
   switch (win.kind) {
     case "dzi":
@@ -21,17 +27,20 @@ export function WindowBody({ win, focused, src }: { win: Win; focused: boolean; 
       return <audio src={src} controls preload="none" />;
     case "pdf":
     case "web":
-      return <iframe src={src} title={win.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" style={{ pointerEvents: focused ? "auto" : "none" }} />;
+      return <iframe ref={p.demo ? (el) => bus.register(win.id, el) : undefined} src={src} title={win.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" data-testid={`frame-${win.id}`} />;
     case "glb":
-      return <div className="dk-note">3D (GLB) windows are not rendered yet: {win.title}</div>;
+      return <Suspense fallback={<div className="dk-note">loading 3D…</div>}><GlbView src={src} title={win.title} spin={typeof p.spin === "number" ? p.spin : undefined} /></Suspense>;
     case "code":
+      return <TextBody src={src} text={typeof p.text === "string" ? p.text : undefined} render={(t) => <pre className="dk-text dk-code" data-scroll><Code text={t} lang={langOf(win.src, p.lang)} /></pre>} />;
     case "markdown":
-      return <TextBody src={src} />;
+      return <TextBody src={src} text={typeof p.text === "string" ? p.text : undefined} render={(t) => <div className="dk-text" data-scroll><Markdown text={t} /></div>} />;
     case "repo":
       return (
         <div className="dk-repo">
           <b>{win.src}</b>
           <a href={`https://github.com/${win.src}`} target="_blank" rel="noreferrer">open on GitHub</a>
+          <a href={`https://github.com/${win.src}/pulls`} target="_blank" rel="noreferrer">pull requests</a>
+          <a href={`https://github.com/${win.src}/actions`} target="_blank" rel="noreferrer">actions</a>
         </div>
       );
     case "note":
@@ -39,13 +48,13 @@ export function WindowBody({ win, focused, src }: { win: Win; focused: boolean; 
   }
 }
 
-function TextBody({ src }: { src?: string }) {
-  const [text, setText] = useState("loading…");
+function TextBody({ src, text, render }: { src?: string; text?: string; render: (t: string) => ReactNode }) {
+  const [body, setBody] = useState("loading…");
   useEffect(() => {
-    if (!src) return;
+    if (text !== undefined || !src) return;
     let live = true;
-    fetch(src).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).then((t) => live && setText(t.slice(0, 200_000)), (e) => live && setText(`could not load: ${e.message}`));
+    fetch(src).then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status))))).then((t) => live && setBody(t.slice(0, 200_000)), (e) => live && setBody(`could not load: ${e.message}`));
     return () => { live = false; };
-  }, [src]);
-  return <pre className="dk-text" data-scroll>{text}</pre>;
+  }, [src, text]);
+  return <>{render(text ?? body)}</>;
 }

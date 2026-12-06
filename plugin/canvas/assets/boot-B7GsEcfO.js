@@ -1,5 +1,6 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-HLTyIhiq.js","assets/protocol-CxI9IX4R.js","assets/index-DRoviPiO.js","assets/index-DnNMFb_l.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as withT, t as initToken } from "./index-BNlvawI6.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-DRoviPiO.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -158,12 +159,15 @@ function floatDefault(r, n) {
 function tiledIds(ws) {
 	return ws.order.filter((id) => !ws.floating[id]);
 }
+var groupOf = (ws, id) => ws.groups.find((g) => g.members.includes(id));
+var hiddenInGroups = (ws) => new Set(ws.groups.flatMap((g) => g.members.filter((m) => m !== g.active)));
 /**
 * Resolve a workspace to window rects in world coordinates. Pure: same workspace in, same placements out.
 * Floating windows come last so they draw above the tiles.
 */
 function place(ws, layoutOverride) {
-	const ids = ws.layout === "floating" && !layoutOverride ? [] : tiledIds(ws);
+	const covered = hiddenInGroups(ws);
+	const ids = ws.layout === "floating" && !layoutOverride ? [] : tiledIds(ws).filter((id) => !covered.has(id));
 	const layout = layoutOverride ?? ws.layout;
 	const frame = ws.frame;
 	const body = {
@@ -219,6 +223,25 @@ function place(ws, layoutOverride) {
 			id,
 			rect: inset(rects[id] ?? body, 12),
 			visible: true
+		});
+	}
+	for (const g of ws.groups) {
+		const head = out.find((p) => p.id === g.active);
+		if (!head) continue;
+		head.group = {
+			index: g.members.indexOf(g.active),
+			count: g.members.length
+		};
+		g.members.forEach((m, index) => {
+			if (m !== g.active) out.push({
+				id: m,
+				rect: head.rect,
+				visible: false,
+				group: {
+					index,
+					count: g.members.length
+				}
+			});
 		});
 	}
 	let n = 0;
@@ -278,7 +301,8 @@ function newWorkspace(id, name, kind, index, layout) {
 		ratio: .55,
 		masters: 1,
 		weights: {},
-		frame: frameAt(index)
+		frame: frameAt(index),
+		groups: []
 	};
 }
 function newBoard(id, name) {
@@ -388,6 +412,18 @@ function wsIndex(b, ref) {
 	if (typeof ref === "number") return Math.min(n, Math.max(1, ref)) - 1;
 	return b.workspaces.findIndex((w) => w.id === ref);
 }
+/** Take `id` out of its group; a group left with one member dissolves. */
+function ungroup(w, id) {
+	const groups = w.groups.map((g) => g.members.includes(id) ? {
+		...g,
+		members: g.members.filter((m) => m !== id),
+		active: g.active === id ? g.members.find((m) => m !== id) : g.active
+	} : g).filter((g) => g.members.length > 1);
+	return {
+		...w,
+		groups
+	};
+}
 var mapWs = (b, id, f) => ({
 	...b,
 	workspaces: b.workspaces.map((w) => w.id === id ? f(w) : w)
@@ -406,7 +442,11 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 			return {
 				...mapWs(b, owner.id, (w) => ({
 					...w,
-					focus: next
+					focus: next,
+					groups: w.groups.map((g) => g.members.includes(next) ? {
+						...g,
+						active: next
+					} : g)
 				})),
 				active: owner.id
 			};
@@ -487,7 +527,8 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 			if (!id || !owner) return b;
 			const { [id]: _w, ...windows } = b.windows;
 			return {
-				...mapWs(b, owner.id, (w) => {
+				...mapWs(b, owner.id, (w0) => {
+					const w = ungroup(w0, id);
 					const order = w.order.filter((x) => x !== id);
 					const { [id]: _f, ...floating } = w.floating;
 					const { [id]: _g, ...weights } = w.weights;
@@ -507,7 +548,8 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 			const dest = b.workspaces[wsIndex(b, c.ws)];
 			const id = ws.focus;
 			if (!dest || !id || dest.id === ws.id) return b;
-			let n = mapWs(b, ws.id, (w) => {
+			let n = mapWs(b, ws.id, (w0) => {
+				const w = ungroup(w0, id);
 				const order = w.order.filter((x) => x !== id);
 				const { [id]: _f, ...floating } = w.floating;
 				return {
@@ -564,11 +606,16 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 				active: b.active === id ? workspaces[0].id : b.active
 			};
 		}
-		case "renameWorkspace": return mapWs(b, c.id ?? b.active, (w) => ({
-			...w,
-			name: c.name,
-			kind: c.kind ?? w.kind
-		}));
+		case "renameWorkspace": return mapWs(b, c.id ?? b.active, (w) => {
+			const { project: _p, ...rest } = w;
+			const project = c.project === void 0 ? w.project : c.project ?? void 0;
+			return {
+				...rest,
+				name: c.name,
+				kind: c.kind ?? w.kind,
+				...project ? { project } : {}
+			};
+		});
 		case "layout": {
 			const to = c.to === "next" ? LAYOUTS[(LAYOUTS.indexOf(ws.layout) + 1) % LAYOUTS.length] : c.to;
 			return to === ws.layout ? b : mapWs(b, ws.id, (w) => ({
@@ -579,6 +626,7 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 		case "toggleFloat": {
 			const f = ws.focus;
 			if (!f) return b;
+			if (groupOf(ws, f)) return mapWs(b, ws.id, (w) => ungroup(w, f));
 			if (ws.floating[f]) return mapWs(b, ws.id, (w) => {
 				const { [f]: _r, ...floating } = w.floating;
 				return {
@@ -596,6 +644,90 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 					[f]: r
 				}
 			}));
+		}
+		case "toggleGroup": {
+			const f = ws.focus;
+			if (!f || ws.floating[f]) return b;
+			const g = groupOf(ws, f);
+			if (g) return mapWs(b, ws.id, (w) => ({
+				...w,
+				groups: w.groups.filter((x) => x.id !== g.id)
+			}));
+			const tiled = ws.order.filter((id) => !ws.floating[id]);
+			const i = tiled.indexOf(f);
+			const other = tiled.slice(i + 1).concat(tiled.slice(0, i)).find((id) => id !== f);
+			if (!other) return b;
+			const og = groupOf(ws, other);
+			if (og) return mapWs(b, ws.id, (w) => ({
+				...w,
+				groups: w.groups.map((x) => x.id === og.id ? {
+					...x,
+					members: [...x.members, f],
+					active: f
+				} : x)
+			}));
+			const ng = {
+				id: `g-${f}`,
+				members: [f, other],
+				active: f
+			};
+			return mapWs(b, ws.id, (w) => ({
+				...w,
+				groups: [...w.groups, ng]
+			}));
+		}
+		case "cycleGroup": {
+			const g = ws.focus ? groupOf(ws, ws.focus) : void 0;
+			if (!g) return b;
+			const n = g.members.length;
+			const next = g.members[(g.members.indexOf(g.active) + (c.by ?? 1) + n) % n];
+			return mapWs(b, ws.id, (w) => ({
+				...w,
+				focus: next,
+				groups: w.groups.map((x) => x.id === g.id ? {
+					...x,
+					active: next
+				} : x)
+			}));
+		}
+		case "swap": {
+			const owner = workspaceOf(b, c.a);
+			if (!owner || c.a === c.b || !owner.order.includes(c.b)) return b;
+			const order = [...owner.order];
+			const i = order.indexOf(c.a), j = order.indexOf(c.b);
+			[order[i], order[j]] = [order[j], order[i]];
+			return mapWs(b, owner.id, (w) => ({
+				...w,
+				order
+			}));
+		}
+		case "floatRect": {
+			const owner = workspaceOf(b, c.id);
+			if (!owner || !owner.floating[c.id]) return b;
+			const rect = {
+				x: c.rect.x,
+				y: c.rect.y,
+				w: Math.max(160, c.rect.w),
+				h: Math.max(100, c.rect.h)
+			};
+			return mapWs(b, owner.id, (w) => ({
+				...w,
+				floating: {
+					...w.floating,
+					[c.id]: rect
+				}
+			}));
+		}
+		case "project": {
+			const rest = b.projects.filter((p) => p.id !== c.id);
+			return {
+				...b,
+				projects: [...rest, {
+					id: c.id,
+					name: c.name,
+					...c.repo ? { repo: c.repo } : {}
+				}]
+			};
 		}
 		case "camera": return {
 			...b,
@@ -754,6 +886,15 @@ function defaultKeymap() {
 			t: "view",
 			to: "workspace"
 		},
+		"alt+g": { t: "toggleGroup" },
+		"alt+shift+]": {
+			t: "cycleGroup",
+			by: 1
+		},
+		"alt+shift+[": {
+			t: "cycleGroup",
+			by: -1
+		},
 		"alt+o": {
 			t: "view",
 			to: "overview"
@@ -837,6 +978,14 @@ function workspace(v, windows) {
 	const focus = typeof v.focus === "string" && order.includes(v.focus) ? v.focus : order[0] ?? null;
 	return {
 		id,
+		groups: Array.isArray(v.groups) ? v.groups.filter(isObj).map((g) => {
+			const members = Array.isArray(g.members) ? g.members.filter((m) => typeof m === "string" && order.includes(m) && !floating[m]) : [];
+			return {
+				id: str(g.id, `${id}.groups.id`),
+				members,
+				active: typeof g.active === "string" && members.includes(g.active) ? g.active : members[0]
+			};
+		}).filter((g) => g.members.length > 1) : [],
 		name: typeof v.name === "string" ? v.name : id,
 		kind: oneOf(v.kind, WORKSPACE_KINDS, `${id}.kind`),
 		...typeof v.project === "string" ? { project: v.project } : {},
@@ -1152,14 +1301,131 @@ function intersect(a, b) {
 		h: bt - y
 	} : null;
 }
-// src/desk/windows.tsx
+// src/desk/md.tsx
 var import_jsx_runtime = require_jsx_runtime();
+/**
+* Markdown and code as React nodes. No HTML string is ever built, so nothing in the source can inject markup:
+* text is text, links keep only http(s)/mailto/relative hrefs. A small subset on purpose (what notes and READMEs use).
+*/
+var SAFE_HREF = /^(https?:|mailto:|#|\/|\.\.?\/)/i;
+function inline(src, key = "") {
+	const out = [];
+	const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\[[^\]]+\]\([^)\s]+\))/g;
+	let last = 0, m, n = 0;
+	while (m = re.exec(src)) {
+		if (m.index > last) out.push(src.slice(last, m.index));
+		const t = m[0], k = `${key}${n++}`;
+		if (m[1]) out.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: t.slice(1, -1) }, k));
+		else if (m[2]) out.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: inline(t.slice(2, -2), k) }, k));
+		else if (m[3]) out.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: inline(t.slice(1, -1), k) }, k));
+		else {
+			const [, label, href] = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(t);
+			out.push(SAFE_HREF.test(href) ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+				href,
+				target: "_blank",
+				rel: "noreferrer noopener",
+				children: label
+			}, k) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label }, k));
+		}
+		last = m.index + t.length;
+	}
+	if (last < src.length) out.push(src.slice(last));
+	return out;
+}
+function Markdown({ text }) {
+	const lines = text.replace(/\r\n?/g, "\n").split("\n");
+	const blocks = [];
+	let i = 0, k = 0;
+	while (i < lines.length) {
+		const line = lines[i];
+		const key = k++;
+		const fence = /^```(\w*)/.exec(line);
+		if (fence) {
+			const body = [];
+			for (i++; i < lines.length && !lines[i].startsWith("```"); i++) body.push(lines[i]);
+			i++;
+			blocks.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
+				className: "dk-code",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Code, {
+					text: body.join("\n"),
+					lang: fence[1] || "txt"
+				})
+			}, key));
+			continue;
+		}
+		const h = /^(#{1,6})\s+(.*)$/.exec(line);
+		if (h) {
+			const Tag = `h${h[1].length}`;
+			blocks.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Tag, { children: inline(h[2], `${key}h`) }, key));
+			i++;
+			continue;
+		}
+		if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+			blocks.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("hr", {}, key));
+			i++;
+			continue;
+		}
+		if (/^>\s?/.test(line)) {
+			const q = [];
+			for (; i < lines.length && /^>\s?/.test(lines[i]); i++) q.push(lines[i].replace(/^>\s?/, ""));
+			blocks.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("blockquote", { children: inline(q.join(" "), `${key}q`) }, key));
+			continue;
+		}
+		const li = /^\s*([-*]|\d+\.)\s+/.exec(line);
+		if (li) {
+			const ordered = /\d/.test(li[1]);
+			const items = [];
+			for (; i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i]); i++) items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""));
+			const kids = items.map((t, j) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: inline(t, `${key}l${j}`) }, j));
+			blocks.push(ordered ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { children: kids }, key) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: kids }, key));
+			continue;
+		}
+		if (!line.trim()) {
+			i++;
+			continue;
+		}
+		const p = [];
+		for (; i < lines.length && lines[i].trim() && !/^(#{1,6}\s|```|>|\s*([-*]|\d+\.)\s)/.test(lines[i]); i++) p.push(lines[i]);
+		blocks.push(/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: inline(p.join(" "), `${key}p`) }, key));
+	}
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "dk-md",
+		"data-testid": "markdown",
+		children: blocks
+	});
+}
+var KEYWORDS = new Set("const let var function return if else for while do switch case break continue new class extends import export from default async await try catch finally throw typeof instanceof in of interface type enum implements public private readonly static void null undefined true false this super def lambda pass with as yield raise global nonlocal and or not is None True False self fn mut pub struct impl use match loop where trait".split(" "));
+/** A tokenizer, not a parser: comments, strings, numbers, keywords. Enough to read code in a window. */
+function Code({ text, lang }) {
+	const re = new RegExp(`(${lang === "py" || lang === "python" || lang === "sh" || lang === "bash" || lang === "yaml" || lang === "yml" || lang === "toml" ? "#.*" : "\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/"})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(\\b\\d[\\d_.]*\\b)|([A-Za-z_$][\\w$]*)`, "g");
+	const out = [];
+	let last = 0, m, n = 0;
+	while (m = re.exec(text)) {
+		if (m.index > last) out.push(text.slice(last, m.index));
+		const cls = m[1] ? "c" : m[2] ? "s" : m[3] ? "n" : KEYWORDS.has(m[4]) ? "k" : "";
+		out.push(cls ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: `tk-${cls}`,
+			children: m[0]
+		}, n++) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Fragment, { children: m[0] }, n++));
+		last = m.index + m[0].length;
+	}
+	if (last < text.length) out.push(text.slice(last));
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+		"data-lang": lang,
+		children: out
+	});
+}
+var langOf = (src = "", given) => typeof given === "string" && given ? given : (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1] ?? "txt").toLowerCase();
+// src/desk/windows.tsx
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-HLTyIhiq.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
-* paused by the desk's frame loop (only on-screen video plays), iframes load lazily.
+* paused by the desk's frame loop (only on-screen video plays), iframes load lazily, three.js loads with the first GLB.
+* Iframes always take pointer events: a click inside one plays it and, via the window blur the desk listens for,
+* focuses its window. A pan or window drag in progress (`.is-dragging` on the desk) shields them.
 */
-function WindowBody({ win, focused, src }) {
+function WindowBody({ win, src, bus }) {
 	const p = win.props ?? {};
 	switch (win.kind) {
 		case "dzi": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -1191,26 +1457,68 @@ function WindowBody({ win, focused, src }) {
 		});
 		case "pdf":
 		case "web": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("iframe", {
+			ref: p.demo ? (el) => bus.register(win.id, el) : void 0,
 			src,
 			title: win.title,
 			loading: "lazy",
 			sandbox: "allow-scripts allow-same-origin allow-popups",
-			style: { pointerEvents: focused ? "auto" : "none" }
+			"data-testid": `frame-${win.id}`
 		});
-		case "glb": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "dk-note",
-			children: ["3D (GLB) windows are not rendered yet: ", win.title]
+		case "glb": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_react.Suspense, {
+			fallback: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "dk-note",
+				children: "loading 3D…"
+			}),
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GlbView, {
+				src,
+				title: win.title,
+				spin: typeof p.spin === "number" ? p.spin : void 0
+			})
 		});
-		case "code":
-		case "markdown": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextBody, { src });
+		case "code": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextBody, {
+			src,
+			text: typeof p.text === "string" ? p.text : void 0,
+			render: (t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
+				className: "dk-text dk-code",
+				"data-scroll": true,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Code, {
+					text: t,
+					lang: langOf(win.src, p.lang)
+				})
+			})
+		});
+		case "markdown": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextBody, {
+			src,
+			text: typeof p.text === "string" ? p.text : void 0,
+			render: (t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "dk-text",
+				"data-scroll": true,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Markdown, { text: t })
+			})
+		});
 		case "repo": return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "dk-repo",
-			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: win.src }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-				href: `https://github.com/${win.src}`,
-				target: "_blank",
-				rel: "noreferrer",
-				children: "open on GitHub"
-			})]
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: win.src }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+					href: `https://github.com/${win.src}`,
+					target: "_blank",
+					rel: "noreferrer",
+					children: "open on GitHub"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+					href: `https://github.com/${win.src}/pulls`,
+					target: "_blank",
+					rel: "noreferrer",
+					children: "pull requests"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+					href: `https://github.com/${win.src}/actions`,
+					target: "_blank",
+					rel: "noreferrer",
+					children: "actions"
+				})
+			]
 		});
 		case "note": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: "dk-note",
@@ -1218,20 +1526,174 @@ function WindowBody({ win, focused, src }) {
 		});
 	}
 }
-function TextBody({ src }) {
-	const [text, setText] = (0, import_react.useState)("loading…");
+function TextBody({ src, text, render }) {
+	const [body, setBody] = (0, import_react.useState)("loading…");
 	(0, import_react.useEffect)(() => {
-		if (!src) return;
+		if (text !== void 0 || !src) return;
 		let live = true;
-		fetch(src).then((r) => r.ok ? r.text() : Promise.reject(new Error(String(r.status)))).then((t) => live && setText(t.slice(0, 2e5)), (e) => live && setText(`could not load: ${e.message}`));
+		fetch(src).then((r) => r.ok ? r.text() : Promise.reject(new Error(String(r.status)))).then((t) => live && setBody(t.slice(0, 2e5)), (e) => live && setBody(`could not load: ${e.message}`));
 		return () => {
 			live = false;
 		};
-	}, [src]);
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
-		className: "dk-text",
-		"data-scroll": true,
-		children: text
+	}, [src, text]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(import_jsx_runtime.Fragment, { children: render(text ?? body) });
+}
+// src/desk/demo.tsx
+/**
+* ripple.demo/v1: one strip drives every live pretotype iframe in lockstep.
+*   parent -> child  { type: "ripple.demo", cmd, value? }          cmd: play | pause | toggle | speed | era | unlock | reset | hello
+*   child  -> parent { type: "ripple.demo.state", p, playing, speed, era, eras, cash?, units?, t? }
+* Windows opt in with `props.demo: true`; the bus finds a sender by its iframe's contentWindow, never by what it claims.
+*/
+var ERAS = [
+	"Money",
+	"Dirt",
+	"Ore",
+	"Silicon",
+	"Chips",
+	"Compute",
+	"AI",
+	"Stars"
+];
+var SPEEDS = [
+	1,
+	5,
+	25
+];
+var DemoBus = class {
+	frames = /* @__PURE__ */ new Map();
+	states = /* @__PURE__ */ new Map();
+	subs = /* @__PURE__ */ new Set();
+	snap = {
+		frames: 0,
+		states: /* @__PURE__ */ new Map()
+	};
+	constructor(win = window) {
+		win.addEventListener("message", (e) => {
+			const d = e.data;
+			if (!d || d.type !== "ripple.demo.state") return;
+			for (const [id, f] of this.frames) {
+				if (f.contentWindow !== e.source) continue;
+				const { type: _t, ...s } = d;
+				this.states.set(id, s);
+				this.emit();
+			}
+		});
+	}
+	emit() {
+		this.snap = {
+			frames: this.frames.size,
+			states: new Map(this.states)
+		};
+		this.subs.forEach((f) => f());
+	}
+	subscribe = (f) => {
+		this.subs.add(f);
+		return () => {
+			this.subs.delete(f);
+		};
+	};
+	getSnapshot = () => this.snap;
+	register(id, el) {
+		if (el) this.frames.set(id, el);
+		else {
+			this.frames.delete(id);
+			this.states.delete(id);
+		}
+		this.emit();
+	}
+	/** Broadcast to every registered frame (or just `ids`). Returns how many frames were sent to. */
+	send(cmd, value, ids) {
+		let n = 0;
+		for (const [id, f] of this.frames) {
+			if (ids && !ids.includes(id)) continue;
+			f.contentWindow?.postMessage({
+				type: "ripple.demo",
+				cmd,
+				value
+			}, "*");
+			n++;
+		}
+		return n;
+	}
+};
+var useDemo = (bus) => (0, import_react.useSyncExternalStore)(bus.subscribe, bus.getSnapshot);
+var fmt = (n) => n === void 0 ? "–" : n >= 1e6 ? n.toExponential(1) : Math.round(n).toLocaleString();
+/** The synced Demo Control Strip: review workspaces show it whenever their windows include live demos. */
+function DemoStrip({ bus, ids, titles }) {
+	const { states } = useDemo(bus);
+	const live = ids.filter((i) => states.has(i));
+	const playing = live.length > 0 && live.every((i) => states.get(i).playing);
+	const speed = states.get(live[0] ?? "")?.speed ?? 1;
+	const send = (cmd, value) => {
+		bus.send(cmd, value, ids);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "dk-strip",
+		"data-chrome": true,
+		"data-testid": "demo-strip",
+		role: "toolbar",
+		"aria-label": "Demo controls",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				className: playing ? "on" : "",
+				"data-testid": "demo-play",
+				onClick: () => send(playing ? "pause" : "play"),
+				children: playing ? "⏸ Pause all" : "▶ Play all"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "dk-seg",
+				role: "group",
+				"aria-label": "speed",
+				children: SPEEDS.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					className: speed === s ? "on" : "",
+					"data-testid": `demo-speed-${s}`,
+					onClick: () => send("speed", s),
+					children: [s, "x"]
+				}, s))
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { children: ["Jump era", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+				"data-testid": "demo-era",
+				defaultValue: "",
+				onChange: (e) => {
+					if (e.target.value !== "") send("era", Number(e.target.value));
+					e.target.value = "";
+				},
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+					value: "",
+					disabled: true,
+					children: "…"
+				}), ERAS.map((n, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+					value: i,
+					children: n
+				}, n))]
+			})] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				"data-testid": "demo-unlock",
+				onClick: () => send("unlock"),
+				children: "Trigger unlock"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				"data-testid": "demo-reset",
+				onClick: () => send("reset"),
+				children: "Reset all"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "dk-telemetry",
+				"data-testid": "demo-telemetry",
+				children: ids.map((i) => {
+					const s = states.get(i);
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						"data-win": i,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: titles[i] ?? i }),
+							" ",
+							s ? `${s.playing ? "▶" : "⏸"} ${s.speed}x · ${s.eras?.[s.era] ?? ERAS[s.era]} · $${fmt(s.cash)} · ${fmt(s.units)} units · ${fmt(s.t)}s` : "waiting…"
+						]
+					}, i);
+				})
+			})
+		]
 	});
 }
 // src/desk/Desk.tsx
@@ -1265,8 +1727,10 @@ function Desk({ initial, store, test }) {
 	const [saveState, setSaveState] = (0, import_react.useState)("saved");
 	const [help, setHelp] = (0, import_react.useState)(false);
 	const [ready, setReady] = (0, import_react.useState)(0);
+	const bus = (0, import_react.useMemo)(() => new DemoBus(), []);
 	const placements = (0, import_react.useMemo)(() => resolve(board), [board]);
 	const ws = activeWorkspace(board);
+	const demoIds = (0, import_react.useMemo)(() => ws.order.filter((id) => board.windows[id]?.props?.demo), [ws, board.windows]);
 	const persist = (0, import_react.useCallback)(() => {
 		setSaveState("saving");
 		window.clearTimeout(saveTimer.current);
@@ -1455,6 +1919,7 @@ function Desk({ initial, store, test }) {
 		const down = (e) => {
 			if (e.target.closest("[data-chrome]")) return;
 			el.setPointerCapture(e.pointerId);
+			el.classList.add("is-dragging");
 			pts.set(e.pointerId, rel(e));
 			downAt = rel(e);
 			moved = 0;
@@ -1496,6 +1961,7 @@ function Desk({ initial, store, test }) {
 			}
 			pts.delete(e.pointerId);
 			pinch = 0;
+			if (pts.size === 0) el.classList.remove("is-dragging");
 		};
 		const wheel = (e) => {
 			if (e.target.closest("[data-scroll]")) return;
@@ -1522,6 +1988,18 @@ function Desk({ initial, store, test }) {
 			el.removeEventListener("wheel", wheel);
 		};
 	}, [dispatch, persist]);
+	(0, import_react.useEffect)(() => {
+		const onBlur = () => requestAnimationFrame(() => {
+			const a = document.activeElement;
+			const id = a instanceof HTMLIFrameElement ? a.closest("[data-win]")?.dataset.win : void 0;
+			if (id && activeWorkspace(boardRef.current).focus !== id) dispatch({
+				t: "focus",
+				to: { id }
+			});
+		});
+		window.addEventListener("blur", onBlur);
+		return () => window.removeEventListener("blur", onBlur);
+	}, [dispatch]);
 	(0, import_react.useEffect)(() => {
 		if (!test) return;
 		window.__desk = {
@@ -1586,6 +2064,7 @@ function Desk({ initial, store, test }) {
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: w.layout })
 						]
 					}), ps.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowView, {
+						bus,
 						p,
 						win: board.windows[p.id],
 						focused: w.id === board.active && w.focus === p.id,
@@ -1671,6 +2150,11 @@ function Desk({ initial, store, test }) {
 					})
 				]
 			}),
+			demoIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoStrip, {
+				bus,
+				ids: demoIds,
+				titles: Object.fromEntries(demoIds.map((i) => [i, board.windows[i].title.replace(/^Pretotype \d: /, "")]))
+			}),
 			help && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("aside", {
 				className: "dk-help",
 				"data-chrome": true,
@@ -1692,7 +2176,7 @@ function findPlacement(b, id) {
 		if (p) return p;
 	}
 }
-function WindowView({ p, win, focused, offset, onClose, onFocus }) {
+function WindowView({ p, win, bus, focused, offset, onClose, onFocus }) {
 	const r = p.rect;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
 		className: `dk-win${focused ? " is-focus" : ""}${p.visible ? "" : " is-hidden"}${p.titlebarOnly ? " is-bar" : ""}`,
@@ -1722,7 +2206,7 @@ function WindowView({ p, win, focused, offset, onClose, onFocus }) {
 			className: "dk-win-body",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowBody, {
 				win,
-				focused,
+				bus,
 				src: win.src ? srcOf(win.src) : void 0
 			})
 		})]
@@ -1868,7 +2352,115 @@ function perf(video = "/tiles/perf/8k.mp4") {
 	]);
 	return b;
 }
+/** Same-origin on purpose: `/pretotypes/` is staged next to the desk (scripts/deploy_desk.sh, `--assets pretotypes=<dir>`), so private hosts need no cross-origin cookies. */
+var PRETOTYPES = [
+	{
+		id: "pt-clay",
+		p: "clay",
+		title: "Pretotype 1: Claymation Diorama"
+	},
+	{
+		id: "pt-atelier",
+		p: "atelier",
+		title: "Pretotype 2: Tactile Hardware Atelier"
+	},
+	{
+		id: "pt-world",
+		p: "world",
+		title: "Pretotype 3: Painterly Living World"
+	}
+];
+var pretotypeUrl = (p, speed = 5) => `/pretotypes/?p=${p}&demo=1&speed=${speed}`;
+var GLB_SAMPLE = "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb";
+var MD_SAMPLE = "# Spatial desk\n\nA **tiling window manager** on an *infinite canvas*. Boards hold workspaces; each workspace has a layout and a kind.\n\n- `review`: compare and pick\n- `media`: transport and stats\n- `build`: apps and repos\n\n> Alt+O is overview, Alt+Space finds anything.\n\n[ripple](https://github.com/kvnloo/ripple)";
+var CODE_SAMPLE = "// the whole model: a board is data\nexport function run(b: Board, cmds: Command[]): Board {\n  return cmds.reduce((acc, c) => reduce(acc, c), b); // no side effects\n}";
+/** The featured board: three live game pretotypes in parallel (demo mode, one control strip), the style sheets, and one of every asset kind. */
+function pretotypes() {
+	let b = newBoard("pretotypes", "Pretotypes");
+	b = run(b, [
+		{
+			t: "renameWorkspace",
+			name: "3 live pretotypes",
+			kind: "review"
+		},
+		{
+			t: "layout",
+			to: "columns"
+		},
+		...PRETOTYPES.map((x) => open({
+			id: x.id,
+			kind: "web",
+			title: x.title,
+			src: pretotypeUrl(x.p),
+			props: { demo: true }
+		})),
+		{
+			t: "newWorkspace",
+			id: "ws-sheets",
+			name: "style sheets",
+			kind: "review",
+			layout: "grid"
+		},
+		...DIRT_STYLES.map((s) => open(dzi(`style-${s}`, `Style ${s}`, `/tiles/dirt-to-ai/styles/${s}/sheet.dzi`))),
+		{
+			t: "newWorkspace",
+			id: "ws-media",
+			name: "all media & apps",
+			kind: "media",
+			layout: "grid"
+		},
+		open({
+			id: "m-glb",
+			kind: "glb",
+			title: "3D (GLB)",
+			src: GLB_SAMPLE
+		}),
+		open({
+			id: "m-md",
+			kind: "markdown",
+			title: "Markdown",
+			props: { text: MD_SAMPLE }
+		}),
+		open({
+			id: "m-code",
+			kind: "code",
+			title: "Code",
+			props: {
+				text: CODE_SAMPLE,
+				lang: "ts"
+			}
+		}),
+		open({
+			id: "m-repo",
+			kind: "repo",
+			title: "kvnloo/ripple",
+			src: "kvnloo/ripple"
+		}),
+		{
+			t: "goto",
+			ws: 1
+		},
+		{
+			t: "view",
+			to: "workspace"
+		}
+	]);
+	const workspaces = b.workspaces.map((w) => w.id === b.workspaces[0].id ? {
+		...w,
+		weights: Object.fromEntries(PRETOTYPES.map((x) => [x.id, 2 / 3]))
+	} : w);
+	return {
+		...b,
+		workspaces,
+		projects: [{
+			id: "dirt-to-ai",
+			name: "Dirt to AI",
+			repo: "kvnloo/idle-clicker"
+		}]
+	};
+}
 var SEEDS = {
+	pretotypes,
 	"dirt-to-ai": dirtToAi,
 	quackles,
 	perf: () => perf()
@@ -1951,14 +2543,14 @@ async function openBoard(store, id) {
 /**
 * The spatial desk page: `/?mode=desk&board=<id>#t=<token>`. No Loro room, no relay: a board is its owner's desk,
 * stored on the server that serves it (token-guarded) or, off the server, in localStorage.
-*   ?board=<id>   which board (default dirt-to-ai; unknown ids that have a seed are created from it)
+*   ?board=<id>   which board (default pretotypes; unknown ids that have a seed are created from it)
 *   ?test=1       exposes window.__desk for the specs
 */
 async function mountDesk(root) {
 	initToken();
 	const q = new URLSearchParams(location.search);
 	const store = await pickStore();
-	const board = await openBoard(store, q.get("board") ?? "dirt-to-ai");
+	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Desk, {
 		initial: board,
 		store,

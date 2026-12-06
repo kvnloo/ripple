@@ -51,4 +51,38 @@ export function perf(video = "/tiles/perf/8k.mp4"): Board {
   return b;
 }
 
-export const SEEDS: Record<string, () => Board> = { "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };
+/** Same-origin on purpose: `/pretotypes/` is staged next to the desk (scripts/deploy_desk.sh, `--assets pretotypes=<dir>`), so private hosts need no cross-origin cookies. */
+export const PRETOTYPES = [
+  { id: "pt-clay", p: "clay", title: "Pretotype 1: Claymation Diorama" },
+  { id: "pt-atelier", p: "atelier", title: "Pretotype 2: Tactile Hardware Atelier" },
+  { id: "pt-world", p: "world", title: "Pretotype 3: Painterly Living World" },
+] as const;
+export const pretotypeUrl = (p: string, speed = 5) => `/pretotypes/?p=${p}&demo=1&speed=${speed}`;
+
+const GLB_SAMPLE = "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb";
+const MD_SAMPLE = "# Spatial desk\n\nA **tiling window manager** on an *infinite canvas*. Boards hold workspaces; each workspace has a layout and a kind.\n\n- `review`: compare and pick\n- `media`: transport and stats\n- `build`: apps and repos\n\n> Alt+O is overview, Alt+Space finds anything.\n\n[ripple](https://github.com/kvnloo/ripple)";
+const CODE_SAMPLE = "// the whole model: a board is data\nexport function run(b: Board, cmds: Command[]): Board {\n  return cmds.reduce((acc, c) => reduce(acc, c), b); // no side effects\n}";
+
+/** The featured board: three live game pretotypes in parallel (demo mode, one control strip), the style sheets, and one of every asset kind. */
+export function pretotypes(): Board {
+  let b = newBoard("pretotypes", "Pretotypes");
+  b = run(b, [
+    { t: "renameWorkspace", name: "3 live pretotypes", kind: "review" },
+    { t: "layout", to: "columns" },
+    ...PRETOTYPES.map((x): Command => open({ id: x.id, kind: "web", title: x.title, src: pretotypeUrl(x.p), props: { demo: true } })),
+    { t: "newWorkspace", id: "ws-sheets", name: "style sheets", kind: "review", layout: "grid" },
+    ...DIRT_STYLES.map((s) => open(dzi(`style-${s}`, `Style ${s}`, `/tiles/dirt-to-ai/styles/${s}/sheet.dzi`))),
+    { t: "newWorkspace", id: "ws-media", name: "all media & apps", kind: "media", layout: "grid" },
+    open({ id: "m-glb", kind: "glb", title: "3D (GLB)", src: GLB_SAMPLE }),
+    open({ id: "m-md", kind: "markdown", title: "Markdown", props: { text: MD_SAMPLE } }),
+    open({ id: "m-code", kind: "code", title: "Code", props: { text: CODE_SAMPLE, lang: "ts" } }),
+    open({ id: "m-repo", kind: "repo", title: "kvnloo/ripple", src: "kvnloo/ripple" }),
+    { t: "goto", ws: 1 },
+    { t: "view", to: "workspace" },
+  ]);
+  // `columns` gives each column weight x half the frame: 2/3 makes three columns fill the frame exactly
+  const workspaces = b.workspaces.map((w) => (w.id === b.workspaces[0]!.id ? { ...w, weights: Object.fromEntries(PRETOTYPES.map((x) => [x.id, 2 / 3])) } : w));
+  return { ...b, workspaces, projects: [{ id: "dirt-to-ai", name: "Dirt to AI", repo: "kvnloo/idle-clicker" }] };
+}
+
+export const SEEDS: Record<string, () => Board> = { pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };

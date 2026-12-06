@@ -22,6 +22,7 @@ const { values: a } = parseArgs({ options: {
   mobile: { type: "boolean", default: false },
   trace: { type: "boolean", default: true },
   cpu: { type: "string", default: "1" },
+  game: { type: "string", default: "" }, // r1 | r2 | r2h: local round-1/round-2/round-2+rate-hint game builds instead of vercel prod
 } });
 const [W, H] = a.vp.split("x").map(Number);
 const q = (xs, p) => { const s = [...xs].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : null; };
@@ -33,6 +34,11 @@ async function once() {
   if (a.uncapped) args.push("--disable-gpu-vsync", "--disable-frame-rate-limit");
   const browser = await chromium.launch({ channel: "chromium", headless: false, args });
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: a.mobile ? 3 : 2, isMobile: a.mobile, hasTouch: a.mobile });
+  const LOCAL = { r1: 43401, r2: 43402, r2h: 43403 }[a.game];
+  if (LOCAL) await ctx.route(/dirt-to-ai-game\.vercel\.app/, async (route) => { // serve a local game build under the vercel origin
+    const u = new URL(route.request().url()); u.protocol = "http:"; u.host = `127.0.0.1:${LOCAL}`;
+    return route.fulfill({ response: await route.fetch({ url: u.toString() }) });
+  });
   const page = await ctx.newPage();
   await page.addInitScript(() => {
     window.__lt = [];

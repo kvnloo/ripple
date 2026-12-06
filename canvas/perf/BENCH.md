@@ -37,6 +37,51 @@ Not tried yet (queued, in order): cap iframe frame rate by only compositing the 
 reduce DPR for unfocused iframes; `content-visibility`; run 4x-CPU arm A/B on the same candidates. Candidates that cannot help
 this board: OffscreenCanvas/workers/WebGPU (the cost is in the cross-origin game iframes, which the desk does not control), tile decode budget (no tiles on this board).
 
+## Why Kevin saw "very laggy" while Chromium says fine: Safari at 2x (measured)
+
+Harness: `perf/engine-bench.mjs` + `perf/run-engines.sh` (rAF-interval cadence; works in WebKit, which has no CDP). Games served locally,
+round 1 = idle-clicker@961576e (particle cap 700), round 2 = @6c8a4bd (cap 90, what prod serves since ~02:10). 3 live games, 1440x900,
+host otherwise idle, 3 launches per cell. Pan p95 in ms (per launch, sorted) / fps. `results/eng-webkit.jsonl`, `eng-chromium.jsonl`.
+
+| engine | DPR | game | speed | pan p95 per launch | pan fps per launch |
+|---|---|---|---|---|---|
+| WebKit (60 Hz) | 1 | r1 | 5 / 25 | 19-22 / 19-20 | 58-59 / 59-60 |
+| WebKit | 1 | r2 | 5 / 25 | 24-117 / 20-56 | 25-58 / 43-59 |
+| WebKit | **2** | r1 | 5 | **25 / 110 / 111** | **58 / 11 / 10** |
+| WebKit | **2** | r1 | 25 | 20 / 58 / 116 | 59 / 40 / 10 |
+| WebKit | **2** | r2 | 5 | **109 / 115 / 146** | **13 / 10 / 9** |
+| WebKit | 2 | r2 | 25 | 19 / 20 / 22 | 59 / 59 / 57 |
+| Chromium (120 Hz) | 1 and 2 | r1, r2 | 5, 25 | 16.8-18.2 (two outliers 25-33) | 78-98 |
+
+Findings:
+- **WebKit at DPR 2 (every retina Mac in Safari) is bimodal: a launch either runs ~60 fps or sticks at ~10 fps (p95 ~110 ms).** At speed 5 it
+  is slow in most launches, for both game rounds. **Round 2 did not fix it** (speed 5: 3 of 3 slow). Chromium never shows it.
+- It is the combination: one game alone in WebKit at DPR 2 is 60 fps (`perf/solo.mjs`, 6 of 6 launches p95 19 ms), and the `kinds` board at DPR 2 is 60 fps
+  (4 of 4). Three game iframes under the desk's transformed world layer trigger it.
+- Not yet explained. Ruled out by A/B below: per-window layers, the world's `will-change`, the desk-to-game rate hint.
+- Caveat: Playwright WebKit is the Safari engine in a test window, not Safari. A real Safari check is still owed.
+
+### Ledger additions (WebKit, DPR 2, interleaved A/B; the effect is bimodal so judge the slow-launch count, not a median)
+
+| id | change | A (base) slow launches | B slow launches | verdict |
+|---|---|---|---|---|
+| C2 | `will-change: transform` on every `.dk-win` (own layer per window), r1 s5, 4 rounds | 2/4 | 3/4 | **reverted**: no gain |
+| C3 | drop `will-change` from `.dk-world`, r2 s5, 6 rounds | 2/6 | 4/6 | **reverted**: no gain |
+| D1 | desk posts `{ripple:"rate",fps}` (10 fps unfocused, 30 focused-while-moving) + game shim gating rAF (`perf/candidates/`), r2 s5, 5 rounds | 3/5 | **5/5** | **reverted**: no gain; the slow mode does not come from the games' rAF rate |
+
+D1 note: the games' cost is not their rAF loop, so asking them to slow it down does not help in WebKit. The hint code is kept as a patch under
+`perf/candidates/` only; it is not in the desk.
+
+## Not measured (blockers, so the phone target is still open)
+
+- **Real phone: none.** adb works to the S22 (RFCTA1RZAQY) and S25 (tcpip), but a Chrome DevTools session needs a UI step, and every UI step must run on a
+  virtual display, never display 0. Stock scrcpy 5.0.1 creates the display on the S22 (Android 16) and then the server dies ("Server connection
+  failed"), and the focus-safe display tooling lives on groot, which is offline (ssh times out). No input was sent to any phone.
+- **Firefox:** headed Playwright Firefox hangs at launch on this host (180 s timeout); headless paces rAF wrongly. No numbers.
+- **WebKit mobile emulation:** Playwright rejects `mouse.wheel` in mobile WebKit, so the phone arm of `run-engines.sh` was removed.
+- **GPUI/wgpu spike:** not run (see DECISIONS.md).
+
 ## Limits
 
-Single machine, one run per arm per round, host load varied (load ~5 at times). Differences under ~10% are noise. No phone run.
+Single machine, host load varied earlier in the card; the run in the table above was on an idle host (another worker's overlapping runs, `webkit-dpr2`,
+`rate-webkit`, `xbrowser*`, `eng-webkit-pass0`, are kept for the record but are contaminated: do not quote them). Differences under ~10% are noise.

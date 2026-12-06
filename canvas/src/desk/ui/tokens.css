@@ -1,0 +1,112 @@
+/*
+ * Ripple desk design system: tokens.
+ * Every colour, size, radius, shadow and duration in the desk comes from a --dk-* variable defined here.
+ * Three looks (concepts A/B/C) are three token sets; components never branch on the theme.
+ *   [data-theme="a"]  Night Atlas   warm black, ivory ink, Dash gold as light        (Sound Atlas / Dash lineage)
+ *   [data-theme="b"]  Paper Studio  cream paper, graphite ink, ink-blue accent       (Keyes & Fox document lineage)
+ *   [data-theme="c"]  Console       cold graphite, mint signal, mono labels, 4px     (Omarchy / hardware HUD lineage)
+ */
+@font-face { font-family: "Hanken Grotesk"; src: url("./fonts/hanken-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Cormorant Garamond"; src: url("./fonts/cormorant-garamond-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Cormorant Garamond"; src: url("./fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("./fonts/newsreader-latin-wght-normal.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("./fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+.dk {
+  /* scale (theme independent) */
+  --dk-s1: 4px; --dk-s2: 8px; --dk-s3: 12px; --dk-s4: 16px; --dk-s5: 24px; --dk-s6: 32px;
+  --dk-fs-1: 11px; --dk-fs-2: 12px; --dk-fs-3: 13px; --dk-fs-4: 15px; --dk-fs-5: 18px; --dk-fs-6: 24px; --dk-fs-7: 34px;
+  --dk-dur-fast: 160ms; --dk-dur-med: 280ms; --dk-dur-slow: 440ms;
+  --dk-ease-out: cubic-bezier(.23, 1, .32, 1);      /* the user is driving: fast start, soft landing */
+  --dk-ease-io: cubic-bezier(.65, 0, .35, 1);      /* the desk is driving: travel between places */
+  --dk-hit: 44px;                                    /* minimum touch target */
+  --dk-safe-b: env(safe-area-inset-bottom, 0px);
+  --dk-safe-t: env(safe-area-inset-top, 0px);
+  --dk-font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --dk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* ---- A: Night Atlas (default) ---- */
+.dk, .dk[data-theme="a"] {
+  color-scheme: dark;
+  --dk-bg: #0c0c0a;
+  --dk-bg-dot: rgba(236, 232, 223, .09);
+  --dk-surface: rgba(26, 25, 21, .66);               /* glass */
+  --dk-surface-solid: #16150f;
+  --dk-surface-2: rgba(236, 232, 223, .06);
+  --dk-surface-3: rgba(236, 232, 223, .11);
+  --dk-win: #12110d;
+  --dk-hairline: rgba(236, 232, 223, .10);
+  --dk-hairline-strong: rgba(236, 232, 223, .20);
+  --dk-ink: #ece8df; --dk-ink-2: rgba(236, 232, 223, .68); --dk-ink-3: rgba(236, 232, 223, .44);
+  --dk-accent: #d7b986; --dk-accent-hi: #e6cd96; --dk-on-accent: #1b1509;
+  --dk-accent-wash: rgba(236, 232, 223, .08);
+  --dk-ok: #9fd3a6; --dk-warn: #e58a5a; --dk-err: #ff9d8c;
+  --dk-font-display: "Cormorant Garamond", Georgia, serif;
+  --dk-display-w: 600; --dk-display-track: 0; --dk-label-font: var(--dk-font-body); --dk-label-case: none; --dk-label-track: 0;
+  --dk-r1: 10px; --dk-r2: 14px; --dk-r3: 22px; --dk-win-r: 14px;
+  --dk-glass: blur(14px) saturate(1.15);
+  --dk-rim: inset 0 1px 0 rgba(236, 232, 223, .10);
+  --dk-e1: 0 1px 2px rgba(0, 0, 0, .5);
+  --dk-e2: 0 8px 24px rgba(0, 0, 0, .45), var(--dk-rim);
+  --dk-e3: 0 24px 64px rgba(0, 0, 0, .6), var(--dk-rim);
+  --dk-focus-glow: 0 0 0 1px var(--dk-accent), 0 0 32px rgba(215, 185, 134, .18);
+  --dk-rise: 18px;
+}
+
+/* ---- B: Paper Studio ---- */
+.dk[data-theme="b"] {
+  color-scheme: light;
+  --dk-bg: #e9e4d8;
+  --dk-bg-dot: rgba(31, 29, 25, .13);
+  --dk-surface: rgba(251, 248, 241, .78);
+  --dk-surface-solid: #fbf8f1;
+  --dk-surface-2: rgba(31, 29, 25, .05);
+  --dk-surface-3: rgba(31, 29, 25, .09);
+  --dk-win: #fbf8f1;
+  --dk-hairline: rgba(31, 29, 25, .14);
+  --dk-hairline-strong: rgba(31, 29, 25, .28);
+  --dk-ink: #1f1d19; --dk-ink-2: rgba(31, 29, 25, .70); --dk-ink-3: rgba(31, 29, 25, .46);
+  --dk-accent: #2c4a93; --dk-accent-hi: #3d5fb3; --dk-on-accent: #fbf8f1;
+  --dk-accent-wash: rgba(44, 74, 147, .10);
+  --dk-ok: #2f7a4a; --dk-warn: #9a6a12; --dk-err: #b3382a;
+  --dk-font-display: "Newsreader", Georgia, serif;
+  --dk-display-w: 500; --dk-display-track: -.01em; --dk-label-font: var(--dk-font-body); --dk-label-case: none; --dk-label-track: 0;
+  --dk-r1: 6px; --dk-r2: 10px; --dk-r3: 16px; --dk-win-r: 8px;
+  --dk-glass: blur(14px) saturate(1.2);
+  --dk-rim: inset 0 1px 0 rgba(255, 255, 255, .8);
+  --dk-e1: 0 1px 1px rgba(60, 50, 30, .10);
+  --dk-e2: 0 6px 18px rgba(60, 50, 30, .14), var(--dk-rim);
+  --dk-e3: 0 18px 48px rgba(60, 50, 30, .20), var(--dk-rim);
+  --dk-focus-glow: 0 0 0 2px var(--dk-accent), 0 10px 30px rgba(44, 74, 147, .16);
+  --dk-rise: 0px;
+}
+
+/* ---- C: Console ---- */
+.dk[data-theme="c"] {
+  color-scheme: dark;
+  --dk-bg: #090d10;
+  --dk-bg-dot: rgba(98, 230, 181, .10);
+  --dk-surface: rgba(14, 20, 24, .86);
+  --dk-surface-solid: #0e1418;
+  --dk-surface-2: rgba(214, 226, 228, .05);
+  --dk-surface-3: rgba(214, 226, 228, .10);
+  --dk-win: #0b1013;
+  --dk-hairline: rgba(214, 226, 228, .13);
+  --dk-hairline-strong: rgba(214, 226, 228, .28);
+  --dk-ink: #d6e2e4; --dk-ink-2: rgba(214, 226, 228, .66); --dk-ink-3: rgba(214, 226, 228, .42);
+  --dk-accent: #62e6b5; --dk-accent-hi: #8ff2cc; --dk-on-accent: #04130d;
+  --dk-accent-wash: rgba(98, 230, 181, .12);
+  --dk-ok: #62e6b5; --dk-warn: #f0c35c; --dk-err: #ff7a7a;
+  --dk-font-display: "JetBrains Mono", ui-monospace, monospace;
+  --dk-display-w: 600; --dk-display-track: -.02em; --dk-label-font: var(--dk-font-mono); --dk-label-case: uppercase; --dk-label-track: .08em;
+  --dk-r1: 3px; --dk-r2: 4px; --dk-r3: 6px; --dk-win-r: 4px;
+  --dk-glass: blur(6px);
+  --dk-rim: inset 0 0 0 1px rgba(214, 226, 228, .04);
+  --dk-e1: none;
+  --dk-e2: 0 0 0 1px var(--dk-hairline);
+  --dk-e3: 0 12px 40px rgba(0, 0, 0, .6), 0 0 0 1px var(--dk-hairline);
+  --dk-focus-glow: 0 0 0 1px var(--dk-accent), 0 0 20px rgba(98, 230, 181, .22);
+  --dk-rise: 6px;
+}

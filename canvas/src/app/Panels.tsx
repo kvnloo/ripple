@@ -8,6 +8,7 @@ import type { ArtifactData, Card, Mark } from "@kvnloo/ripple-sync/model";
 import { BLOB_MAX_BYTES } from "@kvnloo/ripple-sync/model";
 import { tryRule, useCardsVersion, useDocLists, useMeta, useRoom } from "./ctx";
 import { ui, useUi, type Tool } from "./ui";
+import { Icon, type IconName } from "./icons";
 
 // ------------------------------------------------------------------ tool rail
 export function ToolRail({ api }: { api: React.MutableRefObject<CanvasApi | null> }) {
@@ -19,51 +20,51 @@ export function ToolRail({ api }: { api: React.MutableRefObject<CanvasApi | null
     if (c && ["sticky", "text", "code", "frame"].includes(type)) ui.set({ editingId: c.id });
     return c;
   };
-  const tools: [Tool, string, string][] = [["select", "Sel", "Select / lasso"], ["hand", "Pan", "Pan"], ["pen", "Pen", "Pen"]];
+  const tools: [Tool, IconName, string][] = [["select", "select", "Select / lasso"], ["hand", "hand", "Pan"], ["pen", "pen", "Pen"]];
   const sel = () => api.current?.selection() ?? [];
   return (
     <nav className="toolrail" aria-label="tools">
       {tools.map(([t, icon, label]) => (
-        <button key={t} className={tool === t ? "on" : ""} title={label} aria-label={label} aria-pressed={tool === t} onClick={() => ui.set({ tool: t })}>{icon}</button>
+        <button key={t} className={tool === t ? "on" : ""} title={label} aria-label={label} aria-pressed={tool === t} data-label={label} onClick={() => ui.set({ tool: t })}><Icon name={icon} /></button>
       ))}
       <hr />
-      <button title="Sticky (N)" aria-label="Sticky" onClick={() => mk("sticky", { text: "" })}>Stk</button>
-      <button title="Text" aria-label="Text" onClick={() => mk("text", { text: "" })}>T</button>
-      <button title="Frame" aria-label="Frame" onClick={() => mk("frame", { title: "" })}>Frm</button>
-      <button title="Code" aria-label="Code" onClick={() => mk("code", { lang: "ts", text: "" })}>{"{}"}</button>
-      <button title="Link / YouTube" aria-label="Link" onClick={() => {
+      <button title="Sticky (N)" data-label="Sticky (N)" aria-label="Sticky" onClick={() => mk("sticky", { text: "" })}><Icon name="sticky" /></button>
+      <button title="Text" data-label="Text" aria-label="Text" onClick={() => mk("text", { text: "" })}><Icon name="text" /></button>
+      <button title="Frame" data-label="Frame" aria-label="Frame" onClick={() => mk("frame", { title: "" })}><Icon name="frame" /></button>
+      <button title="Code" data-label="Code" aria-label="Code" onClick={() => mk("code", { lang: "ts", text: "" })}><Icon name="code" /></button>
+      <button title="Link / YouTube" data-label="Link / YouTube" aria-label="Link" onClick={() => {
         const url = prompt("Link URL (YouTube links embed)");
         if (url && /^https?:\/\//.test(url)) mk("link", { url, embed: /youtu\.?be/.test(url) ? "youtube" : undefined });
-      }}>Lnk</button>
-      <button title="Poll" aria-label="Poll" onClick={() => {
+      }}><Icon name="link" /></button>
+      <button title="Poll" data-label="Poll" aria-label="Poll" onClick={() => {
         const q = prompt("Poll question");
         if (!q) return;
         const opts = (prompt("Options, comma separated", "yes, no") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
         mk("poll", { question: q, options: opts, votes: {} });
-      }}>Pol</button>
-      <button title="Decision (logs selection)" aria-label="Decision" onClick={() => {
+      }}><Icon name="poll" /></button>
+      <button title="Decision (logs selection)" data-label="Decision (logs selection)" aria-label="Decision" onClick={() => {
         const t = prompt("Decision");
         if (!t) return;
         const ids = sel();
         const c = mk("decision", { text: t });
         if (c) tryRule(ctx, () => ctx.room.addDecision(ctx.me, t, [c.id, ...ids]));
-      }}>Dec</button>
-      <button title="Variants from 3 selected cards" aria-label="Variants" onClick={() => {
+      }}><Icon name="decision" /></button>
+      <button title="Variants from 3 selected cards" data-label="Variants from 3 selected cards" aria-label="Variants" onClick={() => {
         const ids = sel().filter((id) => ctx.room.card(id)?.type !== "variant_set");
         if (ids.length !== 3) { ctx.toast("select exactly 3 cards to make a variant set"); return; }
         const p = prompt("What are these variants answering?") ?? "variants";
         const first = ctx.room.card(ids[0])!;
         const marks: Record<string, Record<string, Mark>> = {};
         api.current?.createAt("variant_set", { prompt: p, variantIds: ids, marks }, { x: first.x, y: first.y });
-      }}>Var</button>
-      <button title="Upload image / video / HTML artifact" aria-label="Upload" onClick={() => file.current?.click()}>Up</button>
+      }}><Icon name="variants" /></button>
+      <button title="Upload image / video / HTML artifact" data-label="Upload image / video / HTML artifact" aria-label="Upload" onClick={() => file.current?.click()}><Icon name="upload" /></button>
       <input ref={file} type="file" hidden data-testid="upload" accept="image/*,video/*,.html,text/html" onChange={async (e) => {
         const f = e.target.files?.[0];
         e.target.value = "";
         if (f) await addFile(ctx, api, f);
       }} />
       <hr />
-      <button title="Reel export" aria-label="Reel" onClick={() => ui.set({ reelOpen: true })}>Reel</button>
+      <button title="Reel export" data-label="Reel export" aria-label="Reel" onClick={() => ui.set({ reelOpen: true })}><Icon name="reel" /></button>
     </nav>
   );
 }
@@ -278,6 +279,29 @@ export function UndoPatchBar() {
       Patch applied to {receiptLine(ctx.room.card(last.targetId) ?? ({ type: "sticky", author: { name: "?" }, data: {} } as never))}
       <button onClick={() => { if (tryRule(ctx, () => ctx.room.undoPatch(ctx.me, last))) drop(); }}>Undo</button>
       <button onClick={drop}>keep</button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ empty board
+export function EmptyBoard({ api }: { api: React.MutableRefObject<CanvasApi | null> }) {
+  const ctx = useRoom();
+  useCardsVersion(ctx.room);
+  if (ctx.room.cards().size > 0) return null;
+  const add = (type: Card["type"], data: Record<string, unknown>) => {
+    const c = api.current?.createAt(type, data, api.current.center());
+    if (c && type !== "frame") ui.set({ editingId: c.id });
+  };
+  return (
+    <div className="empty-board" data-testid="empty-board">
+      <h2>A clear board</h2>
+      <p>Put the first idea down. Your agents will add ghost cards here; nothing lands until you press Drop.</p>
+      <div className="empty-actions">
+        <button className="primary" onClick={() => add("sticky", { text: "" })}><Icon name="sticky" /> Add a sticky</button>
+        <button onClick={() => add("text", { text: "" })}><Icon name="text" /> Write a note</button>
+        <button onClick={() => add("frame", { title: "" })}><Icon name="frame" /> Draw a frame</button>
+      </div>
+      <p className="empty-hint">Drop an image, video or HTML file anywhere to share it. Press <kbd>N</kbd> for a sticky.</p>
     </div>
   );
 }

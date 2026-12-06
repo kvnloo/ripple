@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-Dzx50PuF.js","assets/protocol-CxI9IX4R.js","assets/boot-FI7Nimje.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DMTFVMlO.js","assets/protocol-CxI9IX4R.js","assets/boot-FI7Nimje.css"])))=>i.map(i=>d[i]);
 import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CxI9IX4R.js";
 // ../sync/src/model/apps.ts
 var TERMINAL = /* @__PURE__ */ new Set([
@@ -10558,12 +10558,12 @@ var topic_strategy_default = ({ defaultConfig, steadyAnnounceIntervalMs = defaul
 * * Gx, Gy are coordinates of Generator / base point
 */
 var freeze = Object.freeze;
-var P$1 = 115792089237316195423570985008687907853269984665640564039457584007908834671663n;
+var P$2 = 115792089237316195423570985008687907853269984665640564039457584007908834671663n;
 var N$1 = 115792089237316195423570985008687907852837564279074904382605163141518161494337n;
 var Gx = 55066263022277343669578718895168534326250603453777594175500187360389116729240n;
 var Gy = 32670510020758816978083085130507043184471273380659243275938904335757337482424n;
 var secp256k1_CURVE = freeze({
-	p: P$1,
+	p: P$2,
 	n: N$1,
 	h: 1n,
 	a: 0n,
@@ -10641,7 +10641,7 @@ var arange = (n, min, max, msg = "bad number: out of range") => {
 	throw new RangeError(msg);
 };
 /** Canonical modular reduction. Callers must provide a positive modulus. */
-var M$1 = (a, b = P$1) => (a %= b) >= 0n ? a : b + a;
+var M$1 = (a, b = P$2) => (a %= b) >= 0n ? a : b + a;
 var modN = (a) => M$1(a, N$1);
 /** Modular inversion using extended euclidean GCD. Variable-time (non-CT). */
 var invert = (number, modulo) => {
@@ -10677,9 +10677,9 @@ var E_BADPOINT = "bad point: not on curve";
 */
 var koblitz = (x) => M$1(M$1(x * x) * x + 7n);
 /** assert is element of field mod P (incl. 0 for projective infinity coordinates) */
-var FpIsValid = (n) => arange(n, 0n, P$1);
+var FpIsValid = (n) => arange(n, 0n, P$2);
 /** assert is element of field mod P (excl. 0 where current callers need a non-zero coordinate) */
-var FpIsValidNot0 = (n) => arange(n, 1n, P$1);
+var FpIsValidNot0 = (n) => arange(n, 1n, P$2);
 /** assert is element of field mod N (excl. 0), matching the shared BIP340 scalar-failure rule used here.
 * There is deliberately no FnIsValid: no caller accepts the scalar 0. */
 var FnIsValidNot0 = (n) => arange(n, 1n, N$1);
@@ -10692,8 +10692,8 @@ var lift_x = (x) => {
 	const c = koblitz(FpIsValidNot0(x));
 	let r = 1n;
 	for (let num = c, e = 115792089237316195423570985008687907853269984665640564039457584007908834671664n / 4n; e > 0n; e >>= 1n) {
-		if (e & 1n) r = r * num % P$1;
-		num = num * num % P$1;
+		if (e & 1n) r = r * num % P$2;
+		num = num * num % P$2;
 	}
 	if (M$1(r * r) !== c) throw new Error("sqrt invalid");
 	return new Point(x, isEven(r) ? r : M$1(-r), 1n);
@@ -10867,7 +10867,7 @@ var Point = class Point {
 			x,
 			y
 		};
-		const iz = invert(z, P$1);
+		const iz = invert(z, P$2);
 		if (M$1(z * iz) !== 1n) throw new Error("inverse invalid");
 		return {
 			x: M$1(x * iz),
@@ -33236,7 +33236,7 @@ function re(e, t, n) {
 		return t && (i = o$1(e, r.distance, n)), (e + i) / 2;
 	}, e[0].pressure);
 }
-function P(e, n = {}) {
+function P$1(e, n = {}) {
 	let { size: r = 16, smoothing: a = .5, thinning: f = .5, simulatePressure: m = !0, easing: _ = (e) => e, start: v = {}, end: b = {}, last: x = !1 } = n, { cap: S = !0, easing: w = (e) => e * (2 - e) } = v, { cap: T = !0, easing: P = (e) => --e * e * e + 1 } = b;
 	if (e.length === 0 || r <= 0) return [];
 	let F = e[e.length - 1].runningLength, I = N(v.taper, r, F), L = N(b.taper, r, F), R = (r * a) ** 2, z = [], B = [], V = re(e, m, r), H = i(r, f, e[e.length - 1].pressure, _), U, W = e[0].vector, G = e[0].point, K = G, q = G, J = K, Y = !1;
@@ -33313,7 +33313,7 @@ function L(e, t = {}) {
 	return u[0].vector = u[1]?.vector || [0, 0], u;
 }
 function R(e, t = {}) {
-	return P(L(e, t), t);
+	return P$1(L(e, t), t);
 }
 // src/cards/ink.ts
 /** perfect-freehand outline of `[x, y, pressure]` points as an SVG path. */
@@ -35043,6 +35043,44 @@ function decisionsMarkdown(meta, decisions, nameOf = (p) => p) {
 	}
 	return lines.join("\n") + "\n";
 }
+// src/app/icons.tsx
+/** Ripple icon set: 20px grid, 1.6 stroke, currentColor. One family so the rail reads as a system, not letters. */
+var P = {
+	select: "M5 3l12 6-5 1.6L10 16 5 3z",
+	hand: "M7 11V5.5a1.5 1.5 0 013 0V10m0-4.5a1.5 1.5 0 013 0V10m0-3a1.5 1.5 0 013 0v5.5A5 5 0 0111 17a5 5 0 01-4-2l-2.5-3.2a1.4 1.4 0 012.2-1.7L7 11",
+	pen: "M4 16l1-4L14 3l3 3-9 9-4 1zM12 5l3 3",
+	sticky: "M4 4h12v8l-4 4H4V4zM12 16v-4h4",
+	text: "M5 5h10M10 5v10M8 15h4",
+	frame: "M6 3v14M14 3v14M3 6h14M3 14h14",
+	code: "M8 6l-4 4 4 4M12 6l4 4-4 4",
+	link: "M8.5 11.5a3 3 0 004.2 0l2.3-2.3a3 3 0 00-4.2-4.2l-.7.7M11.5 8.5a3 3 0 00-4.2 0L5 10.8a3 3 0 004.2 4.2l.7-.7",
+	poll: "M4 16V9m4 7V4m4 12v-5m4 5V7",
+	decision: "M4 10.5l4 4 8-9",
+	variants: "M3 5h4v10H3zM8 5h4v10H8zM13 5h4v10h-4z",
+	upload: "M10 14V4m0 0L6 8m4-4l4 4M4 16h12",
+	reel: "M4 5h12v10H4zM8 8.5v3l3-1.5-3-1.5z",
+	expand: "M12 4h4v4M8 16H4v-4M16 4l-5 5M4 16l5-5",
+	agents: "M10 3l2 4 4 .6-3 3 .8 4.4L10 13l-3.8 2 .8-4.4-3-3L8 7l2-4z",
+	drop: "M10 4v9m0 0l-4-4m4 4l4-4M4 16h12",
+	invite: "M10 4v12M4 10h12",
+	end: "M5 5h10v10H5z",
+	dock: "M10 4v9m0 0l-4-4m4 4l4-4M4 16h12"
+};
+function Icon({ name, size = 18 }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+		className: "ico",
+		width: size,
+		height: size,
+		viewBox: "0 0 20 20",
+		fill: "none",
+		stroke: "currentColor",
+		strokeWidth: "1.6",
+		strokeLinecap: "round",
+		strokeLinejoin: "round",
+		"aria-hidden": "true",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: P[name] })
+	});
+}
 // src/app/Panels.tsx
 function ToolRail({ api }) {
 	const ctx = useRoom();
@@ -35061,17 +35099,17 @@ function ToolRail({ api }) {
 	const tools = [
 		[
 			"select",
-			"Sel",
+			"select",
 			"Select / lasso"
 		],
 		[
 			"hand",
-			"Pan",
+			"hand",
 			"Pan"
 		],
 		[
 			"pen",
-			"Pen",
+			"pen",
 			"Pen"
 		]
 	];
@@ -35085,39 +35123,45 @@ function ToolRail({ api }) {
 				title: label,
 				"aria-label": label,
 				"aria-pressed": tool === t,
+				"data-label": label,
 				onClick: () => ui.set({ tool: t }),
-				children: icon
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: icon })
 			}, t)),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("hr", {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Sticky (N)",
+				"data-label": "Sticky (N)",
 				"aria-label": "Sticky",
 				onClick: () => mk("sticky", { text: "" }),
-				children: "Stk"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "sticky" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Text",
+				"data-label": "Text",
 				"aria-label": "Text",
 				onClick: () => mk("text", { text: "" }),
-				children: "T"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "text" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Frame",
+				"data-label": "Frame",
 				"aria-label": "Frame",
 				onClick: () => mk("frame", { title: "" }),
-				children: "Frm"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "frame" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Code",
+				"data-label": "Code",
 				"aria-label": "Code",
 				onClick: () => mk("code", {
 					lang: "ts",
 					text: ""
 				}),
-				children: "{}"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "code" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Link / YouTube",
+				"data-label": "Link / YouTube",
 				"aria-label": "Link",
 				onClick: () => {
 					const url = prompt("Link URL (YouTube links embed)");
@@ -35126,10 +35170,11 @@ function ToolRail({ api }) {
 						embed: /youtu\.?be/.test(url) ? "youtube" : void 0
 					});
 				},
-				children: "Lnk"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "link" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Poll",
+				"data-label": "Poll",
 				"aria-label": "Poll",
 				onClick: () => {
 					const q = prompt("Poll question");
@@ -35141,10 +35186,11 @@ function ToolRail({ api }) {
 						votes: {}
 					});
 				},
-				children: "Pol"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "poll" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Decision (logs selection)",
+				"data-label": "Decision (logs selection)",
 				"aria-label": "Decision",
 				onClick: () => {
 					const t = prompt("Decision");
@@ -35153,10 +35199,11 @@ function ToolRail({ api }) {
 					const c = mk("decision", { text: t });
 					if (c) tryRule(ctx, () => ctx.room.addDecision(ctx.me, t, [c.id, ...ids]));
 				},
-				children: "Dec"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "decision" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Variants from 3 selected cards",
+				"data-label": "Variants from 3 selected cards",
 				"aria-label": "Variants",
 				onClick: () => {
 					const ids = sel().filter((id) => ctx.room.card(id)?.type !== "variant_set");
@@ -35175,13 +35222,14 @@ function ToolRail({ api }) {
 						y: first.y
 					});
 				},
-				children: "Var"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "variants" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Upload image / video / HTML artifact",
+				"data-label": "Upload image / video / HTML artifact",
 				"aria-label": "Upload",
 				onClick: () => file.current?.click(),
-				children: "Up"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "upload" })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
 				ref: file,
@@ -35198,9 +35246,10 @@ function ToolRail({ api }) {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("hr", {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				title: "Reel export",
+				"data-label": "Reel export",
 				"aria-label": "Reel",
 				onClick: () => ui.set({ reelOpen: true }),
-				children: "Reel"
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "reel" })
 			})
 		]
 	});
@@ -35602,6 +35651,49 @@ function UndoPatchBar() {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				onClick: drop,
 				children: "keep"
+			})
+		]
+	});
+}
+function EmptyBoard({ api }) {
+	const ctx = useRoom();
+	useCardsVersion(ctx.room);
+	if (ctx.room.cards().size > 0) return null;
+	const add = (type, data) => {
+		const c = api.current?.createAt(type, data, api.current.center());
+		if (c && type !== "frame") ui.set({ editingId: c.id });
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "empty-board",
+		"data-testid": "empty-board",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "A clear board" }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Put the first idea down. Your agents will add ghost cards here; nothing lands until you press Drop." }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "empty-actions",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						className: "primary",
+						onClick: () => add("sticky", { text: "" }),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "sticky" }), " Add a sticky"]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						onClick: () => add("text", { text: "" }),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "text" }), " Write a note"]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						onClick: () => add("frame", { title: "" }),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Icon, { name: "frame" }), " Draw a frame"]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "empty-hint",
+				children: [
+					"Drop an image, video or HTML file anywhere to share it. Press ",
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("kbd", { children: "N" }),
+					" for a sticky."
+				]
 			})
 		]
 	});
@@ -36106,6 +36198,7 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 							apiRef: api,
 							cull
 						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyBoard, { api }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AgentTray, {})
 					]
 				}),
@@ -37962,7 +38055,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-Dzx50PuF.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-DMTFVMlO.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	agent: hostedByHermes() ? "hermes" : void 0

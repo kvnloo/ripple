@@ -9,7 +9,7 @@ import type { AgentToPage, Author, Card, Presence } from "@kvnloo/ripple-sync/mo
 import { BLOB_MAX_BYTES } from "@kvnloo/ripple-sync/model";
 import { sha256Hex } from "@kvnloo/ripple-sync/b64";
 import { Ctx, type RoomCtx, type Toast, useRoom } from "./ctx";
-import { AgentTray, addFile, FullArtifact, InstructionBox, Reel, ResumeChip, ToolRail, Toasts, UndoPatchBar } from "./Panels";
+import { AgentTray, addFile, FullArtifact, InstructionBox, Reel, ResumeChip, ToolRail, EmptyBoard, Toasts, UndoPatchBar } from "./Panels";
 import { TopBar } from "./TopBar";
 import { ui } from "./ui";
 
@@ -210,6 +210,7 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
         <div className="main">
           <ToolRail api={api} />
           <Canvas apiRef={api} cull={cull} />
+          <EmptyBoard api={api} />
           <AgentTray />
         </div>
         <ResumeChip />

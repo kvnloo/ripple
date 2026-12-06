@@ -1,0 +1,88 @@
+import { newBoard, run, type Board, type Command, type Win } from "@kvnloo/canvas-wm";
+
+/** Where the private Dirt-to-AI pyramids are served from: `bin/ripple-review --assets dirt-to-ai=<clone of kvnloo/dirt-to-ai-assets>`. */
+export const DIRT_STYLES = ["A", "B", "C", "D", "E"] as const;
+const PAGES = "https://kvnloo.github.io/quackles-assets";
+export const QUACKLES = ["blue", "dark", "day", "night", "white", "mushroom"] as const;
+
+const dzi = (id: string, title: string, src: string): Win => ({ id, kind: "dzi", title, src });
+const open = (win: Win): Command => ({ t: "open", win });
+
+/** The first deliverable: the five Dirt-to-AI style sheets as one tiled workspace, plus a notes workspace. */
+export function dirtToAi(): Board {
+  let b = newBoard("dirt-to-ai", "Dirt to AI");
+  b = run(b, [
+    { t: "renameWorkspace", name: "style sheets", kind: "review" },
+    { t: "layout", to: "grid" },
+    ...DIRT_STYLES.map((s) => open(dzi(`style-${s}`, `Style ${s}`, `/tiles/dirt-to-ai/styles/${s}/sheet.dzi`))),
+    { t: "newWorkspace", id: "ws-notes", name: "process", kind: "research", layout: "master-stack" },
+    open({ id: "note-1", kind: "note", title: "Round 0", props: { text: "Five style sheets, 7524x5016 each (37.7 MP, native 1254 px cells). DZI WebP pyramids, tile 254, overlap 1. Zoom into any sheet: only the tiles on screen are loaded." } }),
+    open({ id: "repo-assets", kind: "repo", title: "dirt-to-ai-assets", src: "kvnloo/dirt-to-ai-assets" }),
+    open({ id: "repo-artifacts", kind: "repo", title: "dirt-to-ai-artifacts", src: "kvnloo/dirt-to-ai-artifacts" }),
+    { t: "goto", ws: 1 },
+    { t: "focus", to: { id: "style-A" } },
+    { t: "view", to: "workspace" },
+  ]);
+  return { ...b, projects: [{ id: "dirt-to-ai", name: "Dirt to AI", repo: "kvnloo/dirt-to-ai-assets" }] };
+}
+
+/** Fallback demo while a private pyramid is not available: quackles-assets' 1 GP pyramids (25820x38730), straight from Pages. */
+export function quackles(): Board {
+  let b = newBoard("quackles", "Quackles");
+  b = run(b, [
+    { t: "renameWorkspace", name: "1 GP", kind: "media" },
+    { t: "layout", to: "grid" },
+    ...QUACKLES.map((v) => open(dzi(`q-${v}`, `Quackles ${v}`, `${PAGES}/${v}/p0000000/gp/source.dzi`))),
+    { t: "view", to: "workspace" },
+  ]);
+  return b;
+}
+
+/** Perf board: five 1-gigapixel pyramids (5 GP) and one 8K video in one grid. */
+export function perf(video = "/tiles/perf/8k.mp4"): Board {
+  let b = newBoard("perf", "Perf: 5 pyramids + 8K");
+  b = run(b, [
+    { t: "renameWorkspace", name: "perf", kind: "media" },
+    { t: "layout", to: "grid" },
+    ...QUACKLES.slice(0, 5).map((v) => open(dzi(`q-${v}`, `Quackles ${v}`, `${PAGES}/${v}/p0000000/gp/source.dzi`))),
+    open({ id: "v8k", kind: "video", title: "8K 7680x4320", src: video, props: { poster: `${video}.jpg` } }),
+    { t: "view", to: "workspace" },
+  ]);
+  return b;
+}
+
+/** Same-origin on purpose: `/pretotypes/` is staged next to the desk (scripts/deploy_desk.sh, `--assets pretotypes=<dir>`), so private hosts need no cross-origin cookies. */
+export const PRETOTYPES = [
+  { id: "pt-clay", p: "clay", title: "Pretotype 1: Claymation Diorama" },
+  { id: "pt-atelier", p: "atelier", title: "Pretotype 2: Tactile Hardware Atelier" },
+  { id: "pt-world", p: "world", title: "Pretotype 3: Painterly Living World" },
+] as const;
+export const pretotypeUrl = (p: string, speed = 5) => `/pretotypes/?p=${p}&demo=1&speed=${speed}`;
+
+const GLB_SAMPLE = "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb";
+const MD_SAMPLE = "# Spatial desk\n\nA **tiling window manager** on an *infinite canvas*. Boards hold workspaces; each workspace has a layout and a kind.\n\n- `review`: compare and pick\n- `media`: transport and stats\n- `build`: apps and repos\n\n> Alt+O is overview, Alt+Space finds anything.\n\n[ripple](https://github.com/kvnloo/ripple)";
+const CODE_SAMPLE = "// the whole model: a board is data\nexport function run(b: Board, cmds: Command[]): Board {\n  return cmds.reduce((acc, c) => reduce(acc, c), b); // no side effects\n}";
+
+/** The featured board: three live game pretotypes in parallel (demo mode, one control strip), the style sheets, and one of every asset kind. */
+export function pretotypes(): Board {
+  let b = newBoard("pretotypes", "Pretotypes");
+  b = run(b, [
+    { t: "renameWorkspace", name: "3 live pretotypes", kind: "review" },
+    { t: "layout", to: "columns" },
+    ...PRETOTYPES.map((x): Command => open({ id: x.id, kind: "web", title: x.title, src: pretotypeUrl(x.p), props: { demo: true } })),
+    { t: "newWorkspace", id: "ws-sheets", name: "style sheets", kind: "review", layout: "grid" },
+    ...DIRT_STYLES.map((s) => open(dzi(`style-${s}`, `Style ${s}`, `/tiles/dirt-to-ai/styles/${s}/sheet.dzi`))),
+    { t: "newWorkspace", id: "ws-media", name: "all media & apps", kind: "media", layout: "grid" },
+    open({ id: "m-glb", kind: "glb", title: "3D (GLB)", src: GLB_SAMPLE }),
+    open({ id: "m-md", kind: "markdown", title: "Markdown", props: { text: MD_SAMPLE } }),
+    open({ id: "m-code", kind: "code", title: "Code", props: { text: CODE_SAMPLE, lang: "ts" } }),
+    open({ id: "m-repo", kind: "repo", title: "kvnloo/ripple", src: "kvnloo/ripple" }),
+    { t: "goto", ws: 1 },
+    { t: "view", to: "workspace" },
+  ]);
+  // `columns` gives each column weight x half the frame: 2/3 makes three columns fill the frame exactly
+  const workspaces = b.workspaces.map((w) => (w.id === b.workspaces[0]!.id ? { ...w, weights: Object.fromEntries(PRETOTYPES.map((x) => [x.id, 2 / 3])) } : w));
+  return { ...b, workspaces, projects: [{ id: "dirt-to-ai", name: "Dirt to AI", repo: "kvnloo/idle-clicker" }] };
+}
+
+export const SEEDS: Record<string, () => Board> = { pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };

@@ -41,6 +41,10 @@ jobs:
       RIPPLE_PYTHON: /home/runner/.venvs/ripple/bin/python
     steps:
       - uses: actions/checkout@v6
+      # canvas depends on the private kvnloo/canvas-wm (github: ssh URL); read-only deploy key.
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.CANVAS_WM_DEPLOY_KEY }}
       - uses: actions/checkout@v6
         with:
           repository: kvnloo/ephemeral-ui

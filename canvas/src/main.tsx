@@ -13,6 +13,7 @@ import { TalkBar } from "./ripple/TalkBar";
  * The Ripple page. Default transport: sync's RoomSession (P2P, host authority).
  * Served by bin/ripple-review (stage links `/?mode=dock|canvas#t=<token>`): see ./ripple/served.ts
  * (review token, the session's room from /api/room, events to /api/events).
+ *   /?mode=desk&board=<id>        the spatial desk (src/desk): tiling workspaces on an infinite canvas, no room
  *   /?mode=dock|canvas            which size to start at (default canvas; docked under ?channel=dash)
  *   ?channel=dash                 opened in Dash's stage (Dash's forDash adds it): starts docked, the dock
  *                                 fills the stage viewport, events are recorded from a `dash-…` device
@@ -36,7 +37,9 @@ const role = mode === "dock" || fit ? "dock" : "room";
 // a page ripple-review serves has no plugin config (no sandbox, no bridge): its app cards are labels only
 const withApps = async <B extends RoomBoot>(boot: B, plugin = true) => { boot.apps = await attachApps(boot, role, plugin); return boot; };
 
-const start = servedByReview()
+const start = q.get("mode") === "desk"
+  ? import("./desk/boot").then((m) => m.mountDesk(rootEl))
+  : servedByReview()
   ? openServed({ ...o, roomLink: undefined, agent: hostedByHermes() ? "hermes" : undefined }).then(async (s) => {
     await withApps(s.boot, false);
     const link = hostedByHermes() ? linkHermes(s.boot, channelOf(location.search)) : null;

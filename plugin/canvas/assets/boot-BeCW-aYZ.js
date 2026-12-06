@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-HLTyIhiq.js","assets/protocol-CxI9IX4R.js","assets/index-DRoviPiO.js","assets/index-DnNMFb_l.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-V8YDEc5r.js","assets/protocol-CxI9IX4R.js","assets/index-BM9py0cJ.js","assets/index-DnNMFb_l.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-DRoviPiO.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-BM9py0cJ.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1417,7 +1417,7 @@ function Code({ text, lang }) {
 }
 var langOf = (src = "", given) => typeof given === "string" && given ? given : (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1] ?? "txt").toLowerCase();
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-HLTyIhiq.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-V8YDEc5r.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -2529,10 +2529,30 @@ async function pickStore() {
 	} catch {}
 	return localStore;
 }
+/**
+* `columns` gives each column weight x half the frame, so three unweighted columns run 1.5 frames wide and the third
+* sits off-screen. A columns workspace with no weights at all gets 2/n each, so the strip fills its frame exactly.
+* Weights the user set are kept.
+*/
+function fitColumns(b) {
+	let changed = false;
+	const workspaces = b.workspaces.map((w) => {
+		if (w.layout !== "columns" || w.order.length === 0 || w.order.some((id) => w.weights[id] !== void 0)) return w;
+		changed = true;
+		return {
+			...w,
+			weights: Object.fromEntries(w.order.map((id) => [id, 2 / w.order.length]))
+		};
+	});
+	return changed ? {
+		...b,
+		workspaces
+	} : b;
+}
 /** The saved board, or a fresh seed for a known id (saved at once, so the next open is the same board). */
 async function openBoard(store, id) {
 	const saved = await store.load(id);
-	if (saved) return saved;
+	if (saved) return fitColumns(saved);
 	const seed = SEEDS[id];
 	if (!seed) throw new Error(`no board "${id}"`);
 	const b = seed();

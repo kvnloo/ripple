@@ -61,10 +61,25 @@ export async function pickStore(): Promise<Store> {
   return localStore;
 }
 
+/**
+ * `columns` gives each column weight x half the frame, so three unweighted columns run 1.5 frames wide and the third
+ * sits off-screen. A columns workspace with no weights at all gets 2/n each, so the strip fills its frame exactly.
+ * Weights the user set are kept.
+ */
+export function fitColumns(b: Board): Board {
+  let changed = false;
+  const workspaces = b.workspaces.map((w) => {
+    if (w.layout !== "columns" || w.order.length === 0 || w.order.some((id) => w.weights[id] !== undefined)) return w;
+    changed = true;
+    return { ...w, weights: Object.fromEntries(w.order.map((id) => [id, 2 / w.order.length])) };
+  });
+  return changed ? { ...b, workspaces } : b;
+}
+
 /** The saved board, or a fresh seed for a known id (saved at once, so the next open is the same board). */
 export async function openBoard(store: Store, id: string): Promise<Board> {
   const saved = await store.load(id);
-  if (saved) return saved;
+  if (saved) return fitColumns(saved);
   const seed = SEEDS[id];
   if (!seed) throw new Error(`no board "${id}"`);
   const b = seed();

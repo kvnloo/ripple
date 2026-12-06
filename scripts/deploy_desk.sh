@@ -37,7 +37,7 @@ deploy)
   cfg=${VERCEL_GLOBAL_CONFIG:-$HOME/workspace/sandbox/tek/work/vercel-cli}
   if [ -n "${VERCEL_PROJECT_JSON:-}" ]; then mkdir -p "$out/.vercel"; cp "$VERCEL_PROJECT_JSON" "$out/.vercel/project.json"; fi
   [ -f "$out/.vercel/project.json" ] || { echo "no .vercel/project.json: link the project first" >&2; exit 1; }
-  (cd "$out" && vercel --global-config "$cfg" deploy --prod --yes)
+  (cd "$out" && npx --yes vercel@latest --global-config "$cfg" deploy --prod --yes)
   rm -f "$out/.env.local"
   ;;
 *) echo "usage: deploy_desk.sh stage|deploy <out>" >&2; exit 2 ;;

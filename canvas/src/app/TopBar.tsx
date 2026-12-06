@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Presence } from "@kvnloo/ripple-sync/model";
 import { PHASES } from "@kvnloo/ripple-sync/model";
 import { tryRule, useCardsVersion, useMeta, useRoom } from "./ctx";
-import { ui } from "./ui";
+import { ui, useUi } from "./ui";
 
 function Halo({ p }: { p: Presence }) {
   const st = p.headsDown ? "heads-down" : p.status?.text ? "working" : "idle";
@@ -48,6 +48,7 @@ export function TopBar() {
   const ctx = useRoom();
   const { room, me, presences } = ctx;
   const meta = useMeta(room);
+  const trayOpen = useUi((s) => s.trayOpen);
   useCardsVersion(room);
   const phase = meta.phase ?? "diverge";
   let ghosts = 0;
@@ -77,6 +78,14 @@ export function TopBar() {
         <button className="invite" data-testid="invite" title={ctx.inviteLink}
           onClick={() => { void navigator.clipboard?.writeText(ctx.inviteLink!).catch(() => {}); ctx.toast("invite link copied"); }}>Invite</button>
       )}
+      <button
+        type="button"
+        className={`tray-toggle ${trayOpen ? "on" : ""}`}
+        data-testid="tray-toggle"
+        aria-expanded={trayOpen}
+        aria-controls="agent-tray"
+        onClick={() => ui.set((s) => ({ trayOpen: !s.trayOpen }))}
+      >Agents{ghosts ? ` (${ghosts})` : ""}</button>
       {ctx.collapse && (
         <button className="ripple-collapse" data-testid="ripple-collapse" title="Zoom into the selected card (or the newest) and dock"
           onClick={() => ctx.collapse!()}>⤓ Dock</button>

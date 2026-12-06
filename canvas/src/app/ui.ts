@@ -11,12 +11,13 @@ export type UiState = {
   applied: AppliedPatch[];
   fullId: string | null;
   reelOpen: boolean;
+  trayOpen: boolean;
   runRequests: { id: string; summary: string; estSec: number; cardId?: string }[];
   /** Ripple `gate` answers to run requests (this tab, newest last). */
   runOutcomes: { id: string; summary: string; approved: boolean }[];
 };
 
-let state: UiState = { tool: "select", editingId: null, instruction: null, applied: [], fullId: null, reelOpen: false, runRequests: [], runOutcomes: [] };
+let state: UiState = { tool: "select", editingId: null, instruction: null, applied: [], fullId: null, reelOpen: false, trayOpen: false, runRequests: [], runOutcomes: [] };
 const subs = new Set<() => void>();
 export const ui = {
   get: () => state,

@@ -6,7 +6,7 @@ import {
 import { withT } from "@ripple/web/auth";
 import { loadPyramid, paint, TileCache } from "./tiles";
 import type { Pyramid } from "./pyramid";
-import type { Store } from "./store";
+import { restoredIds, type Store } from "./store";
 import { WindowBody } from "./windows";
 import { DemoBus, useDemo } from "./demo";
 import { DemoDock, WinTelemetry } from "./ui/dock";
@@ -123,7 +123,10 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     const sx = (f.x - c.x) * z, sy = (f.y - c.y) * z;
     const iw = Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)), ih = Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0));
     const used = (iw * ih) / (v.w * v.h);
-    if (used < 0.35 || matchMedia(PHONE_Q).matches) dispatchRef.current({ t: "view", to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace" }, true);
+    const phoneNow = matchMedia(PHONE_Q).matches;
+    // a restored board keeps its saved camera exactly; fresh boards (or a saved camera that is off-screen on a phone) get fitted
+    if (restoredIds.has(b.id) && !(phoneNow && used < 0.35)) return;
+    if (used < 0.35 || phoneNow) dispatchRef.current({ t: "view", to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace" }, true);
   }, []);
 
   // descriptors: tiny, so every dzi window's is loaded up front; tiles are not

@@ -124,8 +124,8 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     const iw = Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)), ih = Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0));
     const used = (iw * ih) / (v.w * v.h);
     const phoneNow = matchMedia(PHONE_Q).matches;
-    // a restored board keeps its saved camera exactly; fresh boards (or a saved camera that is off-screen on a phone) get fitted
-    if (restoredIds.has(b.id) && !(phoneNow && used < 0.35)) return;
+    // a restored board keeps its saved camera exactly, unless that camera shows (almost) nothing of the workspace: then it is lost, so fit
+    if (restoredIds.has(b.id) && used >= 0.05) return;
     if (used < 0.35 || phoneNow) dispatchRef.current({ t: "view", to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace" }, true);
   }, []);
 

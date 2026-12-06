@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-5-GVlVQc.js","assets/protocol-CxI9IX4R.js","assets/index-B7F45c_E.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BA3FKsNm.js","assets/protocol-CxI9IX4R.js","assets/index-BMQbdLz7.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-B7F45c_E.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-BMQbdLz7.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1767,7 +1767,7 @@ function Code({ text, lang }) {
 }
 var langOf = (src = "", given) => typeof given === "string" && given ? given : (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1] ?? "txt").toLowerCase();
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-5-GVlVQc.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BA3FKsNm.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -2424,7 +2424,7 @@ function Desk({ initial, store, test }) {
 		const sx = (f.x - c.x) * z, sy = (f.y - c.y) * z;
 		const used = Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)) * Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0)) / (v.w * v.h);
 		const phoneNow = matchMedia(PHONE_Q).matches;
-		if (restoredIds.has(b.id) && !(phoneNow && used < .35)) return;
+		if (restoredIds.has(b.id) && used >= .05) return;
 		if (used < .35 || phoneNow) dispatchRef.current({
 			t: "view",
 			to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace"

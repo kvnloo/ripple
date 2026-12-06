@@ -11,6 +11,7 @@ export interface Store {
   load(id: string): Promise<Board | null>;
   save(b: Board): Promise<void>;
   list(): Promise<{ id: string; name: string }[]>;
+  remove(id: string): Promise<void>;
 }
 
 const writeHeaders = { "content-type": "application/json", "x-ripple": "1" };
@@ -22,6 +23,7 @@ export const localStore: Store = {
     try { const t = localStorage.getItem(key(id)); return t ? restore(t) : null; } catch { return null; }
   },
   async save(b) { try { localStorage.setItem(key(b.id), serialize(b)); } catch { /* private mode: nothing to do */ } },
+  async remove(id) { try { localStorage.removeItem(key(id)); } catch { /* ignore */ } },
   async list() {
     const out: { id: string; name: string }[] = [];
     try {
@@ -45,6 +47,10 @@ export const serverStore: Store = {
   async save(b) {
     const r = await fetch(`/api/boards/${encodeURIComponent(b.id)}`, { method: "PUT", headers: writeHeaders, body: serialize(b) });
     if (!r.ok) throw new Error(`save ${b.id}: HTTP ${r.status}`);
+  },
+  async remove(id) {
+    const r = await fetch(`/api/boards/${encodeURIComponent(id)}`, { method: "DELETE", headers: writeHeaders });
+    if (!r.ok) throw new Error(`delete ${id}: HTTP ${r.status}`);
   },
   async list() {
     const r = await fetch("/api/boards");

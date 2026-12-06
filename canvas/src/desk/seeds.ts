@@ -85,4 +85,23 @@ export function pretotypes(): Board {
   return { ...b, workspaces, projects: [{ id: "dirt-to-ai", name: "Dirt to AI", repo: "kvnloo/idle-clicker" }] };
 }
 
-export const SEEDS: Record<string, () => Board> = { pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };
+export const SEEDS: Record<string, () => Board> = { pretotypes, "dirt-to-ai": dirtToAi, quackles, kinds, perf: () => perf() };
+
+/** One workspace per functional kind, each with the controls its kind adds. Short, so the modes are easy to try. */
+export function kinds(): Board {
+  let b = newBoard("kinds", "Workspace kinds");
+  b = run(b, [
+    { t: "renameWorkspace", name: "review", kind: "review" }, { t: "layout", to: "grid" },
+    ...DIRT_STYLES.slice(0, 2).map((s) => open(dzi(`style-${s}`, `Style ${s}`, `/tiles/dirt-to-ai/styles/${s}/sheet.dzi`))),
+    { t: "newWorkspace", id: "ws-build", name: "build", kind: "build", layout: "master-stack" },
+    open({ id: "app-counter", kind: "web", title: "Counter (app)", props: { app: "counter" } }),
+    open({ id: "b-repo", kind: "repo", title: "kvnloo/ripple", src: "kvnloo/ripple" }),
+    { t: "newWorkspace", id: "ws-research", name: "research", kind: "research", layout: "columns" },
+    open({ id: "r-md", kind: "markdown", title: "Markdown", props: { text: MD_SAMPLE } }),
+    open({ id: "r-code", kind: "code", title: "Code", props: { text: CODE_SAMPLE, lang: "ts" } }),
+    { t: "newWorkspace", id: "ws-media", name: "media", kind: "media", layout: "grid" },
+    open({ id: "m-glb", kind: "glb", title: "3D (GLB)", src: GLB_SAMPLE }),
+    { t: "goto", ws: 1 }, { t: "view", to: "workspace" },
+  ]);
+  return b;
+}

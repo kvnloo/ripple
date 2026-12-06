@@ -84,3 +84,15 @@ Tiling workspaces on an infinite canvas, i3/Hyprland style. The window-manager m
 - Video plays only while on screen; off-screen video is paused on its poster (`preload=metadata`).
 - Boards: `data/boards/<id>.json` in the review session (token-guarded, canonical JSON), or localStorage off the server. `bin/ripple-review --assets name=/abs/dir` serves a directory at `/tiles/<name>/` (Range supported); `DESK-LINKS.txt` has one private link per board.
 - Perf: `canvas/perf/desk-perf.mjs`.
+
+### Desk chrome, modes and navigation
+
+- **Boards.** The bar's board menu has New, Duplicate, Rename and Delete; the select switches boards (the current board is flushed first). Delete removes the saved board file (server: `DELETE /api/boards/<id>`, local: the localStorage key).
+- **Workspaces.** `＋` adds one with a name, a kind and a project (existing or new, with an optional repo). `⚙` edits or deletes the active one. Workspaces belong to projects, so one board can hold several repos.
+- **Open.** `＋ Open` (or drop a file or URL on the desk) opens a window: dzi, video, image, pdf, glb, web, audio, code, markdown, repo, note or app. The kind follows what you type until you pick one. `app` is a `web` window carrying `props.app`, rendered by apps-host's `AppCardNode`; the View only runs in a sandbox origin, and says so when there is none.
+- **Mouse.** Drag a title bar to move a floating window, or onto another tiled window to swap. The corner grip resizes a floating window.
+- **Kinds add controls.** `review`: demo strip (live pretotypes), Compare lock (wheel and drag zoom every sheet together; unlock for independent views), ✓/✕/★ picks and ✎ ink on the focused window. Picks and ink persist per board and leave as `ripple.review/v1` events (`decision_pick`, `annotation_commit`), as DOM events and as `postMessage` to a host page. `media`: one transport (play, mute, solo, seek) and live decode stats. `build`: quick-focus switcher, reload and open. `research`: clip the focused window, or the selected text, into a linked note.
+- **Find.** `Alt+Space`, `⌘K` or `Super+Ctrl+G` search windows, workspaces, boards and actions. Arrow keys glide the camera to the hit; Enter lands, Esc restores the exact view.
+- **Overview.** `Alt+O` toggles; pressing it again returns to the exact camera, workspace and focus. A minimap shows every workspace and the viewport; click or drag to jump.
+- **Groups.** `Alt+G` groups the focused window with its neighbour (tabs within a tile); `Alt+Shift+[ ]` cycles. Desk, Room and Dock links sit in the bar.
+- Specs: `canvas/e2e/desk-v2.spec.ts`; pure logic in `canvas/src/desk/ops.ts`, unit-tested in `canvas/tests/desk-ops.test.ts`.

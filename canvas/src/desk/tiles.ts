@@ -90,7 +90,7 @@ export async function loadPyramid(url: string): Promise<Pyramid> {
   return parsePyramid(text, base);
 }
 
-export interface DrawJob { pyramid: Pyramid; /** the window rect in screen px */ rect: Box; /** clip: the visible part of the viewport */ clip: Box }
+export interface DrawJob { pyramid: Pyramid; /** zoom/pan inside the window: z over fit, (cx,cy) the image point at the window centre */ view?: { z: number; cx: number; cy: number }; /** the window rect in screen px */ rect: Box; /** clip: the visible part of the viewport */ clip: Box }
 
 /**
  * Paint every job into one canvas. Coarse levels first so a missing fine tile shows blur, never a hole.
@@ -103,7 +103,8 @@ export function paint(ctx: CanvasRenderingContext2D, cache: TileCache, jobs: Dra
     const { pyramid: p, rect } = job;
     const clip = intersect(rect, job.clip);
     if (!clip) continue;
-    const img = fitImage(p, rect);
+    const fit = fitImage(p, rect), v = job.view;
+    const img = v && v.z !== 1 ? { x: rect.x + rect.w / 2 - v.cx * fit.w * v.z, y: rect.y + rect.h / 2 - v.cy * fit.h * v.z, w: fit.w * v.z, h: fit.h * v.z } : fit;
     const target = levelFor(p, img.w, dpr);
     // a floor: never draw below ~512 px wide (it would be a smear), but always include the chosen level
     const floor = Math.max(0, target.i - 3);

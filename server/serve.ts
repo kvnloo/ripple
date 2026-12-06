@@ -284,15 +284,23 @@ async function handle(req: Request): Promise<Response> {
     if (TOKEN && !authed(req, url) && !same(url.searchParams.get('t') ?? '', cardToken(doc))) return json({ error: 'token' }, 401);
     return serveCard(doc);
   }
+  // Desk assets. A page iframed from here (web/pdf windows) fetches its own sub-resources without a header or `?t=`,
+  // so a valid token on a /tiles request also sets a cookie that only /tiles requests accept (read-only, same-site).
+  if (path.startsWith('/tiles/') && (req.method === 'GET' || req.method === 'HEAD')) {
+    const tilesCookie = TOKEN ? createHmac('sha256', TOKEN).update('tiles').digest('hex') : '';
+    const has = TOKEN ? /(?:^|; )ripple_tiles=([a-f0-9]+)/.exec(req.headers.get('cookie') ?? '')?.[1] : '';
+    const viaCookie = !!TOKEN && !!has && same(has, tilesCookie);
+    if (!viaCookie && !authed(req, url)) return json({ error: 'token' }, 401);
+    const [name, ...rest] = decodeURIComponent(path.slice(7)).split('/');
+    const base = ASSETS.get(name ?? '');
+    const res = base ? await serveAsset(req, base, rest.join('/')) : new Response('not found', { status: 404 });
+    if (TOKEN && !viaCookie && res.ok) res.headers.append('set-cookie', `ripple_tiles=${tilesCookie}; Path=/tiles/; HttpOnly; SameSite=Strict${SCHEME === 'https' ? '; Secure' : ''}`);
+    return res;
+  }
   // Everything below reads or writes the session: tailnet mode needs the review token.
   if (!authed(req, url)) return json({ error: 'token' }, 401);
   if (path === '/manifest.json') return serveFile(SESSION, 'manifest.json');
   if (path.startsWith('/media/')) return serveFile(join(SESSION, 'media'), decodeURIComponent(path.slice(7)));
-  if (path.startsWith('/tiles/') && (req.method === 'GET' || req.method === 'HEAD')) {
-    const [name, ...rest] = decodeURIComponent(path.slice(7)).split('/');
-    const base = ASSETS.get(name ?? '');
-    return base ? serveAsset(req, base, rest.join('/')) : new Response('not found', { status: 404 });
-  }
   if (path === '/api/boards' && req.method === 'GET') {
     const list = readdirSync(BOARDS).filter((f) => f.endsWith('.json') && BOARD_ID.test(f.slice(0, -5))).map((f) => {
       try { return { id: f.slice(0, -5), name: String(JSON.parse(readFileSync(join(BOARDS, f), 'utf8')).name ?? f) }; } catch { return { id: f.slice(0, -5), name: f }; }

@@ -1,0 +1,27 @@
+# Repo verification contract (standardized per kvnloo/home policy/dev-standards.yaml)
+version: 1
+kind: web-ui
+entry_urls:
+  - "/?t=bc&room=verify&test=1&mode=canvas&name=Kevin"
+  - "/?t=bc&room=verify&test=1&mode=dock&name=Kevin"
+viewports:
+  - name: desktop
+    width: 1440
+    height: 900
+    is_mobile: false
+  - name: mobile
+    width: 390
+    height: 844
+    is_mobile: true
+primary_surface:
+  selector: ".canvas"
+  min_width_ratio_mobile: 0.70
+  min_width_ratio_desktop: 0.75
+  min_height_mobile: 450
+ignore_404_paths:
+  - "/ripple-config.json"
+  - "/favicon.ico"
+visual_baselines_dir: "canvas/e2e/__snapshots__/mobile-room-regression.spec.ts"
+unit_cmd: "cd canvas && npx vitest run"
+e2e_cmd: "cd canvas && npx playwright test e2e/mobile-room-regression.spec.ts"
+build_check_cmd: "cd canvas && npm run build:plugin:check"

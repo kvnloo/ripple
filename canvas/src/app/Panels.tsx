@@ -90,45 +90,53 @@ export function AgentTray() {
   const ver = useCardsVersion(room);
   const meta = useMeta(room);
   const runs = useUi((s) => s.runRequests);
+  const trayOpen = useUi((s) => s.trayOpen);
   const agents = useMemo(() => {
     const m = new Map<string, { peerId: string; name: string; status?: string }>();
     for (const p of presences) if (p.kind === "agent") m.set(p.peerId, { peerId: p.peerId, name: p.name, status: p.status?.text });
     for (const c of room.cards().values()) if (c.state === "ghost" && !m.has(c.author.peerId)) m.set(c.author.peerId, { peerId: c.author.peerId, name: c.author.name });
     return [...m.values()];
   }, [presences, room, ver]);
+  const closeTray = () => ui.set({ trayOpen: false });
   return (
-    <aside className="tray" data-testid="tray" aria-label="Agent Tray">
-      <h3>Agent Tray</h3>
-      {(meta.phase ?? "diverge") === "diverge" && <p className="hint">Ghosts stay off the board until Drop.</p>}
-      {runs.map((r) => (
-        <div key={r.id} className="run-request">Run request: {r.summary} (~{r.estSec}s) <small>approve on your phone / Hermes</small>
-          <button onClick={() => ui.set((s) => ({ runRequests: s.runRequests.filter((x) => x.id !== r.id) }))}>dismiss</button></div>
-      ))}
-      {agents.length === 0 && <p className="hint">No agents yet.</p>}
-      {agents.map((a) => {
-        const shown = visibleGhosts(room.cards().values(), a.peerId);
-        const total = ghostCount(room.cards().values(), a.peerId);
-        return (
-          <section key={a.peerId} className="tray-agent" data-agent={a.peerId}>
-            <header><b>◆ {a.name}</b> {a.status && <small>{a.status}</small>}</header>
-            {shown.map((g) => (
-              <div key={g.id} className="ghost" data-ghost-id={g.id}>
-                <div className="ghost-text">{g.data.patchOf ? "patch → " : ""}{receiptLine(g)}</div>
-                <div className="ghost-actions">
-                  <button onClick={() => {
-                    if (!g.data.patchOf) { tryRule(ctx, () => room.accept(me, g.id)); return; }
-                    const tok = tryRule(ctx, () => room.applyPatch(me, g.id));
-                    if (tok) ui.set((s) => ({ applied: [...s.applied, tok] }));
-                  }}>{g.data.patchOf ? "Apply" : "Accept"}</button>
-                  <button onClick={() => tryRule(ctx, () => room.remove(me, [g.id]))}>Dismiss</button>
+    <>
+      {trayOpen && !ctx.hidden && <div className="tray-backdrop" aria-hidden="true" onClick={closeTray} />}
+      <aside id="agent-tray" className={`tray${trayOpen ? " is-open" : ""}`} data-testid="tray" data-open={trayOpen ? "true" : "false"} aria-label="Agent Tray">
+        <div className="tray-head">
+          <h3>Agent Tray</h3>
+          <button type="button" className="tray-close" data-testid="tray-close" aria-label="Close Agent Tray" onClick={closeTray}>✕</button>
+        </div>
+        {(meta.phase ?? "diverge") === "diverge" && <p className="hint">Ghosts stay off the board until Drop.</p>}
+        {runs.map((r) => (
+          <div key={r.id} className="run-request">Run request: {r.summary} (~{r.estSec}s) <small>approve on your phone / Hermes</small>
+            <button onClick={() => ui.set((s) => ({ runRequests: s.runRequests.filter((x) => x.id !== r.id) }))}>dismiss</button></div>
+        ))}
+        {agents.length === 0 && <p className="hint">No agents yet.</p>}
+        {agents.map((a) => {
+          const shown = visibleGhosts(room.cards().values(), a.peerId);
+          const total = ghostCount(room.cards().values(), a.peerId);
+          return (
+            <section key={a.peerId} className="tray-agent" data-agent={a.peerId}>
+              <header><b>◆ {a.name}</b> {a.status && <small>{a.status}</small>}</header>
+              {shown.map((g) => (
+                <div key={g.id} className="ghost" data-ghost-id={g.id}>
+                  <div className="ghost-text">{g.data.patchOf ? "patch → " : ""}{receiptLine(g)}</div>
+                  <div className="ghost-actions">
+                    <button onClick={() => {
+                      if (!g.data.patchOf) { tryRule(ctx, () => room.accept(me, g.id)); return; }
+                      const tok = tryRule(ctx, () => room.applyPatch(me, g.id));
+                      if (tok) ui.set((s) => ({ applied: [...s.applied, tok] }));
+                    }}>{g.data.patchOf ? "Apply" : "Accept"}</button>
+                    <button onClick={() => tryRule(ctx, () => room.remove(me, [g.id]))}>Dismiss</button>
+                  </div>
                 </div>
-              </div>
-            ))}
-            {total > shown.length && <small className="more">+{total - shown.length} queued</small>}
-          </section>
-        );
-      })}
-    </aside>
+              ))}
+              {total > shown.length && <small className="more">+{total - shown.length} queued</small>}
+            </section>
+          );
+        })}
+      </aside>
+    </>
   );
 }
 

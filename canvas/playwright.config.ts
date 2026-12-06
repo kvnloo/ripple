@@ -1,9 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
-export const RELAY_PORT = 7448;
+const PORT = Number(process.env.RIPPLE_E2E_PORT || 4173);
+export const RELAY_PORT = Number(process.env.RIPPLE_RELAY_PORT || 7448);
 export default defineConfig({
   testDir: "e2e",
+  snapshotPathTemplate: "{testDir}/__snapshots__/{testFileName}/{arg}{ext}",
   globalSetup: "./e2e/global-setup.ts",
   testIgnore: ["**/perf.spec.ts"],
   timeout: 60_000,
@@ -21,7 +22,7 @@ export default defineConfig({
     {
       command: `npx vite build && npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
       url: `http://127.0.0.1:${PORT}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !process.env.CI && !process.env.RIPPLE_E2E_PORT,
       timeout: 120_000,
     },
     {
@@ -29,7 +30,7 @@ export default defineConfig({
       command: `node ../sync/test/support/nostr-relay.mjs`,
       port: RELAY_PORT,
       env: { RELAY_PORT: String(RELAY_PORT) },
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !process.env.CI && !process.env.RIPPLE_RELAY_PORT,
       timeout: 30_000,
     },
   ],

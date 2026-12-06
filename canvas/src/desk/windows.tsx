@@ -3,6 +3,8 @@ import type { Win } from "@kvnloo/canvas-wm";
 import { withT } from "@ripple/web/auth";
 import type { DemoBus } from "./demo";
 import { Code, langOf, Markdown } from "./md";
+import { AppWindow } from "./appwin";
+import { RepoCard } from "./repo";
 
 const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView })));
 
@@ -27,6 +29,7 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
       return <audio src={src} controls preload="none" />;
     case "pdf":
     case "web":
+      if (typeof p.app === "string") return <AppWindow app={p.app} title={win.title} />;
       return <iframe ref={p.demo ? (el) => bus.register(win.id, el) : undefined} src={src} title={win.title} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" data-testid={`frame-${win.id}`} />;
     case "glb":
       return <Suspense fallback={<div className="dk-note">loading 3D…</div>}><GlbView src={src} title={win.title} spin={typeof p.spin === "number" ? p.spin : undefined} /></Suspense>;
@@ -35,14 +38,7 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
     case "markdown":
       return <TextBody src={src} text={typeof p.text === "string" ? p.text : undefined} render={(t) => <div className="dk-text" data-scroll><Markdown text={t} /></div>} />;
     case "repo":
-      return (
-        <div className="dk-repo">
-          <b>{win.src}</b>
-          <a href={`https://github.com/${win.src}`} target="_blank" rel="noreferrer">open on GitHub</a>
-          <a href={`https://github.com/${win.src}/pulls`} target="_blank" rel="noreferrer">pull requests</a>
-          <a href={`https://github.com/${win.src}/actions`} target="_blank" rel="noreferrer">actions</a>
-        </div>
-      );
+      return <RepoCard slug={win.src ?? ""} />;
     case "note":
       return <div className="dk-note">{typeof p.text === "string" ? p.text : ""}</div>;
   }

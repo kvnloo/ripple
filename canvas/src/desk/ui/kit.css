@@ -60,6 +60,6 @@
 @media (max-width: 700px) {
   .ku-sheet { align-items: end; padding: 0; }
   .ku-sheet > section { width: 100%; border-radius: var(--dk-r3) var(--dk-r3) 0 0; border-bottom: 0; padding-bottom: var(--dk-safe-b); transform: translateY(40px); }
-  .ku-btn, .ku-seg { height: 40px; } .ku-btn.ku-icon { width: 40px; }
+  .ku-btn, .ku-seg { height: var(--dk-hit); } .ku-btn.ku-icon { width: var(--dk-hit); }
 }
 @media (prefers-reduced-motion: reduce) { .ku-btn, .ku-seg button, .ku-pop, .ku-sheet, .ku-sheet > section, .ku-caret { transition: none; animation: none; } .ku-status[data-state="saving"] i { animation: none; } }

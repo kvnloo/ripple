@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/GLTFLoader-CadX6W0S.js","assets/three.module-bvNbXiRX.js","assets/OrbitControls-syj0c4fX.js"])))=>i.map(i=>d[i]);
-import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { t as __vitePreload } from "./index-8zq3Ma_c.js";
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/GLTFLoader-C7Vpg510.js","assets/three.module-CG2m8A3o.js","assets/OrbitControls-D3OMoUDK.js"])))=>i.map(i=>d[i]);
+import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CRsU-Rfu.js";
+import { t as __vitePreload } from "./index-oK1R8UGD.js";
 // src/desk/glb.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();
@@ -19,9 +19,9 @@ function GlbView({ src, title, spin = .6 }) {
 		let dead = false, raf = 0, visible = true, cleanup = () => {};
 		(async () => {
 			const [THREE, { GLTFLoader }, { OrbitControls }] = await Promise.all([
-				__vitePreload(() => import("./three.module-bvNbXiRX.js"), []),
-				__vitePreload(() => import("./GLTFLoader-CadX6W0S.js"), __vite__mapDeps([0,1])),
-				__vitePreload(() => import("./OrbitControls-syj0c4fX.js"), __vite__mapDeps([2,1]))
+				__vitePreload(() => import("./three.module-CG2m8A3o.js"), []),
+				__vitePreload(() => import("./GLTFLoader-C7Vpg510.js"), __vite__mapDeps([0,1])),
+				__vitePreload(() => import("./OrbitControls-D3OMoUDK.js"), __vite__mapDeps([2,1]))
 			]);
 			if (dead) return;
 			let renderer;

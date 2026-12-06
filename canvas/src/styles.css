@@ -30,7 +30,9 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .toolrail button { width: 34px; height: 34px; padding: 0; }
 .toolrail hr { width: 100%; border: 0; border-top: 1px solid var(--line); }
 .tray { width: 260px; border-left: 1px solid var(--line); padding: 8px; overflow: auto; background: #fbfbfd; }
-.tray h3 { margin: 0 0 6px; font-size: 13px; }
+.tray-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.tray h3 { margin: 0; font-size: 13px; }
+.tray-toggle, .tray-close, .tray-backdrop { display: none; }
 .tray-agent { margin-bottom: 10px; }
 .ghost { border: 1px dashed var(--agent); border-radius: 8px; padding: 6px; margin: 4px 0; background: #fff; opacity: .9; }
 .ghost-actions { display: flex; gap: 4px; margin-top: 4px; }
@@ -177,3 +179,22 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .ripple-run-outcome { color: var(--muted); }
 .ripple-loading, .ripple-error { padding: 12px; color: var(--muted); }
 .app[data-hidden] { pointer-events: none; }
+
+/* ---------------------------------------------------------------- responsive mobile Room (<= 768px) */
+@media (max-width: 768px) {
+  .topbar { gap: 6px; padding: 6px 8px; }
+  .finish-line { display: grid; grid-template-columns: auto 1fr; align-items: center; min-width: 0; width: 100%; flex: 1 1 100%; gap: 3px 8px; padding: 5px 8px; }
+  .finish-line input { min-width: 0; width: 100%; font-size: 12px; }
+  .tray-toggle { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+  .toolrail { width: 44px; padding: 4px; overflow-y: auto; flex: none; }
+  .toolrail button { width: 34px; height: 34px; flex: none; }
+  .tray { display: none; }
+  .tray.is-open { display: block; position: fixed; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 55vh; z-index: 45; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.22); padding: 12px; }
+  .tray-close { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 999px; }
+  .tray-backdrop { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 44; }
+  .react-flow__minimap, .react-flow__attribution { display: none; }
+  .resume-chip { left: 52px; right: 8px; bottom: 8px; max-width: none; flex-wrap: wrap; gap: 4px 8px; padding: 6px 8px 6px 10px; font-size: 12px; border-radius: 14px; }
+  .undo-bar { left: 52px; right: 8px; bottom: 64px; }
+  .instruction { width: min(320px, calc(100vw - 16px)); max-width: calc(100vw - 16px); }
+  .card-variant_set .variants { grid-template-columns: 1fr; }
+}

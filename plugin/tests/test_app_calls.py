@@ -101,6 +101,23 @@ def test_approval_is_once_per_tool_per_room(ripple, room_page, shown, approver, 
     assert room_page.results_for(third)[-1]["status"] == "ok" and len(approver.asked) == asked + 1
 
 
+def test_a_yes_survives_a_restart_for_that_room_only(ripple, room_page, shown, approver, tmp_path):
+    from hermes_ripple.apps.calls import AppCalls
+
+    first = room_page.call(shown["id"], "increment", {"by": 1})
+    room_page.results_for(first, until=("pending_approval",))
+    ripple._ready()
+    assert room_page.results_for(first)[-1]["status"] == "ok"
+    ripple.calls = AppCalls(ripple)  # what a Hermes restart leaves: a fresh AppCalls over the same state dir
+    ripple.hub.app_calls = ripple.calls.receive
+    asked = len(approver.asked)
+    second = room_page.call(shown["id"], "increment", {"by": 1})
+    final = room_page.results_for(second)[-1]
+    assert final["status"] == "ok" and final["result"]["structuredContent"]["count"] == 2
+    assert len(approver.asked) == asked
+    assert ("other-room", "mcp:counter", "increment") not in ripple.calls._granted
+
+
 def test_agent_requests_ask_every_time(ripple, room_page, shown, approver):
     by = {"peerId": "agent:QQQQQQQQQQQQQQQQ", "kind": "agent", "ownerPeerId": "QQQQQQQQQQQQQQQQ", "name": "Bo's Hermes"}
     for _ in range(2):

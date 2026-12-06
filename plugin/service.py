@@ -111,6 +111,11 @@ class RippleService(RoomService):
     def _publish(self, room, args: dict, data: dict, html: bytes, published: Optional[Published]) -> dict:
         ref = {"sha256": hashlib.sha256(html).hexdigest(), "size": len(html), "mime": cards.APP_MIME}
         data = {**data, "html": ref}
+        if "x" not in args and not (room.context or {}).get("selection"):
+            # with nothing selected, beside this agent's last card rather than on top of it at the origin
+            last = next(reversed(room.authored.values()), None)
+            if last is not None and isinstance(last.get("x"), (int, float)) and isinstance(last.get("w"), (int, float)):
+                args = {**args, "x": last["x"] + last["w"] + 40, "y": args.get("y", last.get("y", 0))}
         card = self._card(room, "app", data, args, size=CARD_SIZE)
         self.hub.send(room, protocol.message("app", card=card, blobs={ref["sha256"]: base64.b64encode(html).decode()}))
         self.hub.remember_authored(room, card)

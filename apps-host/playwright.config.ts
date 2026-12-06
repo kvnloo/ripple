@@ -6,5 +6,6 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   workers: 1,
   reporter: [["list"]],
-  use: { browserName: "chromium", headless: true },
+  // PW_CHROMIUM: an already-installed Chromium instead of Playwright's download
+  use: { browserName: "chromium", headless: true, launchOptions: { executablePath: process.env.PW_CHROMIUM || undefined } },
 });

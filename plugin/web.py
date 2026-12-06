@@ -22,7 +22,7 @@ import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 from urllib.parse import parse_qs, urlsplit
 
 from .apps import csp as csp_mod
@@ -76,6 +76,7 @@ class CanvasHandler(_Base):
         site = self.server.site
         if path == "/ripple-config.json":
             body = json.dumps({"sandboxOrigin": site.sandbox_origin, "bridge": site.bridge_url,
+                               "machine": site.machine, "announce": site.on_room_link is not None,
                                "relay": f"ws://{HOST}:{site.relay_port}/relay" if site.relay_port else None}).encode()
             return self._send(200, body, "application/json")
         root = site.canvas_dir.resolve()
@@ -94,6 +95,25 @@ class CanvasHandler(_Base):
         if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
             ctype += "; charset=utf-8"
         self._send(200, target.read_bytes(), ctype)
+
+    def do_POST(self):
+        """``/ripple-room``: the page this CLI opened reports its invite link, so ``hermes ripple open`` can print it."""
+        site = self.server.site
+        if not self._host_ok() or urlsplit(self.path).path != "/ripple-room" or site.on_room_link is None:
+            return self._refuse()
+        if self.headers.get("Origin") not in site.canvas_origins:
+            return self._refuse(HTTPStatus.FORBIDDEN, "cross-origin")
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= 4096:
+            return self._refuse(HTTPStatus.BAD_REQUEST, "bad length")
+        try:
+            link = json.loads(self.rfile.read(size)).get("link")
+        except (ValueError, AttributeError):
+            link = None
+        if not isinstance(link, str) or "#" not in link:
+            return self._refuse(HTTPStatus.BAD_REQUEST, "link required")
+        site.on_room_link(link)
+        self._send(204, b"", "text/plain")
 
 
 class SandboxHandler(_Base):
@@ -134,9 +154,11 @@ SANDBOX_HTML = """<!doctype html>
 
 class Site:
     def __init__(self, canvas_dir: Path, sandbox_dir: Path, canvas_port: int, sandbox_port: int,
-                 bridge_url: str = "ws://127.0.0.1:8797/bridge", relay: bool = True):
+                 bridge_url: str = "ws://127.0.0.1:8797/bridge", relay: bool = True, machine: str = ""):
         if canvas_port and canvas_port == sandbox_port:
             raise ValueError("the sandbox must be a different origin: use two different ports")
+        self.machine = machine
+        self.on_room_link: Optional[Callable[[str], None]] = None
         self.canvas_dir, self.sandbox_dir = Path(canvas_dir), Path(sandbox_dir)
         self.canvas_port, self.sandbox_port, self.bridge_url = canvas_port, sandbox_port, bridge_url
         self.relay_enabled = relay

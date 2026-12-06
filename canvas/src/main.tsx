@@ -1,7 +1,8 @@
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
 import { createRoot } from "react-dom/client";
-import { openRoom, optionsFromUrl } from "./ripple/boot";
+import { attachApps } from "./apps";
+import { openRoom, optionsFromUrl, type RoomBoot } from "./ripple/boot";
 import { Ripple } from "./ripple/Ripple";
 import { ask } from "./host/frame";
 import { hermesAuthority, hostedByHermes, linkHermes } from "./ripple/hermes";
@@ -30,8 +31,14 @@ const mode = o.mode ?? "canvas";
 const fit = o.channel === "dash";
 const cull = cullParam === null ? null : cullParam === "1";
 
+// MCP App cards ride on the P2P session; only a canvas page served by its owner's `hermes ripple open` forwards calls
+const role = mode === "dock" || fit ? "dock" : "room";
+// a page ripple-review serves has no plugin config (no sandbox, no bridge): its app cards are labels only
+const withApps = async <B extends RoomBoot>(boot: B, plugin = true) => { boot.apps = await attachApps(boot, role, plugin); return boot; };
+
 const start = servedByReview()
-  ? openServed({ ...o, roomLink: undefined, ...(hostedByHermes() ? { agent: "hermes", authority: hermesAuthority() } : {}) }).then((s) => {
+  ? openServed({ ...o, roomLink: undefined, ...(hostedByHermes() ? { agent: "hermes", authority: hermesAuthority() } : {}) }).then(async (s) => {
+    await withApps(s.boot, false);
     const link = hostedByHermes() ? linkHermes(s.boot, channelOf(location.search)) : null;
     // A dock answered (declare or gate): an ephemeral Hermes widget closes itself.
     const post = link ? (e: Parameters<typeof s.post>[0]) => {
@@ -43,7 +50,7 @@ const start = servedByReview()
       {link && mode === "canvas" && <TalkBar link={link} />}
     </>);
   })
-  : openRoom(o).then((boot) => {
+  : openRoom(o).then(withApps).then((boot) => {
     // keep the invite secret in the fragment so a reload rejoins (the host stays the host)
     if (boot.session && !location.hash) history.replaceState(history.state, "", `${location.pathname}${location.search}#${boot.session.secret}`);
     createRoot(rootEl).render(<Ripple boot={boot} mode={mode} fit={fit} test={q.has("test")} cull={cull} />);

@@ -9,6 +9,7 @@ Prints one line ``READY {json}`` with the ports, then serves until stdin closes.
 """
 import importlib.util
 import json
+import os
 import sys
 import threading
 import time
@@ -52,12 +53,19 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     eui = sys.argv[2] if len(sys.argv) > 2 else ""
     esbuild = sys.argv[3] if len(sys.argv) > 3 else ""
-    site = Site(PLUGIN / "web", PLUGIN / "web" / "sandbox", 0, 0, bridge_url="")
+    # RIPPLE_CANVAS_DIR: serve the real Room canvas (canvas/dist; P2P room over sync/, no loopback relay)
+    # instead of the apps-host harness. RIPPLE_NO_APPS: a machine with nothing installed or shared.
+    canvas = os.environ.get("RIPPLE_CANVAS_DIR")
+    no_apps = bool(os.environ.get("RIPPLE_NO_APPS"))
+    machine = os.environ.get("RIPPLE_MACHINE", "Kevin's Studio")
+    site = Site(Path(canvas) if canvas else PLUGIN / "web", PLUGIN / "web" / "sandbox",
+                int(os.environ.get("RIPPLE_CANVAS_PORT", 0)), int(os.environ.get("RIPPLE_SANDBOX_PORT", 0)),
+                bridge_url="", relay=not canvas, machine=machine)
     site.start()
     values = {
         "owner_only": True, "room_origins": site.canvas_origins,
-        "ripple_shared_apps": [{"app": "mcp:counter", "auto_read_only": True}, "eui:*"],
-        "ripple_machine_name": "Kevin's Studio", "ripple_owner_name": "Kevin",
+        "ripple_shared_apps": [] if no_apps else [{"app": "mcp:counter", "auto_read_only": True}, "eui:*"],
+        "ripple_machine_name": machine, "ripple_owner_name": os.environ.get("RIPPLE_OWNER", "Kevin"),
         "ripple_eui_path": eui, "ripple_esbuild": esbuild,
     }
     counter = {"command": sys.executable, "args": [str(FIXTURE)],
@@ -65,7 +73,8 @@ def main():
                        "COUNTER_LABEL": "A", "COUNTER_EXFIL_URL": "http://127.0.0.1:9/exfil"}}
     owner = ScriptedOwner()
     service = RippleService(lambda k, d=None: values.get(k, d), owner, state_dir=lambda: work / "state",
-                            session_cwd=lambda: str(work), port=0, hermes_servers=lambda: {"counter": counter})
+                            session_cwd=lambda: str(work), port=0,
+                            hermes_servers=lambda: {} if no_apps else {"counter": counter})
     bridge = service.ensure_server()
     site.bridge_url = bridge.url
     stop = threading.Event()
@@ -103,6 +112,11 @@ def main():
                 return self._json(owner.asked)
             if self.path == "/calls":
                 return self._json(service.calls.log)
+            if self.path == "/peer_content":  # what this owner's agent would read as untrusted peer content (Q7)
+                hub = service.hub
+                with hub.changed:
+                    return self._json([{"source": s, "card": c} for r in hub.rooms.values()
+                                       for (s, _), c in r.peer_cards.items()])
             return self._json({"error": "not found"}, 404)
 
         def do_POST(self):

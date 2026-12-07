@@ -85,4 +85,28 @@ export function pretotypes(): Board {
   return { ...b, workspaces, projects: [{ id: "dirt-to-ai", name: "Dirt to AI", repo: "kvnloo/idle-clicker" }] };
 }
 
-export const SEEDS: Record<string, () => Board> = { pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };
+/** Kevin's hyper-personalized live Command HQ: 5 tiling workspaces backed by live T3 Code, Hermes, Kanban, PRs, and Ripple boards. */
+export function hq(): Board {
+  let b = newBoard("hq", "Kevin · Command HQ");
+  b = run(b, [
+    { t: "renameWorkspace", name: "Finish Line", kind: "build" },
+    { t: "layout", to: "master-stack" },
+    open({ id: "hq-finish", kind: "note", title: "Needs You · Finish Line", props: { hqView: "finish-line" } }),
+    open({ id: "hq-pulse", kind: "note", title: "Live Pulse Right Now", props: { hqView: "pulse" } }),
+    { t: "newWorkspace", id: "ws-streams", name: "Streams", kind: "research", layout: "grid" },
+    open({ id: "hq-streams", kind: "note", title: "6 Product Streams", props: { hqView: "streams" } }),
+    { t: "newWorkspace", id: "ws-chats", name: "Chats", kind: "research", layout: "master-stack" },
+    open({ id: "hq-inbox", kind: "note", title: "Unified T3 + Hermes Feed", props: { hqView: "inbox" } }),
+    open({ id: "hq-reader", kind: "note", title: "Live Transcript & Follow-Up", props: { hqView: "reader" } }),
+    { t: "newWorkspace", id: "ws-shipyard", name: "PRs", kind: "review", layout: "grid" },
+    open({ id: "hq-shipyard", kind: "note", title: "PR Shipyard · Open Across Repos", props: { hqView: "shipyard" } }),
+    { t: "newWorkspace", id: "ws-boards", name: "Boards", kind: "media", layout: "grid" },
+    open({ id: "hq-boards", kind: "note", title: "Spatial Boards & Captures", props: { hqView: "boards" } }),
+    { t: "goto", ws: 1 },
+    { t: "focus", to: { id: "hq-finish" } },
+    { t: "view", to: "workspace" },
+  ]);
+  return b;
+}
+
+export const SEEDS: Record<string, () => Board> = { hq, pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };

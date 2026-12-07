@@ -10,6 +10,7 @@ import { restoredIds, type Store } from "./store";
 import { WindowBody } from "./windows";
 import { DemoBus, useDemo } from "./demo";
 import { DemoDock, WinTelemetry } from "./ui/dock";
+import { boardHref, HqProvider } from "./hq";
 import { Button, IconButton, Kbd, Menu, Segmented, Sheet, StatusPill } from "./ui/kit";
 import "./desk.css";
 
@@ -68,6 +69,20 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   const [phone, setPhone] = useState(() => matchMedia(PHONE_Q).matches);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [hint, setHint] = useState<string | null>(null);
+  const [boardList, setBoardList] = useState<{ id: string; name: string }[]>([]);
+
+  const hasHq = useMemo(() => Object.values(board.windows).some((w) => typeof w.props?.hqView === "string"), [board.windows]);
+
+  useEffect(() => {
+    let alive = true;
+    store.list().then((xs) => {
+      if (!alive) return;
+      const seen = new Set(xs.map((x) => x.id));
+      const merged = seen.has("hq") ? xs : [{ id: "hq", name: "Kevin · Command HQ" }, ...xs];
+      setBoardList(merged);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [store, board.id]);
 
   const bus = useMemo(() => new DemoBus(), []);
   const placements = useMemo(() => resolve(board), [board]);
@@ -124,8 +139,9 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     const iw = Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)), ih = Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0));
     const used = (iw * ih) / (v.w * v.h);
     const phoneNow = matchMedia(PHONE_Q).matches;
-    // a restored board keeps its saved camera exactly, unless that camera shows (almost) nothing of the workspace: then it is lost, so fit
-    if (restoredIds.has(b.id) && used >= 0.05) return;
+    // a restored board keeps its saved camera on desktop, unless that camera shows (almost) nothing of the workspace;
+    // phones always fit the focused window so a desktop-saved camera never lands off-screen on 390px viewports
+    if (restoredIds.has(b.id) && used >= 0.05 && !phoneNow) return;
     if (used < 0.35 || phoneNow) dispatchRef.current({ t: "view", to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace" }, true);
   }, []);
 
@@ -173,10 +189,12 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
       if (!dirty.current) return;
       dirty.current = false;
       const c = cam.current, v = vp.current, dpr = Math.min(2, window.devicePixelRatio || 1);
-      const wd = world.current!;
-      wd.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
-      // chrome keeps a readable size at any zoom: below 1x the bar/labels are scaled up by 1/zoom (bounded)
-      wd.style.setProperty("--inv", String(Math.min(8, Math.max(1, 1 / c.zoom))));
+      const wd = world.current;
+      if (wd) {
+        wd.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
+        // chrome keeps a readable size at any zoom: below 1x the bar/labels are scaled up by 1/zoom (bounded)
+        wd.style.setProperty("--inv", String(Math.min(8, Math.max(1, 1 / c.zoom))));
+      }
       // the dot grid travels with the camera: it is what makes pan and zoom feel like a place
       let s = 40 * c.zoom; while (s < 18) s *= 4;
       el.style.backgroundSize = `${s}px ${s}px`;
@@ -344,27 +362,51 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   };
 
   const gotoWs = (i: number) => { dispatch({ t: "goto", ws: i + 1 }); dispatch({ t: "view", to: phone ? "window" : "workspace" }); };
+  const gotoWsById = useCallback((wsId: string) => {
+    const idx = boardRef.current.workspaces.findIndex((w) => w.id === wsId);
+    if (idx >= 0) { dispatch({ t: "goto", ws: idx + 1 }); dispatch({ t: "view", to: phone ? "window" : "workspace" }); }
+  }, [dispatch, phone]);
+  const switchBoard = (id: string) => { if (id !== board.id) location.href = boardHref(id); };
   const nWin = Object.keys(board.windows).length;
   const idx = Math.max(0, pager.indexOf(ws.focus ?? ""));
   const swipe = useSwipe((d) => step(d));
   const focusTitle = ws.focus ? board.windows[ws.focus]?.title ?? "" : "";
   const themeName = THEMES.find((t) => t.id === theme)!.name;
 
+  const focusWin = ws.focus ? board.windows[ws.focus] : Object.values(board.windows).find((w) => ws.order.includes(w.id));
+  const phoneHqView = phone && hasHq && typeof focusWin?.props?.hqView === "string" ? (focusWin.props.hqView as Parameters<typeof WindowBody>[0]["win"]["props"] extends infer _ ? string : never) : null;
+
   return (
+    <HqProvider active={hasHq} gotoWorkspace={gotoWsById}>
     <div className="dk" ref={host} data-testid="desk" data-board={board.id} data-theme={theme} data-phone={phone ? "1" : "0"}>
       <canvas className="dk-tiles" ref={canvas} data-testid="desk-tiles" />
-      <div className="dk-world" ref={world}>
-        {placements.map(({ ws: w, placements: ps }) => (
-          <section key={w.id} className={`dk-ws${w.id === board.active ? " is-active" : ""}`} data-ws={w.id} data-kind={w.kind}
-            style={{ left: w.frame.x, top: w.frame.y, width: w.frame.w, height: w.frame.h }}>
-            <header className="dk-ws-title"><b>{w.name}</b><i>{w.kind}</i><span>{w.layout}</span></header>
-            {ps.map((p, n) => (
-              <WindowView key={p.id} bus={bus} p={p} n={n} win={board.windows[p.id]!} telemetry={states.get(p.id)} leaving={leaving.has(p.id)}
-                focused={w.id === board.active && w.focus === p.id} offset={w.frame} onClose={() => close(p.id)} onFocus={() => dispatch({ t: "focus", to: { id: p.id } })} />
+      {phoneHqView && focusWin ? (
+        <main className="hq-phone-stage" data-chrome data-scroll>
+          <div className="hq-phone-tabs" role="tablist" aria-label="HQ workspaces">
+            {board.workspaces.map((w, i) => (
+              <button key={w.id} type="button" role="tab" aria-selected={w.id === board.active} className={`hq-chip${w.id === board.active ? " is-on" : ""}`} onClick={() => gotoWs(i)}>
+                {w.name}
+              </button>
             ))}
-          </section>
-        ))}
-      </div>
+          </div>
+          <div className="hq-phone-body">
+            <WindowBody win={focusWin} bus={bus} />
+          </div>
+        </main>
+      ) : (
+        <div className="dk-world" ref={world}>
+          {placements.map(({ ws: w, placements: ps }) => (
+            <section key={w.id} className={`dk-ws${w.id === board.active ? " is-active" : ""}`} data-ws={w.id} data-kind={w.kind}
+              style={{ left: w.frame.x, top: w.frame.y, width: w.frame.w, height: w.frame.h }}>
+              <header className="dk-ws-title"><b>{w.name}</b><i>{w.kind}</i><span>{w.layout}</span></header>
+              {ps.map((p, n) => (
+                <WindowView key={p.id} bus={bus} p={p} n={n} win={board.windows[p.id]!} telemetry={states.get(p.id)} leaving={leaving.has(p.id)}
+                  focused={w.id === board.active && w.focus === p.id} offset={w.frame} onClose={() => close(p.id)} onFocus={() => dispatch({ t: "focus", to: { id: p.id } })} />
+              ))}
+            </section>
+          ))}
+        </div>
+      )}
 
       <header className="dk-top" ref={topEl} data-chrome>
         <div className="dk-brand">
@@ -379,6 +421,9 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
             options={board.workspaces.map((w) => ({ id: w.id, label: w.name, testid: `ws-${w.id}` }))} />
         )}
         <div className="dk-top-r">
+          {!phone && boardList.length > 1 && (
+            <Menu label="Boards" align="end" width={140} head="Switch board" trigger="Boards" items={boardList.map((b) => ({ id: b.id, label: b.name, hint: b.id, active: b.id === board.id }))} onPick={switchBoard} />
+          )}
           {!phone && (
             <>
               <Menu label="Layout" align="end" width={150} head="Tiling layout" trigger={<>Layout · {ws.layout}</>} items={LAYOUTS.map((l) => ({ id: l, label: l, active: l === ws.layout }))} onPick={(l) => dispatch({ t: "layout", to: l as (typeof LAYOUTS)[number] })} />
@@ -394,10 +439,12 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
           {phone && (
             <Menu<string> label="More" bare align="end" trigger="⋯" width={40} items={[
               ...(board.workspaces.length > 1 ? board.workspaces.map((w, i) => ({ id: `ws${i}`, label: `Go to ${w.name}`, hint: w.kind, active: w.id === board.active })) : []),
-              { id: "fit", label: "Fit this game" }, { id: "overview", label: "See everything" }, { id: "layout", label: "Next layout", hint: ws.layout },
+              ...(boardList.length > 1 ? boardList.filter((b) => b.id !== board.id).slice(0, 6).map((b) => ({ id: `bd:${b.id}`, label: `Board · ${b.name}`, hint: b.id })) : []),
+              { id: "fit", label: "Fit this window" }, { id: "overview", label: "See everything" }, { id: "layout", label: "Next layout", hint: ws.layout },
               { id: "look", label: `Look · ${themeName}`, hint: "A B C" }, { id: "help", label: "Help" },
             ]} onPick={(id) => {
               if (id.startsWith("ws")) gotoWs(Number(id.slice(2)));
+              else if (id.startsWith("bd:")) switchBoard(id.slice(3));
               else if (id === "fit") dispatch({ t: "view", to: "window" });
               else if (id === "overview") dispatch({ t: "view", to: "overview" });
               else if (id === "layout") dispatch({ t: "layout", to: "next" });
@@ -427,6 +474,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
         <HelpBody phone={phone} />
       </Sheet>
     </div>
+    </HqProvider>
   );
 }
 

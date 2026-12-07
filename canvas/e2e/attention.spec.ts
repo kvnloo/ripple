@@ -43,7 +43,12 @@ const chromePct = (page: Page) => page.evaluate(() => {
 for (const [name, viewport] of [["desktop", { width: 1440, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
   test(`attention stage ${name}: ranked visual cards fill ≥90% of the viewport`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    // Playwright's cursor starts at (0,0) — inside the top-edge hover zone that (correctly) summons the control bar.
+    // Park it mid-stage like a real pointer, so we measure the resting stage.
+    await page.mouse.move(viewport.width / 2, viewport.height / 2);
     await openStage(page);
+    await page.mouse.move(viewport.width / 2 + 1, viewport.height / 2);
+    await expect(page.locator(".at-edge")).not.toHaveClass(/is-open/, { timeout: 6000 });
     // tier order: owner decision first, then red CI, then fresh artifact/diffs
     const tiers = await page.locator(".at-card").evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.tier)));
     expect(tiers[0]).toBe(1);

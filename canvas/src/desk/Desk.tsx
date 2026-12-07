@@ -28,7 +28,7 @@ export const THEMES: { id: Theme; name: string; note: string }[] = [
   { id: "b", name: "Paper Studio", note: "cream paper, ink blue" },
   { id: "c", name: "Console", note: "graphite, mint signal" },
 ];
-const pickTheme = (): Theme => {
+export const pickTheme = (): Theme => {
   const q = new URLSearchParams(location.search).get("theme");
   if (q === "a" || q === "b" || q === "c") return q;
   try { const s = localStorage.getItem("ripple.desk.theme"); if (s === "a" || s === "b" || s === "c") return s; } catch { /* private mode */ }

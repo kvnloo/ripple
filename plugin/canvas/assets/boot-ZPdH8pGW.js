@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-DyLy30qP.js","assets/protocol-CxI9IX4R.js","assets/index-CHnjfdgf.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-B0d9Xr3_.js","assets/protocol-CxI9IX4R.js","assets/index-BYBFifc_.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-CHnjfdgf.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-BYBFifc_.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1546,7 +1546,106 @@ function pretotypes() {
 		}]
 	};
 }
+/** Kevin's hyper-personalized live Command HQ: 5 tiling workspaces backed by live T3 Code, Hermes, Kanban, PRs, and Ripple boards. */
+function hq() {
+	let b = newBoard("hq", "Kevin · Command HQ");
+	b = run(b, [
+		{
+			t: "renameWorkspace",
+			name: "Finish Line",
+			kind: "build"
+		},
+		{
+			t: "layout",
+			to: "master-stack"
+		},
+		open({
+			id: "hq-finish",
+			kind: "note",
+			title: "Needs You · Finish Line",
+			props: { hqView: "finish-line" }
+		}),
+		open({
+			id: "hq-pulse",
+			kind: "note",
+			title: "Live Pulse Right Now",
+			props: { hqView: "pulse" }
+		}),
+		{
+			t: "newWorkspace",
+			id: "ws-streams",
+			name: "Streams",
+			kind: "research",
+			layout: "grid"
+		},
+		open({
+			id: "hq-streams",
+			kind: "note",
+			title: "6 Product Streams",
+			props: { hqView: "streams" }
+		}),
+		{
+			t: "newWorkspace",
+			id: "ws-chats",
+			name: "Chats",
+			kind: "research",
+			layout: "master-stack"
+		},
+		open({
+			id: "hq-inbox",
+			kind: "note",
+			title: "Unified T3 + Hermes Feed",
+			props: { hqView: "inbox" }
+		}),
+		open({
+			id: "hq-reader",
+			kind: "note",
+			title: "Live Transcript & Follow-Up",
+			props: { hqView: "reader" }
+		}),
+		{
+			t: "newWorkspace",
+			id: "ws-shipyard",
+			name: "PRs",
+			kind: "review",
+			layout: "grid"
+		},
+		open({
+			id: "hq-shipyard",
+			kind: "note",
+			title: "PR Shipyard · Open Across Repos",
+			props: { hqView: "shipyard" }
+		}),
+		{
+			t: "newWorkspace",
+			id: "ws-boards",
+			name: "Boards",
+			kind: "media",
+			layout: "grid"
+		},
+		open({
+			id: "hq-boards",
+			kind: "note",
+			title: "Spatial Boards & Captures",
+			props: { hqView: "boards" }
+		}),
+		{
+			t: "goto",
+			ws: 1
+		},
+		{
+			t: "focus",
+			to: { id: "hq-finish" }
+		},
+		{
+			t: "view",
+			to: "workspace"
+		}
+	]);
+	return b;
+}
 var SEEDS = {
+	hq,
 	pretotypes,
 	"dirt-to-ai": dirtToAi,
 	quackles,
@@ -1766,8 +1865,1421 @@ function Code({ text, lang }) {
 	});
 }
 var langOf = (src = "", given) => typeof given === "string" && given ? given : (/\.([a-z0-9]+)(?:[?#].*)?$/i.exec(src)?.[1] ?? "txt").toLowerCase();
+// src/desk/hq.tsx
+var HqCtx = (0, import_react.createContext)(null);
+var STREAM_LABELS = {
+	all: "All streams",
+	elements: "Elements",
+	ripple: "Ripple",
+	z0live: "z0live & Atlases",
+	limitless: "Limitless & Flow",
+	director: "Director & Worlds",
+	fleet: "Zer0 Fleet & OSS"
+};
+function fmtAge(min) {
+	if (!Number.isFinite(min) || min >= 99999) return "unknown";
+	if (min < 1) return "just now";
+	if (min < 60) return `${min}m`;
+	const h = Math.round(min / 60);
+	if (h < 48) return `${h}h`;
+	return `${Math.round(h / 24)}d`;
+}
+function boardHref(boardId) {
+	const u = new URL(location.href);
+	u.searchParams.set("mode", "desk");
+	u.searchParams.set("board", boardId);
+	return u.toString();
+}
+function HqProvider({ active, gotoWorkspace, children }) {
+	const [snap, setSnap] = (0, import_react.useState)(null);
+	const [error, setError] = (0, import_react.useState)(null);
+	const [busy, setBusy] = (0, import_react.useState)(false);
+	const [stream, setStream] = (0, import_react.useState)("all");
+	const [selectedChat, setSelectedChat] = (0, import_react.useState)(null);
+	const [transcript, setTranscript] = (0, import_react.useState)({
+		loading: false,
+		messages: []
+	});
+	const [toast, setToast] = (0, import_react.useState)(null);
+	const refresh = (0, import_react.useCallback)(async () => {
+		if (!active) return;
+		try {
+			const r = await fetch("/api/hq/snapshot");
+			if (!r.ok) throw new Error(`HTTP ${r.status}`);
+			const data = await r.json();
+			setSnap(data);
+			setError(null);
+		} catch (e) {
+			setError(e instanceof Error ? e.message : "Could not load live HQ snapshot");
+		}
+	}, [active]);
+	(0, import_react.useEffect)(() => {
+		if (!active) return;
+		refresh();
+		const id = window.setInterval(() => void refresh(), 15e3);
+		return () => window.clearInterval(id);
+	}, [active, refresh]);
+	const selectChat = (0, import_react.useCallback)((c) => {
+		setSelectedChat(c);
+		setTranscript({
+			loading: true,
+			messages: []
+		});
+		const q = new URLSearchParams({
+			harness: c.harness,
+			id: c.id,
+			...c.profile ? { profile: c.profile } : {}
+		});
+		fetch(`/api/hq/transcript?${q.toString()}`).then(async (r) => {
+			const body = await r.json();
+			if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
+			setTranscript({
+				loading: false,
+				messages: body.messages ?? []
+			});
+		}).catch((e) => setTranscript({
+			loading: false,
+			error: e instanceof Error ? e.message : "Failed",
+			messages: []
+		}));
+	}, []);
+	const runAction = (0, import_react.useCallback)(async (body) => {
+		setBusy(true);
+		try {
+			const r = await fetch("/api/hq/action", {
+				method: "POST",
+				headers: {
+					"content-type": "application/json",
+					"x-ripple": "1"
+				},
+				body: JSON.stringify(body)
+			});
+			const j = await r.json().catch(() => ({}));
+			if (!r.ok || !j.ok) {
+				setToast({
+					kind: "err",
+					text: j.error ?? `Action failed (${r.status})`
+				});
+				return false;
+			}
+			setToast({
+				kind: "ok",
+				text: j.message ?? "Done"
+			});
+			refresh();
+			return true;
+		} catch (e) {
+			setToast({
+				kind: "err",
+				text: e instanceof Error ? e.message : "Network error"
+			});
+			return false;
+		} finally {
+			setBusy(false);
+		}
+	}, [refresh]);
+	const openBoard = (0, import_react.useCallback)((id) => {
+		location.href = boardHref(id);
+	}, []);
+	const value = (0, import_react.useMemo)(() => ({
+		snap,
+		error,
+		busy,
+		stream,
+		setStream,
+		selectedChat,
+		transcript,
+		selectChat,
+		toast,
+		clearToast: () => setToast(null),
+		refresh,
+		runAction,
+		openBoard,
+		gotoWorkspace
+	}), [
+		snap,
+		error,
+		busy,
+		stream,
+		selectedChat,
+		transcript,
+		selectChat,
+		toast,
+		refresh,
+		runAction,
+		openBoard,
+		gotoWorkspace
+	]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HqCtx.Provider, {
+		value,
+		children
+	});
+}
+function useHq() {
+	const c = (0, import_react.useContext)(HqCtx);
+	if (!c) throw new Error("HqView used outside HqProvider");
+	return c;
+}
+function StreamBar() {
+	const { stream, setStream, snap } = useHq();
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-row",
+		role: "group",
+		"aria-label": "Filter product stream",
+		children: [
+			"all",
+			"elements",
+			"ripple",
+			"z0live",
+			"limitless",
+			"director",
+			"fleet"
+		].map((k) => {
+			const s = snap?.streams.find((x) => x.id === k);
+			const badge = s && s.running > 0 ? ` · ${s.running}` : "";
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				className: `hq-chip${stream === k ? " is-on" : ""}`,
+				onClick: () => setStream(k),
+				children: [STREAM_LABELS[k], badge]
+			}, k);
+		})
+	});
+}
+function ToastBar() {
+	const { toast, clearToast } = useHq();
+	if (!toast) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `hq-toast${toast.kind === "err" ? " is-err" : ""}`,
+		role: "status",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: toast.text }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			type: "button",
+			className: "hq-btn",
+			onClick: clearToast,
+			children: "Dismiss"
+		})]
+	});
+}
+function QuickCapture({ defaultStream }) {
+	const { runAction, busy } = useHq();
+	const [line, setLine] = (0, import_react.useState)("");
+	const [target, setTarget] = (0, import_react.useState)("kanban");
+	const [board, setBoard] = (0, import_react.useState)("default");
+	const [assignee, setAssignee] = (0, import_react.useState)("tek");
+	const submit = async (e) => {
+		e.preventDefault();
+		if (!line.trim()) return;
+		if (await runAction({
+			kind: "capture",
+			line: line.trim(),
+			target,
+			board,
+			assignee,
+			stream: defaultStream && defaultStream !== "all" ? defaultStream : void 0
+		})) setLine("");
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+		className: "hq-compose",
+		onSubmit: submit,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hq-row",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+				className: "hq-input",
+				placeholder: "Capture a request, ship task, or unblock note…",
+				value: line,
+				onChange: (e) => setLine(e.target.value),
+				disabled: busy
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "submit",
+				className: "hq-btn is-primary",
+				disabled: busy || !line.trim(),
+				children: target === "kanban" ? "Create Card" : "Queue Note"
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hq-row",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+				className: "hq-select",
+				"aria-label": "Target",
+				value: target,
+				onChange: (e) => setTarget(e.target.value),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+					value: "kanban",
+					children: "Hermes Kanban Card"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+					value: "queue",
+					children: "Ripple Agent Queue"
+				})]
+			}), target === "kanban" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+				className: "hq-select",
+				"aria-label": "Board",
+				value: board,
+				onChange: (e) => setBoard(e.target.value),
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "default",
+						children: "board: default"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "z0live",
+						children: "board: z0live"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "rsi",
+						children: "board: rsi"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "upstream",
+						children: "board: upstream"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "gev",
+						children: "board: gev"
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+				className: "hq-select",
+				"aria-label": "Assignee",
+				value: assignee,
+				onChange: (e) => setAssignee(e.target.value),
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "tek",
+						children: "@tek"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "poteto",
+						children: "@poteto"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "director",
+						children: "@director"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "matt",
+						children: "@matt"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+						value: "pc",
+						children: "@pc"
+					})
+				]
+			})] })]
+		})]
+	});
+}
+function FinishLineView() {
+	const { snap, error, busy, stream, runAction, selectChat, gotoWorkspace, refresh } = useHq();
+	const [replyFor, setReplyFor] = (0, import_react.useState)(null);
+	const [replyText, setReplyText] = (0, import_react.useState)("");
+	if (error) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-toast is-err",
+			children: error
+		})
+	});
+	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Loading live Studio state…"
+		})
+	});
+	const d = snap.decidedAction;
+	const readyPrs = snap.prs.filter((p) => !p.isDraft && (stream === "all" || p.stream === stream)).slice(0, 6);
+	const ownerBlocked = snap.kanban.blocked.filter((c) => c.ownerAction && (stream === "all" || c.stream === stream)).slice(0, 8);
+	const waitingChats = snap.hermes.filter((h) => h.waitingOnKevin && (stream === "all" || h.stream === stream)).slice(0, 5);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-finish-line",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ToastBar, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-hero",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "hq-kicker",
+							children: ["One Decided Next Move · ", STREAM_LABELS[d.stream]]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: "hq-chip",
+							onClick: () => void refresh(),
+							children: ["Refresh · ", fmtAge(0)]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: d.title }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: d.why }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-row",
+						children: [
+							d.kind === "pr" && d.url && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+								className: "hq-btn is-primary",
+								href: d.url,
+								target: "_blank",
+								rel: "noreferrer",
+								children: [d.actionLabel, " ↗"]
+							}),
+							d.kind === "kanban" && d.taskId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "hq-btn is-primary",
+								disabled: busy,
+								onClick: () => void runAction({
+									kind: "kanban_unblock",
+									taskId: d.taskId,
+									board: d.board ?? "default"
+								}),
+								children: d.actionLabel
+							}),
+							d.kind === "chat" && d.sessionId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "hq-btn is-primary",
+								onClick: () => {
+									selectChat({
+										harness: "hermes",
+										id: d.sessionId,
+										profile: d.profile,
+										title: d.title,
+										stream: d.stream
+									});
+									gotoWorkspace?.("ws-chats");
+								},
+								children: d.actionLabel
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+								className: "hq-btn",
+								href: snap.t3BaseUrl,
+								target: "_blank",
+								rel: "noreferrer",
+								children: "Open T3 Code ↗"
+							})
+						]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hq-kpis",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `hq-kpi${snap.summary.runningThreads + snap.summary.runningWorkers > 0 ? " is-ok" : ""}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: snap.summary.runningThreads + snap.summary.runningWorkers }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							"Running now (",
+							snap.summary.runningThreads,
+							" T3 · ",
+							snap.summary.runningWorkers,
+							" Hermes)"
+						] })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `hq-kpi${snap.summary.readyPrs > 0 ? " is-hot" : ""}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: snap.prsFreshness === "unknown" ? "…" : snap.summary.readyPrs }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							"Ready PRs (",
+							snap.summary.openPrs,
+							" open)"
+						] })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `hq-kpi${snap.summary.ownerBlockedCards > 0 ? " is-warn" : ""}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: snap.summary.ownerBlockedCards }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+							"Blocked on you (",
+							snap.summary.blockedCards,
+							" total)"
+						] })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-kpi",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: snap.summary.waitingChats }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Chats waiting on reply" })]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuickCapture, { defaultStream: stream }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StreamBar, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-sec",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-sec-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Ready PRs to Ship" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: snap.prsFreshness === "unknown" ? "polling GitHub…" : `${readyPrs.length} shown` })]
+				}), readyPrs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-empty",
+					children: snap.prsFreshness === "unknown" ? "Fetching open PRs from GitHub (refreshes automatically)…" : "No ready PRs in this stream."
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-list",
+					children: readyPrs.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "hq-tag is-gold",
+									children: [
+										p.repo,
+										"#",
+										p.number
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "hq-mono",
+									children: [
+										STREAM_LABELS[p.stream],
+										" · ",
+										fmtAge(p.ageMin)
+									]
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-title",
+								children: p.title
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-row",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+									className: "hq-btn is-primary",
+									href: p.url,
+									target: "_blank",
+									rel: "noreferrer",
+									children: "Review & Merge ↗"
+								})
+							})
+						]
+					}, p.url))
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-sec",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-sec-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Blocked Cards Needing Your OK" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [ownerBlocked.length, " shown"] })]
+				}), ownerBlocked.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-empty",
+					children: "No owner-blocked cards in this stream."
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-list",
+					children: ownerBlocked.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "hq-row",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "hq-tag is-warn",
+											children: c.id
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "hq-tag",
+											children: ["@", c.assignee]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "hq-tag",
+											children: c.board
+										}),
+										c.priority > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "hq-tag is-gold",
+											children: ["P", c.priority]
+										})
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "hq-mono",
+									children: fmtAge(c.ageMin)
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-title",
+								children: c.title
+							}),
+							c.reason && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-sub",
+								children: c.reason
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-row",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn is-primary",
+									disabled: busy,
+									onClick: () => void runAction({
+										kind: "kanban_unblock",
+										taskId: c.id,
+										board: c.board
+									}),
+									children: "Approve & Unblock"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn",
+									onClick: () => setReplyFor(replyFor === c.id ? null : c.id),
+									children: "Comment"
+								})]
+							}),
+							replyFor === c.id && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-row",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									className: "hq-input",
+									placeholder: `Reply on ${c.id}…`,
+									value: replyText,
+									onChange: (e) => setReplyText(e.target.value)
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn is-primary",
+									disabled: busy || !replyText.trim(),
+									onClick: async () => {
+										if (await runAction({
+											kind: "kanban_comment",
+											taskId: c.id,
+											board: c.board,
+											text: replyText.trim()
+										})) {
+											setReplyText("");
+											setReplyFor(null);
+										}
+									},
+									children: "Post"
+								})]
+							})
+						]
+					}, `${c.board}:${c.id}`))
+				})]
+			}),
+			waitingChats.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-sec",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-sec-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Resurfaced Chats Waiting on You" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: waitingChats.length })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-list",
+					children: waitingChats.map((h) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "hq-tag is-gold",
+									children: [
+										"@",
+										h.profile,
+										" · ",
+										h.messageCount,
+										" msgs"
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "hq-mono",
+									children: fmtAge(h.ageMin)
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-title",
+								children: h.title
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-sub",
+								children: h.lastReply
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-row",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn",
+									onClick: () => {
+										selectChat({
+											harness: "hermes",
+											id: h.id,
+											profile: h.profile,
+											title: h.title,
+											stream: h.stream
+										});
+										gotoWorkspace?.("ws-chats");
+									},
+									children: "Read Transcript"
+								})
+							})
+						]
+					}, `${h.profile}:${h.id}`))
+				})]
+			})
+		]
+	});
+}
+function PulseView() {
+	const { snap, selectChat, gotoWorkspace } = useHq();
+	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Connecting to live pulse…"
+		})
+	});
+	const runningT3 = snap.threads.filter((t) => t.status === "running");
+	const liveHermes = snap.hermes.filter((h) => h.live);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-pulse",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-sec",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-sec-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Running T3 Code Threads" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [runningT3.length, " active"] })]
+				}), runningT3.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-empty",
+					children: "No T3 Code threads currently running."
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-list",
+					children: runningT3.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "hq-tag is-live",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "hq-dot" }),
+										"running · ",
+										t.model
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "hq-mono",
+									children: STREAM_LABELS[t.stream]
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-title",
+								children: t.title
+							}),
+							t.lastPreview && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-sub",
+								children: t.lastPreview
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-row",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+									className: "hq-btn is-primary",
+									href: t.url,
+									target: "_blank",
+									rel: "noreferrer",
+									children: "Open in T3 ↗"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn",
+									onClick: () => {
+										selectChat({
+											harness: "t3",
+											id: t.id,
+											title: t.title,
+											url: t.url,
+											stream: t.stream
+										});
+										gotoWorkspace?.("ws-chats");
+									},
+									children: "Inspect"
+								})]
+							})
+						]
+					}, t.id))
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-sec",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-sec-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Running Hermes Workers & Live Sessions" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+						snap.kanban.running.length,
+						" cards · ",
+						liveHermes.length,
+						" sessions"
+					] })]
+				}), snap.kanban.running.length === 0 && liveHermes.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-empty",
+					children: "No Hermes workers running right now."
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-list",
+					children: [snap.kanban.running.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "hq-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "hq-tag is-live",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "hq-dot" }),
+									"@",
+									c.assignee,
+									" · ",
+									c.id
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "hq-mono",
+								children: [
+									c.board,
+									" · ",
+									fmtAge(c.ageMin)
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "hq-item-title",
+							children: c.title
+						})]
+					}, `${c.board}:${c.id}`)), liveHermes.map((h) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "hq-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "hq-tag is-live",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "hq-dot" }),
+									"@",
+									h.profile,
+									" · ",
+									h.messageCount,
+									" msgs"
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "hq-mono",
+								children: fmtAge(h.ageMin)
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "hq-item-title",
+							children: h.title
+						})]
+					}, `${h.profile}:${h.id}`))]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "hq-sec",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-sec-head",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Studio Services & Apps" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+						snap.summary.servicesUp,
+						"/",
+						snap.summary.servicesTotal,
+						" up"
+					] })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-svcs",
+					children: snap.services.map((s) => {
+						const dot = s.status === "up" ? "hq-dot" : s.status === "down" ? "hq-dot is-down" : "hq-dot is-unk";
+						const inner = /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: dot }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: s.name }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: s.detail })] })] });
+						return s.url ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+							className: "hq-svc",
+							href: s.url,
+							target: "_blank",
+							rel: "noreferrer",
+							children: inner
+						}, s.id) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "hq-svc",
+							children: inner
+						}, s.id);
+					})
+				})]
+			})
+		]
+	});
+}
+function StreamsView() {
+	const { snap, stream, setStream, openBoard, gotoWorkspace } = useHq();
+	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Loading product streams…"
+		})
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-streams",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "hq-between",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "hq-kicker",
+				children: "6 Product Streams · Click any stream to cross-filter your desk"
+			}), stream !== "all" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				className: "hq-chip is-on",
+				onClick: () => setStream("all"),
+				children: [
+					"Clear filter (",
+					STREAM_LABELS[stream],
+					") ×"
+				]
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-grid-3",
+			children: snap.streams.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+				className: `hq-stream-card${stream === s.id ? " is-active" : ""}`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { children: s.name }), s.running > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "hq-tag is-live",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "hq-dot" }),
+								s.running,
+								" live"
+							]
+						}) : s.waiting > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "hq-tag is-warn",
+							children: [s.waiting, " waiting"]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "hq-tag",
+							children: "idle"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "hq-item-sub",
+						children: s.tagline
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-stream-stats",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: s.threads }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "T3 Chats" })] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("b", { children: [
+								s.readyPrs,
+								"/",
+								s.openPrs
+							] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Ready PRs" })] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: s.ready }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Ready" })] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: s.blocked }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Blocked" })] })
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item-sub",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: "Latest:" }),
+							" ",
+							s.topItem
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-row",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "hq-btn is-primary",
+							onClick: () => {
+								setStream(s.id);
+								gotoWorkspace?.("ws-chats");
+							},
+							children: "Inspect Stream"
+						}), s.boards.map((b) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: "hq-chip",
+							onClick: () => openBoard(b.id),
+							children: [
+								"Board: ",
+								b.id,
+								" ↗"
+							]
+						}, b.id))]
+					})
+				]
+			}, s.id))
+		})]
+	});
+}
+function InboxView() {
+	const { snap, stream, selectedChat, selectChat } = useHq();
+	const [harness, setHarness] = (0, import_react.useState)("all");
+	const [onlyWaiting, setOnlyWaiting] = (0, import_react.useState)(false);
+	const [query, setQuery] = (0, import_react.useState)("");
+	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Loading chats…"
+		})
+	});
+	const q = query.trim().toLowerCase();
+	const rows = [];
+	if (harness === "all" || harness === "t3") for (const t of snap.threads) rows.push({
+		key: `t3:${t.id}`,
+		harness: "t3",
+		id: t.id,
+		title: t.title,
+		preview: t.lastPreview,
+		live: t.status === "running",
+		waiting: !t.settled && t.status === "completed",
+		settled: t.settled,
+		badge: `T3 · ${t.status}${t.openPrCount ? ` · ${t.openPrCount} PR` : ""}`,
+		ageMin: t.ageMin,
+		stream: t.stream,
+		url: t.url
+	});
+	if (harness === "all" || harness === "hermes") for (const h of snap.hermes) rows.push({
+		key: `hermes:${h.profile}:${h.id}`,
+		harness: "hermes",
+		id: h.id,
+		profile: h.profile,
+		title: h.title,
+		preview: h.lastReply || h.lastAsk,
+		live: h.live,
+		waiting: h.waitingOnKevin,
+		settled: false,
+		badge: `Hermes · @${h.profile} · ${h.messageCount}m`,
+		ageMin: h.ageMin,
+		stream: h.stream
+	});
+	const filtered = rows.filter((r) => stream === "all" || r.stream === stream).filter((r) => !onlyWaiting || r.waiting || r.live).filter((r) => !q || `${r.title} ${r.preview} ${r.badge}`.toLowerCase().includes(q)).sort((a, b) => Number(b.live) - Number(a.live) || a.ageMin - b.ageMin);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-inbox",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hq-row",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						className: "hq-input",
+						placeholder: "Search T3 threads & Hermes chats…",
+						value: query,
+						onChange: (e) => setQuery(e.target.value)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: `hq-chip${harness === "all" ? " is-on" : ""}`,
+						onClick: () => setHarness("all"),
+						children: "All"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: `hq-chip${harness === "t3" ? " is-on" : ""}`,
+						onClick: () => setHarness("t3"),
+						children: "T3 Code"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: `hq-chip${harness === "hermes" ? " is-on" : ""}`,
+						onClick: () => setHarness("hermes"),
+						children: "Hermes"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: `hq-chip${onlyWaiting ? " is-on" : ""}`,
+						onClick: () => setOnlyWaiting((v) => !v),
+						children: "Live / Needs You"
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StreamBar, {}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-list",
+				children: filtered.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-empty",
+					children: "No matching threads or sessions."
+				}) : filtered.slice(0, 45).map((r) => {
+					const isSel = selectedChat?.id === r.id && selectedChat?.harness === r.harness;
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `hq-item${isSel ? " is-selected" : ""}`,
+						onClick: () => selectChat({
+							harness: r.harness,
+							id: r.id,
+							profile: r.profile,
+							title: r.title,
+							url: r.url,
+							stream: r.stream
+						}),
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "hq-row",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: `hq-tag${r.live ? " is-live" : r.waiting ? " is-gold" : ""}`,
+										children: [r.live && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "hq-dot" }), r.badge]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "hq-tag",
+										children: STREAM_LABELS[r.stream]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "hq-mono",
+									children: fmtAge(r.ageMin)
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-title",
+								children: r.title
+							}),
+							r.preview && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-sub",
+								children: r.preview
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-row",
+								children: [r.url && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+									className: "hq-btn",
+									href: r.url,
+									target: "_blank",
+									rel: "noreferrer",
+									onClick: (e) => e.stopPropagation(),
+									children: "Open in T3 ↗"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn",
+									onClick: (e) => {
+										e.stopPropagation();
+										selectChat({
+											harness: r.harness,
+											id: r.id,
+											profile: r.profile,
+											title: r.title,
+											url: r.url,
+											stream: r.stream
+										});
+									},
+									children: "Read"
+								})]
+							})
+						]
+					}, r.key);
+				})
+			})
+		]
+	});
+}
+function ReaderView() {
+	const { selectedChat, transcript, runAction, busy } = useHq();
+	const [followUp, setFollowUp] = (0, import_react.useState)("");
+	if (!selectedChat) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-reader",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Select any T3 Code thread or Hermes chat on the left to inspect its live transcript and send a follow-up."
+		})
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-reader",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hq-between",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "hq-kicker",
+					children: [
+						selectedChat.harness === "t3" ? "T3 Code Thread" : `Hermes · @${selectedChat.profile}`,
+						" · ",
+						STREAM_LABELS[selectedChat.stream]
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "hq-item-title",
+					children: selectedChat.title
+				})] }), selectedChat.url && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+					className: "hq-btn is-primary",
+					href: selectedChat.url,
+					target: "_blank",
+					rel: "noreferrer",
+					children: "Open in T3 ↗"
+				})]
+			}),
+			transcript.loading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-empty",
+				children: "Reading live messages…"
+			}),
+			transcript.error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-toast is-err",
+				children: transcript.error
+			}),
+			!transcript.loading && !transcript.error && transcript.messages.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-empty",
+				children: "No text turns stored for this session yet."
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-msgs",
+				children: transcript.messages.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: `hq-msg${m.role === "user" ? " is-user" : ""}`,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "hq-tag",
+							children: m.role === "user" ? "Kevin" : "Agent"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "hq-mono",
+							children: m.timestamp ? m.timestamp.slice(11, 19) : ""
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { children: m.text })]
+				}, i))
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("form", {
+				className: "hq-compose",
+				onSubmit: async (e) => {
+					e.preventDefault();
+					if (!followUp.trim()) return;
+					if (await runAction({
+						kind: "capture",
+						target: "kanban",
+						board: "default",
+						assignee: selectedChat.profile ?? "tek",
+						stream: selectedChat.stream,
+						line: `Follow-up on "${selectedChat.title}": ${followUp.trim()}`
+					})) setFollowUp("");
+				},
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-row",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						className: "hq-input",
+						placeholder: "Spawn a follow-up Kanban card for this thread…",
+						value: followUp,
+						onChange: (e) => setFollowUp(e.target.value)
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "submit",
+						className: "hq-btn is-primary",
+						disabled: busy || !followUp.trim(),
+						children: "Dispatch"
+					})]
+				})
+			})
+		]
+	});
+}
+function ShipyardView() {
+	const { snap, stream, runAction, busy } = useHq();
+	const [draftMode, setDraftMode] = (0, import_react.useState)("all");
+	const [copied, setCopied] = (0, import_react.useState)(null);
+	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Loading PR shipyard…"
+		})
+	});
+	const list = snap.prs.filter((p) => stream === "all" || p.stream === stream).filter((p) => draftMode === "all" ? true : draftMode === "ready" ? !p.isDraft : p.isDraft);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-shipyard",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hq-between",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-row",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: `hq-chip${draftMode === "all" ? " is-on" : ""}`,
+							onClick: () => setDraftMode("all"),
+							children: [
+								"All (",
+								snap.prs.length,
+								")"
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: `hq-chip${draftMode === "ready" ? " is-on" : ""}`,
+							onClick: () => setDraftMode("ready"),
+							children: [
+								"Ready (",
+								snap.summary.readyPrs,
+								")"
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							className: `hq-chip${draftMode === "draft" ? " is-on" : ""}`,
+							onClick: () => setDraftMode("draft"),
+							children: [
+								"Drafts (",
+								snap.prs.length - snap.summary.readyPrs,
+								")"
+							]
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					className: "hq-btn",
+					disabled: busy,
+					onClick: () => void runAction({ kind: "refresh_prs" }),
+					children: [
+						"Refresh PRs (",
+						snap.prsFreshness,
+						")"
+					]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StreamBar, {}),
+			list.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-empty",
+				children: snap.prsFreshness === "unknown" ? "Polling GitHub PRs in background…" : "No PRs match this filter."
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-list",
+				children: list.map((p) => {
+					const cmd = `gh pr merge ${p.number} -R ${p.repo} --squash`;
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-item",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "hq-row",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: `hq-tag${p.isDraft ? "" : " is-gold"}`,
+										children: [
+											p.isDraft ? "DRAFT" : "READY",
+											" · ",
+											p.repo,
+											"#",
+											p.number
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "hq-tag",
+										children: STREAM_LABELS[p.stream]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "hq-mono",
+									children: fmtAge(p.ageMin)
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "hq-item-title",
+								children: p.title
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "hq-row",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+									className: "hq-btn is-primary",
+									href: p.url,
+									target: "_blank",
+									rel: "noreferrer",
+									children: "Open PR ↗"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "hq-btn",
+									onClick: () => {
+										navigator.clipboard?.writeText(cmd);
+										setCopied(p.url);
+										setTimeout(() => setCopied(null), 1800);
+									},
+									children: copied === p.url ? "Copied merge cmd ✓" : "Copy merge cmd"
+								})]
+							})
+						]
+					}, p.url);
+				})
+			})
+		]
+	});
+}
+function BoardsPortalView() {
+	const { snap, openBoard } = useHq();
+	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "hq-empty",
+			children: "Loading spatial boards…"
+		})
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "hq-pane",
+		"data-chrome": true,
+		"data-scroll": true,
+		"data-testid": "hq-boards",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			className: "hq-sec",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hq-sec-head",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Saved Spatial Boards on This Server" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [snap.boards.length, " boards"] })]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-grid-3",
+				children: snap.boards.map((b) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-stream-card",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "hq-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "hq-tag is-gold",
+								children: b.id
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "hq-mono",
+								children: STREAM_LABELS[b.stream]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { children: b.name }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "hq-item-sub",
+							children: [
+								b.workspaces,
+								" workspaces · ",
+								b.windows,
+								" windows"
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "hq-row",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "hq-btn is-primary",
+								onClick: () => openBoard(b.id),
+								children: "Open Board →"
+							})
+						})
+					]
+				}, b.id))
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			className: "hq-sec",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "hq-sec-head",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: "Recent Captures & Queue" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: snap.recentCaptures.length })]
+			}), snap.recentCaptures.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-empty",
+				children: "No recent Ripple HQ captures yet."
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "hq-list",
+				children: snap.recentCaptures.map((c, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "hq-item",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "hq-between",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "hq-tag",
+							children: [c.target, c.result ? ` · ${c.result}` : ""]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "hq-mono",
+							children: c.queuedAt ? c.queuedAt.slice(0, 16).replace("T", " ") : ""
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "hq-item-title",
+						children: c.line
+					})]
+				}, i))
+			})]
+		})]
+	});
+}
+function HqWindowBody({ view }) {
+	switch (view) {
+		case "finish-line": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FinishLineView, {});
+		case "pulse": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PulseView, {});
+		case "streams": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StreamsView, {});
+		case "inbox": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InboxView, {});
+		case "reader": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReaderView, {});
+		case "shipyard": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShipyardView, {});
+		case "boards": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BoardsPortalView, {});
+	}
+}
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-DyLy30qP.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-B0d9Xr3_.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -1867,10 +3379,12 @@ function WindowBody({ win, src, bus }) {
 				})
 			]
 		});
-		case "note": return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-			className: "dk-note",
-			children: typeof p.text === "string" ? p.text : ""
-		});
+		case "note":
+			if (typeof p.hqView === "string") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HqWindowBody, { view: p.hqView });
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "dk-note",
+				children: typeof p.text === "string" ? p.text : ""
+			});
 	}
 }
 function TextBody({ src, text, render }) {
@@ -2351,6 +3865,22 @@ function Desk({ initial, store, test }) {
 	const [phone, setPhone] = (0, import_react.useState)(() => matchMedia(PHONE_Q).matches);
 	const [leaving, setLeaving] = (0, import_react.useState)(/* @__PURE__ */ new Set());
 	const [hint, setHint] = (0, import_react.useState)(null);
+	const [boardList, setBoardList] = (0, import_react.useState)([]);
+	const hasHq = (0, import_react.useMemo)(() => Object.values(board.windows).some((w) => typeof w.props?.hqView === "string"), [board.windows]);
+	(0, import_react.useEffect)(() => {
+		let alive = true;
+		store.list().then((xs) => {
+			if (!alive) return;
+			const merged = new Set(xs.map((x) => x.id)).has("hq") ? xs : [{
+				id: "hq",
+				name: "Kevin · Command HQ"
+			}, ...xs];
+			setBoardList(merged);
+		}).catch(() => {});
+		return () => {
+			alive = false;
+		};
+	}, [store, board.id]);
 	const bus = (0, import_react.useMemo)(() => new DemoBus(), []);
 	const placements = (0, import_react.useMemo)(() => resolve(board), [board]);
 	const ws = activeWorkspace(board);
@@ -2424,7 +3954,7 @@ function Desk({ initial, store, test }) {
 		const sx = (f.x - c.x) * z, sy = (f.y - c.y) * z;
 		const used = Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)) * Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0)) / (v.w * v.h);
 		const phoneNow = matchMedia(PHONE_Q).matches;
-		if (restoredIds.has(b.id) && used >= .05) return;
+		if (restoredIds.has(b.id) && used >= .05 && !phoneNow) return;
 		if (used < .35 || phoneNow) dispatchRef.current({
 			t: "view",
 			to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace"
@@ -2498,8 +4028,10 @@ function Desk({ initial, store, test }) {
 			dirty.current = false;
 			const c = cam.current, v = vp.current, dpr = Math.min(2, window.devicePixelRatio || 1);
 			const wd = world.current;
-			wd.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
-			wd.style.setProperty("--inv", String(Math.min(8, Math.max(1, 1 / c.zoom))));
+			if (wd) {
+				wd.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
+				wd.style.setProperty("--inv", String(Math.min(8, Math.max(1, 1 / c.zoom))));
+			}
 			let s = 40 * c.zoom;
 			while (s < 18) s *= 4;
 			el.style.backgroundSize = `${s}px ${s}px`;
@@ -2779,261 +4311,326 @@ function Desk({ initial, store, test }) {
 			to: phone ? "window" : "workspace"
 		});
 	};
+	const gotoWsById = (0, import_react.useCallback)((wsId) => {
+		const idx = boardRef.current.workspaces.findIndex((w) => w.id === wsId);
+		if (idx >= 0) {
+			dispatch({
+				t: "goto",
+				ws: idx + 1
+			});
+			dispatch({
+				t: "view",
+				to: phone ? "window" : "workspace"
+			});
+		}
+	}, [dispatch, phone]);
+	const switchBoard = (id) => {
+		if (id !== board.id) location.href = boardHref(id);
+	};
 	const nWin = Object.keys(board.windows).length;
 	const idx = Math.max(0, pager.indexOf(ws.focus ?? ""));
 	const swipe = useSwipe((d) => step(d));
 	const focusTitle = ws.focus ? board.windows[ws.focus]?.title ?? "" : "";
 	const themeName = THEMES.find((t) => t.id === theme).name;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "dk",
-		ref: host,
-		"data-testid": "desk",
-		"data-board": board.id,
-		"data-theme": theme,
-		"data-phone": phone ? "1" : "0",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
-				className: "dk-tiles",
-				ref: canvas,
-				"data-testid": "desk-tiles"
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "dk-world",
-				ref: world,
-				children: placements.map(({ ws: w, placements: ps }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-					className: `dk-ws${w.id === board.active ? " is-active" : ""}`,
-					"data-ws": w.id,
-					"data-kind": w.kind,
-					style: {
-						left: w.frame.x,
-						top: w.frame.y,
-						width: w.frame.w,
-						height: w.frame.h
-					},
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-						className: "dk-ws-title",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: w.name }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { children: w.kind }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: w.layout })
-						]
-					}), ps.map((p, n) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowView, {
-						bus,
-						p,
-						n,
-						win: board.windows[p.id],
-						telemetry: states.get(p.id),
-						leaving: leaving.has(p.id),
-						focused: w.id === board.active && w.focus === p.id,
-						offset: w.frame,
-						onClose: () => close(p.id),
-						onFocus: () => dispatch({
-							t: "focus",
-							to: { id: p.id }
+	const focusWin = ws.focus ? board.windows[ws.focus] : Object.values(board.windows).find((w) => ws.order.includes(w.id));
+	const phoneHqView = phone && hasHq && typeof focusWin?.props?.hqView === "string" ? focusWin.props.hqView : null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HqProvider, {
+		active: hasHq,
+		gotoWorkspace: gotoWsById,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "dk",
+			ref: host,
+			"data-testid": "desk",
+			"data-board": board.id,
+			"data-theme": theme,
+			"data-phone": phone ? "1" : "0",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
+					className: "dk-tiles",
+					ref: canvas,
+					"data-testid": "desk-tiles"
+				}),
+				phoneHqView && focusWin ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
+					className: "hq-phone-stage",
+					"data-chrome": true,
+					"data-scroll": true,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "hq-phone-tabs",
+						role: "tablist",
+						"aria-label": "HQ workspaces",
+						children: board.workspaces.map((w, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							role: "tab",
+							"aria-selected": w.id === board.active,
+							className: `hq-chip${w.id === board.active ? " is-on" : ""}`,
+							onClick: () => gotoWs(i),
+							children: w.name
+						}, w.id))
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "hq-phone-body",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowBody, {
+							win: focusWin,
+							bus
 						})
-					}, p.id))]
-				}, w.id))
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-				className: "dk-top",
-				ref: topEl,
-				"data-chrome": true,
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "dk-brand",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
-							className: "dk-orb",
-							"aria-hidden": true
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "dk-brand-t",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
-								title: board.id,
-								children: board.name
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
-								nWin,
-								" windows · ",
-								board.workspaces.length,
-								" workspaces · live, nothing is a recording"
-							] })]
-						})]
-					}),
-					!phone && board.workspaces.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Segmented, {
-						label: "Workspace",
-						value: board.active,
-						onChange: (id) => gotoWs(board.workspaces.findIndex((w) => w.id === id)),
-						options: board.workspaces.map((w) => ({
-							id: w.id,
-							label: w.name,
-							testid: `ws-${w.id}`
-						}))
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "dk-top-r",
-						children: [
-							!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
-									label: "Layout",
+					})]
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "dk-world",
+					ref: world,
+					children: placements.map(({ ws: w, placements: ps }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: `dk-ws${w.id === board.active ? " is-active" : ""}`,
+						"data-ws": w.id,
+						"data-kind": w.kind,
+						style: {
+							left: w.frame.x,
+							top: w.frame.y,
+							width: w.frame.w,
+							height: w.frame.h
+						},
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+							className: "dk-ws-title",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: w.name }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { children: w.kind }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: w.layout })
+							]
+						}), ps.map((p, n) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WindowView, {
+							bus,
+							p,
+							n,
+							win: board.windows[p.id],
+							telemetry: states.get(p.id),
+							leaving: leaving.has(p.id),
+							focused: w.id === board.active && w.focus === p.id,
+							offset: w.frame,
+							onClose: () => close(p.id),
+							onFocus: () => dispatch({
+								t: "focus",
+								to: { id: p.id }
+							})
+						}, p.id))]
+					}, w.id))
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+					className: "dk-top",
+					ref: topEl,
+					"data-chrome": true,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "dk-brand",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
+								className: "dk-orb",
+								"aria-hidden": true
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "dk-brand-t",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", {
+									title: board.id,
+									children: board.name
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+									nWin,
+									" windows · ",
+									board.workspaces.length,
+									" workspaces · live, nothing is a recording"
+								] })]
+							})]
+						}),
+						!phone && board.workspaces.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Segmented, {
+							label: "Workspace",
+							value: board.active,
+							onChange: (id) => gotoWs(board.workspaces.findIndex((w) => w.id === id)),
+							options: board.workspaces.map((w) => ({
+								id: w.id,
+								label: w.name,
+								testid: `ws-${w.id}`
+							}))
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "dk-top-r",
+							children: [
+								!phone && boardList.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+									label: "Boards",
 									align: "end",
-									width: 150,
-									head: "Tiling layout",
-									trigger: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: ["Layout · ", ws.layout] }),
-									items: LAYOUTS.map((l) => ({
-										id: l,
-										label: l,
-										active: l === ws.layout
+									width: 140,
+									head: "Switch board",
+									trigger: "Boards",
+									items: boardList.map((b) => ({
+										id: b.id,
+										label: b.name,
+										hint: b.id,
+										active: b.id === board.id
 									})),
-									onPick: (l) => dispatch({
-										t: "layout",
-										to: l
+									onPick: switchBoard
+								}),
+								!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+										label: "Layout",
+										align: "end",
+										width: 150,
+										head: "Tiling layout",
+										trigger: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: ["Layout · ", ws.layout] }),
+										items: LAYOUTS.map((l) => ({
+											id: l,
+											label: l,
+											active: l === ws.layout
+										})),
+										onPick: (l) => dispatch({
+											t: "layout",
+											to: l
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+										"data-testid": "overview",
+										title: "Alt+O",
+										onClick: () => dispatch({
+											t: "view",
+											to: "overview"
+										}),
+										children: "Overview"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+										title: "Alt+F",
+										onClick: () => dispatch({
+											t: "view",
+											to: "window"
+										}),
+										children: "Fit window"
 									})
+								] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusPill, {
+									state: saveState,
+									testid: "save"
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-									"data-testid": "overview",
-									title: "Alt+O",
-									onClick: () => dispatch({
-										t: "view",
-										to: "overview"
-									}),
-									children: "Overview"
+								!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+									label: "Look",
+									align: "end",
+									width: 136,
+									head: "Look",
+									trigger: themeName,
+									items: THEMES.map((t) => ({
+										id: t.id,
+										label: t.name,
+										hint: t.id.toUpperCase(),
+										active: t.id === theme
+									})),
+									onPick: (t) => setTheme(t)
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-									title: "Alt+F",
-									onClick: () => dispatch({
-										t: "view",
-										to: "window"
-									}),
-									children: "Fit window"
-								})
-							] }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusPill, {
-								state: saveState,
-								testid: "save"
-							}),
-							!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
-								label: "Look",
-								align: "end",
-								width: 136,
-								head: "Look",
-								trigger: themeName,
-								items: THEMES.map((t) => ({
-									id: t.id,
-									label: t.name,
-									hint: t.id.toUpperCase(),
-									active: t.id === theme
-								})),
-								onPick: (t) => setTheme(t)
-							}),
-							!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
-								label: "Shortcuts",
-								onClick: () => setHelp(true),
-								children: "?"
-							}),
-							phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
-								label: "More",
-								bare: true,
-								align: "end",
-								trigger: "⋯",
-								width: 40,
-								items: [
-									...board.workspaces.length > 1 ? board.workspaces.map((w, i) => ({
-										id: `ws${i}`,
-										label: `Go to ${w.name}`,
-										hint: w.kind,
-										active: w.id === board.active
-									})) : [],
-									{
-										id: "fit",
-										label: "Fit this game"
-									},
-									{
-										id: "overview",
-										label: "See everything"
-									},
-									{
-										id: "layout",
-										label: "Next layout",
-										hint: ws.layout
-									},
-									{
-										id: "look",
-										label: `Look · ${themeName}`,
-										hint: "A B C"
-									},
-									{
-										id: "help",
-										label: "Help"
+								!phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+									label: "Shortcuts",
+									onClick: () => setHelp(true),
+									children: "?"
+								}),
+								phone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Menu, {
+									label: "More",
+									bare: true,
+									align: "end",
+									trigger: "⋯",
+									width: 40,
+									items: [
+										...board.workspaces.length > 1 ? board.workspaces.map((w, i) => ({
+											id: `ws${i}`,
+											label: `Go to ${w.name}`,
+											hint: w.kind,
+											active: w.id === board.active
+										})) : [],
+										...boardList.length > 1 ? boardList.filter((b) => b.id !== board.id).slice(0, 6).map((b) => ({
+											id: `bd:${b.id}`,
+											label: `Board · ${b.name}`,
+											hint: b.id
+										})) : [],
+										{
+											id: "fit",
+											label: "Fit this window"
+										},
+										{
+											id: "overview",
+											label: "See everything"
+										},
+										{
+											id: "layout",
+											label: "Next layout",
+											hint: ws.layout
+										},
+										{
+											id: "look",
+											label: `Look · ${themeName}`,
+											hint: "A B C"
+										},
+										{
+											id: "help",
+											label: "Help"
+										}
+									],
+									onPick: (id) => {
+										if (id.startsWith("ws")) gotoWs(Number(id.slice(2)));
+										else if (id.startsWith("bd:")) switchBoard(id.slice(3));
+										else if (id === "fit") dispatch({
+											t: "view",
+											to: "window"
+										});
+										else if (id === "overview") dispatch({
+											t: "view",
+											to: "overview"
+										});
+										else if (id === "layout") dispatch({
+											t: "layout",
+											to: "next"
+										});
+										else if (id === "look") setTheme(THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length].id);
+										else setHelp(true);
 									}
-								],
-								onPick: (id) => {
-									if (id.startsWith("ws")) gotoWs(Number(id.slice(2)));
-									else if (id === "fit") dispatch({
-										t: "view",
-										to: "window"
-									});
-									else if (id === "overview") dispatch({
-										t: "view",
-										to: "overview"
-									});
-									else if (id === "layout") dispatch({
-										t: "layout",
-										to: "next"
-									});
-									else if (id === "look") setTheme(THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length].id);
-									else setHelp(true);
-								}
-							})
-						]
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "dk-bottom",
-				ref: botEl,
-				children: [
-					hint && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "dk-hint",
-						role: "status",
-						"data-chrome": true,
-						children: hint
-					}),
-					phone && pager.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
-						className: "dk-pager",
-						"data-chrome": true,
-						"aria-label": "Windows",
-						...swipe,
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
-								label: "Previous window",
-								onClick: () => step(-1),
-								children: "‹"
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "dk-pager-mid",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: focusTitle.replace(/^Pretotype \W*\s*/i, "") }, focusTitle), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									"aria-hidden": true,
-									children: pager.map((id, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: i === idx ? "is-on" : "" }, id))
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
-								label: "Next window",
-								onClick: () => step(1),
-								children: "›"
-							})
-						]
-					}),
-					demoIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoDock, {
-						bus,
-						ids: demoIds
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sheet, {
-				open: help,
-				onClose: () => setHelp(false),
-				title: "Move around the desk",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HelpBody, { phone })
-			})
-		]
+								})
+							]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "dk-bottom",
+					ref: botEl,
+					children: [
+						hint && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "dk-hint",
+							role: "status",
+							"data-chrome": true,
+							children: hint
+						}),
+						phone && pager.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
+							className: "dk-pager",
+							"data-chrome": true,
+							"aria-label": "Windows",
+							...swipe,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+									label: "Previous window",
+									onClick: () => step(-1),
+									children: "‹"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "dk-pager-mid",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: focusTitle.replace(/^Pretotype \W*\s*/i, "") }, focusTitle), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										"aria-hidden": true,
+										children: pager.map((id, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: i === idx ? "is-on" : "" }, id))
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(IconButton, {
+									label: "Next window",
+									onClick: () => step(1),
+									children: "›"
+								})
+							]
+						}),
+						demoIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoDock, {
+							bus,
+							ids: demoIds
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sheet, {
+					open: help,
+					onClose: () => setHelp(false),
+					title: "Move around the desk",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HelpBody, { phone })
+				})
+			]
+		})
 	});
 }
 function HelpBody({ phone }) {

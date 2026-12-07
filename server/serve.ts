@@ -30,6 +30,7 @@ import { createInterface } from 'node:readline';
 import { CARD_CSP, docTitle, isDocName, LIMITS, withSizeReporter, type CardDoc } from '../src/review/cards';
 import { eventKey, parseEnvelope } from '../src/review/events';
 import { bridgeStatus } from './hermes-bridge';
+import { collectHqSnapshot, executeHqAction, readTranscript, type HqConfig } from './hq';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d?: string) => {
@@ -408,6 +409,25 @@ async function handle(req: Request): Promise<Response> {
     rmSync(join(CARDS, doc), { force: true });
     return json({ removed: doc });
   }
+  if (path === '/api/hq/snapshot' && req.method === 'GET') {
+    const cfg: HqConfig = { sessionDir: SESSION, boardsDir: BOARDS };
+    return json(collectHqSnapshot(cfg));
+  }
+  if (path === '/api/hq/transcript' && req.method === 'GET') {
+    const cfg: HqConfig = { sessionDir: SESSION, boardsDir: BOARDS };
+    const harness = url.searchParams.get('harness') ?? '';
+    const id = url.searchParams.get('id') ?? '';
+    const profile = url.searchParams.get('profile') ?? undefined;
+    const r = readTranscript(cfg, { harness, id, profile });
+    return r.ok ? json(r) : json({ error: r.error }, 400);
+  }
+  if (path === '/api/hq/action' && req.method === 'POST') {
+    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!body) return json({ error: 'JSON body required' }, 400);
+    const cfg: HqConfig = { sessionDir: SESSION, boardsDir: BOARDS };
+    const r = executeHqAction(cfg, body);
+    return r.ok ? json(r) : json({ error: r.error }, r.status ?? 400);
+  }
   if (path === '/api/export.jsonl') {
     const p = join(DATA, 'events.jsonl');
     return new Response(existsSync(p) ? readFileSync(p) : '', { headers: { 'content-type': 'application/x-ndjson' } });
@@ -438,7 +458,7 @@ if (TOKEN) {
   // The spatial desk: one link per saved board (private: the token is the key).
   if (SCHEME === 'https') {
     const boards = readdirSync(BOARDS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
-    writeFileSync(join(SESSION, 'DESK-LINKS.txt'), [...new Set(['dirt-to-ai', ...boards])].map((b) => `${b}  ${ORIGIN}/?mode=desk&board=${b}#t=${TOKEN}`).join('\n') + '\n', { mode: 0o600 });
+    writeFileSync(join(SESSION, 'DESK-LINKS.txt'), [...new Set(['hq', 'dirt-to-ai', ...boards])].map((b) => `${b}  ${ORIGIN}/?mode=desk&board=${b}#t=${TOKEN}`).join('\n') + '\n', { mode: 0o600 });
   }
   for (const [file, m] of [['DASH-DOCK.txt', 'dock'], ['DASH-CANVAS.txt', 'canvas']] as const) {
     const l = `${ORIGIN}/?mode=${m}#t=${TOKEN}`;

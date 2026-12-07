@@ -3,6 +3,7 @@ import type { Win } from "@kvnloo/canvas-wm";
 import { withT } from "@ripple/web/auth";
 import type { DemoBus } from "./demo";
 import { Code, langOf, Markdown } from "./md";
+import { HqWindowBody, type HqViewKind } from "./hq";
 
 const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView })));
 
@@ -44,6 +45,7 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
         </div>
       );
     case "note":
+      if (typeof p.hqView === "string") return <HqWindowBody view={p.hqView as HqViewKind} />;
       return <div className="dk-note">{typeof p.text === "string" ? p.text : ""}</div>;
   }
 }

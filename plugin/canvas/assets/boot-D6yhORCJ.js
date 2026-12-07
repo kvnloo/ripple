@@ -1,6 +1,10 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-B0d9Xr3_.js","assets/protocol-CxI9IX4R.js","assets/index-BYBFifc_.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BgEYmVRs.js","assets/protocol-CxI9IX4R.js","assets/index-DaMvYn66.js","assets/index-BR4qiAL9.css","assets/Stage-BJYRA48P.js","assets/Stage-CypMgpyH.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-BYBFifc_.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-DaMvYn66.js";
+// src/desk/ui/tokens.css
+var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
+var import_client = require_client();
+var import_jsx_runtime = require_jsx_runtime();
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1037,8 +1041,6 @@ function restore(text) {
 	};
 }
 // src/desk/pyramid.ts
-var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
-var import_client = require_client();
 var grid = (w, h, ts) => ({
 	cols: Math.ceil(w / ts),
 	rows: Math.ceil(h / ts)
@@ -1751,7 +1753,6 @@ async function openBoard(store, id) {
 	return b;
 }
 // src/desk/md.tsx
-var import_jsx_runtime = require_jsx_runtime();
 /**
 * Markdown and code as React nodes. No HTML string is ever built, so nothing in the source can inject markup:
 * text is text, links keep only http(s)/mailto/relative hrefs. A small subset on purpose (what notes and READMEs use).
@@ -3279,7 +3280,7 @@ function HqWindowBody({ view }) {
 	}
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-B0d9Xr3_.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BgEYmVRs.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -4772,10 +4773,26 @@ async function mountDesk(root) {
 	const q = new URLSearchParams(location.search);
 	const store = await pickStore();
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
+	if (isHqBoard(board) && q.get("view") !== "windows") {
+		const { AttentionStage } = await __vitePreload(async () => {
+			const { AttentionStage } = await import("./Stage-BJYRA48P.js");
+			return { AttentionStage };
+		}, __vite__mapDeps([4,1,5]));
+		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AttentionStage, {
+			boardId: board.id,
+			boardName: board.name,
+			theme: pickTheme()
+		}));
+		return;
+	}
 	(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Desk, {
 		initial: board,
 		store,
 		test: q.has("test")
 	}));
+}
+/** An HQ board is one whose windows render live HQ views; those open on the attention stage (`?view=windows` = tiled desk). */
+function isHqBoard(board) {
+	return Object.values(board.windows).some((w) => typeof w.props?.hqView === "string");
 }
 export { mountDesk };

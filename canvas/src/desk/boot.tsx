@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { initToken } from "@ripple/web/auth";
-import { Desk } from "./Desk";
+import { Desk, pickTheme } from "./Desk";
 import { openBoard, pickStore } from "./store";
 
 /**
@@ -14,5 +14,15 @@ export async function mountDesk(root: HTMLElement) {
   const q = new URLSearchParams(location.search);
   const store = await pickStore();
   const board = await openBoard(store, q.get("board") ?? "pretotypes");
+  if (isHqBoard(board) && q.get("view") !== "windows") {
+    const { AttentionStage } = await import("./attention/Stage");
+    createRoot(root).render(<AttentionStage boardId={board.id} boardName={board.name} theme={pickTheme()} />);
+    return;
+  }
   createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} />);
+}
+
+/** An HQ board is one whose windows render live HQ views; those open on the attention stage (`?view=windows` = tiled desk). */
+export function isHqBoard(board: { windows: Record<string, { props?: Record<string, unknown> }> }): boolean {
+  return Object.values(board.windows).some((w) => typeof w.props?.hqView === "string");
 }

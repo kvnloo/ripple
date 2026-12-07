@@ -15,6 +15,19 @@ import { execFile, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import {
+  artifacts as visualArtifacts,
+  prVisualFor,
+  readKanbanPulse,
+  readT3Pulse,
+  refreshArtifactsAsync,
+  refreshPrVisualAsync,
+  type HqAgentPulse,
+  type HqArtifact,
+  type HqPrVisual,
+} from './hqVisual';
+
+export type { HqAgentPulse, HqArtifact, HqPrVisual } from './hqVisual';
 
 export type StreamId = 'elements' | 'ripple' | 'z0live' | 'limitless' | 'director' | 'fleet';
 
@@ -65,6 +78,8 @@ export interface HqThread {
   openPrCount: number;
   prUrls: string[];
   lastPreview: string;
+  /** live file/tool pulse + milestone pills (running threads only) */
+  pulse?: HqAgentPulse;
 }
 
 export interface HqHermesSession {
@@ -95,6 +110,8 @@ export interface HqKanbanCard {
   blockKind: string;
   reason: string;
   ownerAction: boolean;
+  /** live heartbeat pulse + event milestones (running cards only) */
+  pulse?: HqAgentPulse;
 }
 
 export interface HqKanbanBoardCount {
@@ -116,6 +133,8 @@ export interface HqPr {
   updatedAt: string;
   ageMin: number;
   stream: StreamId;
+  /** diff shape + CI verdict, once the batched GraphQL refresh has seen it */
+  visual?: HqPrVisual;
 }
 
 export interface HqService {
@@ -204,6 +223,8 @@ export interface HqSnapshot {
   services: HqService[];
   boards: HqBoardLink[];
   recentCaptures: HqCaptureItem[];
+  /** fresh visual artifacts (device screenshot, mirror, render frames) as thumbnails */
+  artifacts?: HqArtifact[];
 }
 
 export interface HqConfig {
@@ -851,7 +872,12 @@ export function collectHqSnapshot(cfg: HqConfig): HqSnapshot {
   const kanban = readKanban(hermesHome, nowMs);
   const boards = readBoards(cfg.boardsDir);
   const recentCaptures = readRecentCaptures(cfg.sessionDir);
-  const prs = cfg.disableExternal ? [] : prCache.items;
+  const prs = cfg.disableExternal ? [] : prCache.items.map((p) => ({ ...p, visual: prVisualFor(p.url) }));
+  if (!cfg.disableExternal) {
+    refreshPrVisualAsync(prCache.items);
+    refreshArtifactsAsync(cfg.sessionDir);
+  }
+  attachPulses(t3Db, hermesHome, threads, kanban.running);
   const prsFreshness: HqSnapshot['prsFreshness'] = cfg.disableExternal
     ? 'unknown'
     : prCache.fetchedAt === 0
@@ -928,7 +954,34 @@ export function collectHqSnapshot(cfg: HqConfig): HqSnapshot {
     services,
     boards,
     recentCaptures,
+    artifacts: cfg.disableExternal ? [] : visualArtifacts(),
   };
+}
+
+/** Live pulse for what is actually running (bounded: 8 threads, 12 cards; read-only). */
+function attachPulses(t3Db: string, hermesHome: string, threads: HqThread[], running: HqKanbanCard[]) {
+  const live = threads.filter((t) => t.status === 'running').slice(0, 8);
+  if (live.length) {
+    const db = openRo(t3Db);
+    if (db) {
+      try {
+        for (const t of live) t.pulse = readT3Pulse(db, t.id);
+      } finally {
+        db.close();
+      }
+    }
+  }
+  const byBoard = new Map<string, HqKanbanCard[]>();
+  for (const c of running.slice(0, 12)) byBoard.set(c.board, [...(byBoard.get(c.board) ?? []), c]);
+  for (const [slug, cards] of byBoard) {
+    const db = openRo(slug === 'default' ? join(hermesHome, 'kanban.db') : join(hermesHome, 'kanban', 'boards', slug, 'kanban.db'));
+    if (!db) continue;
+    try {
+      for (const c of cards) c.pulse = readKanbanPulse(db, c.id);
+    } finally {
+      db.close();
+    }
+  }
 }
 
 export function readTranscript(

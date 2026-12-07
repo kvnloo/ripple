@@ -1,4 +1,10 @@
+<<<<<<<< HEAD:plugin/canvas/assets/index-DeOl-55z.js
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DoMyMk5Y.js","assets/protocol-CxI9IX4R.js","assets/boot-CN6x-duj.css"])))=>i.map(i=>d[i]);
+|||||||| 511f699:plugin/canvas/assets/index-8zq3Ma_c.js
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-Dzx50PuF.js","assets/protocol-CxI9IX4R.js","assets/boot-FI7Nimje.css"])))=>i.map(i=>d[i]);
+========
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-D3yyH4gI.js","assets/protocol-CxI9IX4R.js","assets/boot-FI7Nimje.css"])))=>i.map(i=>d[i]);
+>>>>>>>> origin/feat/desk-surface-sync-t_84bef4eb:plugin/canvas/assets/index-BI5n7Dn2.js
 import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CxI9IX4R.js";
 // ../sync/src/model/apps.ts
 var TERMINAL = /* @__PURE__ */ new Set([
@@ -37962,7 +37968,13 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
+<<<<<<<< HEAD:plugin/canvas/assets/index-DeOl-55z.js
 (q.get("mode") === "desk" ? __vitePreload(() => import("./boot-DoMyMk5Y.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+|||||||| 511f699:plugin/canvas/assets/index-8zq3Ma_c.js
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-Dzx50PuF.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+========
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-D3yyH4gI.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+>>>>>>>> origin/feat/desk-surface-sync-t_84bef4eb:plugin/canvas/assets/index-BI5n7Dn2.js
 	...o,
 	roomLink: void 0,
 	agent: hostedByHermes() ? "hermes" : void 0

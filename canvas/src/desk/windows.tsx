@@ -3,6 +3,9 @@ import type { Win } from "@kvnloo/canvas-wm";
 import { withT } from "@ripple/web/auth";
 import type { DemoBus } from "./demo";
 import { Code, langOf, Markdown } from "./md";
+import { HqWindowBody, type HqViewKind } from "./hq";
+import { TakuWindowBody, type TakuViewKind } from "./takuViews";
+import { AppWindow } from "./appwin";
 
 const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView })));
 
@@ -13,7 +16,7 @@ const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView }))
  * Iframes always take pointer events: a click inside one plays it and, via the window blur the desk listens for,
  * focuses its window. A pan or window drag in progress (`.is-dragging` on the desk) shields them.
  */
-export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: DemoBus }) {
+export function WindowBody({ win, src, bus, compact }: { win: Win; src?: string; bus: DemoBus; compact?: boolean }) {
   const p = win.props ?? {};
   switch (win.kind) {
     case "dzi":
@@ -27,6 +30,7 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
       return <audio src={src} controls preload="none" />;
     case "pdf":
     case "web":
+      if (typeof p.app === "string") return <AppWindow app={p.app} title={win.title} />;
       return <Frame win={win} src={src} bus={p.demo ? bus : undefined} />;
     case "glb":
       return <Suspense fallback={<div className="dk-note">loading 3D…</div>}><GlbView src={src} title={win.title} spin={typeof p.spin === "number" ? p.spin : undefined} /></Suspense>;
@@ -44,6 +48,10 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
         </div>
       );
     case "note":
+      if (typeof p.hqView === "string") return <HqWindowBody view={p.hqView as HqViewKind} />;
+      if (typeof p.takuView === "string") {
+        return <TakuWindowBody view={p.takuView as TakuViewKind} slotKey={typeof p.slotKey === "string" ? p.slotKey : undefined} compact={compact} />;
+      }
       return <div className="dk-note">{typeof p.text === "string" ? p.text : ""}</div>;
   }
 }

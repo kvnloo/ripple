@@ -85,4 +85,69 @@ export function pretotypes(): Board {
   return { ...b, workspaces, projects: [{ id: "dirt-to-ai", name: "Dirt to AI", repo: "kvnloo/idle-clicker" }] };
 }
 
-export const SEEDS: Record<string, () => Board> = { pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };
+/** Kevin's hyper-personalized live Command HQ: 5 tiling workspaces backed by live T3 Code, Hermes, Kanban, PRs, and Ripple boards. */
+export function hq(): Board {
+  let b = newBoard("hq", "Kevin · Command HQ");
+  b = run(b, [
+    { t: "renameWorkspace", name: "Finish Line", kind: "build" },
+    { t: "layout", to: "master-stack" },
+    open({ id: "hq-finish", kind: "note", title: "Needs You · Finish Line", props: { hqView: "finish-line" } }),
+    open({ id: "hq-pulse", kind: "note", title: "Live Pulse Right Now", props: { hqView: "pulse" } }),
+    { t: "newWorkspace", id: "ws-streams", name: "Streams", kind: "research", layout: "grid" },
+    open({ id: "hq-streams", kind: "note", title: "6 Product Streams", props: { hqView: "streams" } }),
+    { t: "newWorkspace", id: "ws-chats", name: "Chats", kind: "research", layout: "master-stack" },
+    open({ id: "hq-inbox", kind: "note", title: "Unified T3 + Hermes Feed", props: { hqView: "inbox" } }),
+    open({ id: "hq-reader", kind: "note", title: "Live Transcript & Follow-Up", props: { hqView: "reader" } }),
+    { t: "newWorkspace", id: "ws-shipyard", name: "PRs", kind: "review", layout: "grid" },
+    open({ id: "hq-shipyard", kind: "note", title: "PR Shipyard · Open Across Repos", props: { hqView: "shipyard" } }),
+    { t: "newWorkspace", id: "ws-boards", name: "Boards", kind: "media", layout: "grid" },
+    open({ id: "hq-boards", kind: "note", title: "Spatial Boards & Captures", props: { hqView: "boards" } }),
+    { t: "goto", ws: 1 },
+    { t: "focus", to: { id: "hq-finish" } },
+    { t: "view", to: "workspace" },
+  ]);
+  return b;
+}
+
+/** Ripple × Taku OS × Orbitals × Elements: 5 spatial workspaces in Taku Pearl light-glass. */
+export function taku(): Board {
+  let b = newBoard("taku", "Taku × Ripple · Orbitals");
+  b = run(b, [
+    { t: "renameWorkspace", name: "Feed & Orbitals", kind: "build" },
+    { t: "layout", to: "master-stack" },
+    open({ id: "taku-feed", kind: "note", title: "Taku Feed · Morning Brief", props: { takuView: "feed" } }),
+    open({ id: "taku-orbitals", kind: "note", title: "Orbitals · Multi-Model Voice Call", props: { takuView: "orbitals" } }),
+
+    { t: "newWorkspace", id: "ws-monitors", name: "Virtual Monitors", kind: "media", layout: "grid" },
+    open({ id: "taku-mirror-2", kind: "note", title: "Display 2 · X DM Draft", props: { takuView: "mirror", slotKey: "display-2" } }),
+    open({ id: "taku-mirror-3", kind: "note", title: "Display 3 · PR #89 CI", props: { takuView: "mirror", slotKey: "display-3" } }),
+    open({ id: "taku-mirror-4", kind: "note", title: "Display 4 · Flight + Calendar", props: { takuView: "mirror", slotKey: "display-4" } }),
+    open({ id: "taku-mirror-5", kind: "note", title: "Display 5 · UIAutomator2 Action", props: { takuView: "mirror", slotKey: "display-5" } }),
+    open({ id: "taku-mirror-6", kind: "note", title: "Display 6 · Elements Build", props: { takuView: "mirror", slotKey: "display-6" } }),
+    open({ id: "taku-mirror-7", kind: "note", title: "Display 7 · Warp TV Ad-Mute", props: { takuView: "mirror", slotKey: "display-7" } }),
+
+    { t: "newWorkspace", id: "ws-elements", name: "Elements Brain & AODL", kind: "research", layout: "master-stack" },
+    open({ id: "taku-elements", kind: "note", title: "Elements Brain · TypeSafe Jev & BYO", props: { takuView: "elements" } }),
+    open({ id: "taku-aodl", kind: "note", title: "AODL · 15 Topologies + C(RAID)", props: { takuView: "aodl" } }),
+
+    { t: "newWorkspace", id: "ws-ink", name: "S-Pen & Voice", kind: "review", layout: "master-stack" },
+    open({ id: "taku-ink", kind: "note", title: "S-Pen Ink · ripple.review/v1", props: { takuView: "ink" } }),
+
+    { t: "newWorkspace", id: "ws-tailnet", name: "Tailnet Mesh", kind: "research", layout: "grid" },
+    open({ id: "taku-tailnet", kind: "note", title: "Tailnet Mesh · Multi-Canvas Sync", props: { takuView: "tailnet" } }),
+
+    { t: "goto", ws: 1 },
+    { t: "focus", to: { id: "taku-orbitals" } },
+    { t: "view", to: "workspace" },
+  ]);
+  // Give Feed a crisp phone-like column width (36%) and Orbitals generous wide-panel room (64%),
+  // and give Elements Brain 38% alongside the 15-topology AODL periodic table (62%).
+  const workspaces = b.workspaces.map((w) => {
+    if (w.id === "ws1") return { ...w, ratio: 0.36 };
+    if (w.id === "ws-elements") return { ...w, ratio: 0.38 };
+    return w;
+  });
+  return { ...b, workspaces };
+}
+
+export const SEEDS: Record<string, () => Board> = { taku, hq, pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };

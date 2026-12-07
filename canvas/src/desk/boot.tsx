@@ -1,18 +1,32 @@
 import { createRoot } from "react-dom/client";
 import { initToken } from "@ripple/web/auth";
-import { Desk } from "./Desk";
+import { Desk, pickTheme } from "./Desk";
 import { openBoard, pickStore } from "./store";
+import { installSurfaceSync } from "./surfaceSync";
 
 /**
  * The spatial desk page: `/?mode=desk&board=<id>#t=<token>`. No Loro room, no relay: a board is its owner's desk,
  * stored on the server that serves it (token-guarded) or, off the server, in localStorage.
  *   ?board=<id>   which board (default pretotypes; unknown ids that have a seed are created from it)
  *   ?test=1       exposes window.__desk for the specs
+ *   ?z0live=<origin>#z0token=<device token>   pair with z0live Cast / Follow Me (surfaceSync.ts; stored once)
  */
 export async function mountDesk(root: HTMLElement) {
+  installSurfaceSync(); // before initToken, which drops the whole #hash (incl. #z0token=)
   initToken();
   const q = new URLSearchParams(location.search);
   const store = await pickStore();
   const board = await openBoard(store, q.get("board") ?? "pretotypes");
-  createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} />);
+  if (isHqBoard(board) && q.get("view") !== "windows") {
+    const { AttentionStage } = await import("./attention/Stage");
+    const theme = pickTheme(board.id);
+    createRoot(root).render(<AttentionStage boardId={board.id} boardName={board.name} theme={theme === "taku" ? "a" : theme} />);
+    return;
+  }
+  createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} film={q.has("film")} />);
+}
+
+/** An HQ board is one whose windows render live HQ views; those open on the attention stage (`?view=windows` = tiled desk). */
+export function isHqBoard(board: { windows: Record<string, { props?: Record<string, unknown> }> }): boolean {
+  return Object.values(board.windows).some((w) => typeof w.props?.hqView === "string");
 }

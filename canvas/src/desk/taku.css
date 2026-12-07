@@ -1,0 +1,1172 @@
+/*
+ * Taku × Ripple × Orbitals × Elements visual layer.
+ * Built directly from Taku OS `feedTokens.ts` (pearl-sky glass, #ff713e brand coral, #64ce74 / #1c7d42 ok,
+ * #005fb9 action blue, #f8ecc5 / #0066a8 mention pills, #1b1b1b sparkle voice bar, 24px card radii).
+ */
+
+/* Soft pearl-sky radial wash behind the moving dot grid when Taku Pearl is active */
+.dk[data-theme="taku"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(95% 65% at 50% -10%, rgba(255, 255, 255, 0.92) 0%, rgba(247, 249, 252, 0.65) 45%, transparent 78%),
+    radial-gradient(45% 40% at 88% 12%, rgba(255, 113, 62, 0.06) 0%, transparent 70%),
+    radial-gradient(45% 45% at 12% 88%, rgba(0, 95, 185, 0.05) 0%, transparent 70%);
+}
+.dk[data-theme="taku"] .dk-orb {
+  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #ffb08c 26%, #ff713e 68%, #1b1b1b 100%);
+  box-shadow: 0 0 0 1px rgba(27, 27, 27, 0.14), 0 4px 14px rgba(255, 113, 62, 0.28);
+}
+.dk[data-theme="taku"] .dk-win {
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+.dk[data-theme="taku"] .dk-win-bar {
+  background: rgba(255, 255, 255, 0.88);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+.dk[data-theme="taku"] .ku-seg button.is-on {
+  background: #ffffff;
+  color: rgba(0, 0, 0, 0.92);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+/* Keep all 5 Taku workspaces + brand + right controls fitting cleanly inside 1440px with zero clipping */
+.dk[data-board="taku"] .dk-top {
+  gap: 8px;
+  padding: 6px 8px 6px 10px;
+}
+.dk[data-board="taku"] .dk-brand {
+  flex: 1 1 130px;
+  min-width: 120px;
+  gap: 8px;
+}
+.dk[data-board="taku"] .dk-brand h1 {
+  font-size: 16px;
+}
+.dk[data-board="taku"] .dk-brand p {
+  font-size: 10.5px;
+}
+.dk[data-board="taku"] .ku-seg button {
+  padding: 0 8px;
+  font-size: 12px;
+  min-width: auto;
+}
+.dk[data-board="taku"] .dk-top-r {
+  gap: 6px;
+}
+.dk[data-board="taku"] .ku-btn {
+  padding: 0 9px;
+  font-size: 12px;
+  height: 34px;
+}
+.dk[data-board="taku"] .ku-seg {
+  height: 34px;
+}
+.dk[data-board="taku"] .ku-status {
+  width: 78px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+/* ---------- Shared Taku pane primitives ---------- */
+.tk-pane {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--dk-ink);
+  font: 400 14px/1.45 var(--dk-font-body);
+  user-select: text;
+  cursor: default;
+  background: linear-gradient(180deg, rgba(247, 249, 252, 0.55) 0%, rgba(244, 246, 249, 0.85) 100%);
+  -webkit-overflow-scrolling: touch;
+}
+.dk:not([data-theme="taku"]) .tk-pane {
+  background: transparent;
+}
+
+.tk-mono {
+  font-family: var(--dk-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.tk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tk-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tk-kicker {
+  font: 600 11px/1.2 var(--dk-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dk-ink-3);
+}
+
+/* Pearl glass card (24px radius per feedTokens.ts) */
+.tk-card {
+  position: relative;
+  border-radius: 24px;
+  padding: 16px 18px;
+  background: var(--dk-surface-solid);
+  border: 1px solid var(--dk-hairline);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dk:not([data-theme="taku"]) .tk-card {
+  background: var(--dk-surface-2);
+  box-shadow: var(--dk-e1);
+}
+
+.tk-card-title {
+  margin: 0;
+  font: 600 18px/1.2 var(--dk-font-display);
+  letter-spacing: -0.015em;
+  color: var(--dk-ink);
+}
+.tk-card-sub {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--dk-ink-2);
+}
+
+/* Matter / View / Operation grammar tags */
+.tk-mvo-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font: 600 11px/1.3 var(--dk-font-mono);
+  letter-spacing: 0.03em;
+  border: 1px solid var(--dk-hairline);
+  background: var(--dk-surface-2);
+  color: var(--dk-ink-2);
+  white-space: nowrap;
+}
+.tk-pill.is-brand {
+  background: rgba(255, 113, 62, 0.12);
+  border-color: rgba(255, 113, 62, 0.35);
+  color: #c84517;
+}
+.tk-pill.is-ok {
+  background: rgba(100, 206, 116, 0.16);
+  border-color: rgba(28, 125, 66, 0.32);
+  color: #166534;
+}
+.tk-pill.is-blue {
+  background: rgba(0, 95, 185, 0.1);
+  border-color: rgba(0, 95, 185, 0.28);
+  color: #005fb9;
+}
+.tk-pill.is-mention {
+  background: #f8ecc5;
+  border-color: rgba(180, 145, 45, 0.28);
+  color: #0066a8;
+}
+.tk-pill.is-warn {
+  background: rgba(217, 119, 6, 0.12);
+  border-color: rgba(217, 119, 6, 0.34);
+  color: #a15403;
+}
+.tk-pill.is-err {
+  background: rgba(220, 38, 38, 0.1);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #b91c1c;
+}
+.tk-pill.is-concept {
+  background: rgba(124, 58, 237, 0.1);
+  border-color: rgba(124, 58, 237, 0.32);
+  color: #6d28d9;
+  border-style: dashed;
+}
+.tk-pill.is-dark {
+  background: #1b1b1b;
+  border-color: #1b1b1b;
+  color: #ffffff;
+}
+.dk[data-theme="a"] .tk-pill.is-brand,
+.dk[data-theme="c"] .tk-pill.is-brand { color: #ff9c75; }
+.dk[data-theme="a"] .tk-pill.is-ok,
+.dk[data-theme="c"] .tk-pill.is-ok { color: #64ce74; }
+.dk[data-theme="a"] .tk-pill.is-blue,
+.dk[data-theme="c"] .tk-pill.is-blue { color: #7cc0ff; }
+
+.tk-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64ce74;
+  flex: none;
+}
+.tk-dot.is-brand { background: #ff713e; }
+.tk-dot.is-blue { background: #005fb9; }
+.tk-dot.is-warn { background: #d97706; }
+.tk-dot.is-err { background: #dc2626; }
+.tk-dot.is-violet { background: #7c3aed; }
+
+/* Action buttons */
+.tk-btn {
+  appearance: none;
+  border: 1px solid var(--dk-hairline-strong);
+  border-radius: 999px;
+  padding: 7px 14px;
+  min-height: 34px;
+  background: var(--dk-surface-solid);
+  color: var(--dk-ink);
+  font: 600 12.5px/1 var(--dk-font-body);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+.tk-btn:hover {
+  border-color: #ff713e;
+  background: rgba(255, 113, 62, 0.07);
+}
+.tk-btn:active { transform: scale(0.97); }
+.tk-btn.is-primary {
+  background: #1b1b1b;
+  border-color: #1b1b1b;
+  color: #ffffff;
+}
+.tk-btn.is-primary:hover { background: #2f2f2f; }
+.tk-btn.is-coral {
+  background: #ff713e;
+  border-color: #ff713e;
+  color: #ffffff;
+}
+.tk-btn.is-coral:hover { background: #e85f2f; }
+.tk-btn.is-blue {
+  background: #005fb9;
+  border-color: #005fb9;
+  color: #ffffff;
+}
+
+.tk-pill-btn {
+  appearance: none;
+  border: 1px solid var(--dk-hairline);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: var(--dk-surface-solid);
+  color: var(--dk-ink-2);
+  font: 600 12px/1 var(--dk-font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tk-pill-btn:hover {
+  border-color: var(--dk-hairline-strong);
+  color: var(--dk-ink);
+}
+.tk-pill-btn.is-on {
+  background: rgba(255, 113, 62, 0.14);
+  border-color: #ff713e;
+  color: #c84517;
+}
+.tk-pill-btn.is-dark {
+  background: #1b1b1b;
+  border-color: #1b1b1b;
+  color: #ffffff;
+}
+
+/* ---------- WS1 Left: Taku Feed ---------- */
+.tk-feed-pane {
+  padding-bottom: 14px;
+  justify-content: space-between;
+}
+.tk-feed-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tk-feed-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tk-feed-header h2 {
+  margin: 0;
+  font: 600 22px/1.1 var(--dk-font-display);
+  letter-spacing: -0.02em;
+}
+.tk-flight-route {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(0, 95, 185, 0.05);
+  border: 1px solid rgba(0, 95, 185, 0.14);
+}
+.tk-flight-code {
+  font: 700 22px/1 var(--dk-font-display);
+  letter-spacing: -0.02em;
+}
+.tk-flight-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font: 600 11px/1 var(--dk-font-mono);
+  color: #005fb9;
+}
+.tk-flight-bar {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(0, 95, 185, 0.25), #005fb9, rgba(0, 95, 185, 0.25));
+  border-radius: 2px;
+}
+.tk-bio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tk-bio-stat {
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.035);
+  border: 1px solid var(--dk-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tk-bio-stat strong {
+  font: 700 18px/1.1 var(--dk-font-display);
+  color: var(--dk-ink);
+}
+.tk-bio-stat span {
+  font: 500 11px/1.2 var(--dk-font-mono);
+  color: var(--dk-ink-3);
+}
+
+/* Taku #1b1b1b Sparkle Voice Bar */
+.tk-sparkle-bar {
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: 999px;
+  background: #1b1b1b;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  flex-wrap: wrap;
+}
+.tk-sparkle-glyph {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffd2b8, #ff713e 62%, #b6360c 100%);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  color: #ffffff;
+  flex: none;
+}
+.tk-sparkle-text {
+  flex: 1 1 130px;
+  min-width: 0;
+  font: 500 13px/1.2 var(--dk-font-body);
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk-sparkle-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.tk-sparkle-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font: 600 11.5px/1 var(--dk-font-body);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tk-sparkle-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.tk-sparkle-btn.is-accent {
+  background: #ff713e;
+  border-color: #ff713e;
+}
+.tk-sparkle-btn.is-accent:hover { background: #ff8557; }
+
+/* ---------- WS1 Right: Real `@kvnloo/orbitals` Taku Pearl Theme ---------- */
+.tk-orb-wrap {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #f4f6f9;
+  color: #1b1b1b;
+  overflow: hidden;
+}
+.tk-orb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid rgba(27, 27, 27, 0.1);
+  flex: none;
+}
+.tk-orb-families,
+.tk-orb-transport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tk-scrub {
+  width: 140px;
+  accent-color: #ff713e;
+  cursor: pointer;
+}
+.tk-time {
+  font-size: 11.5px;
+  color: #5f6672;
+  min-width: 82px;
+  text-align: right;
+}
+.tk-orb-beats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid rgba(27, 27, 27, 0.08);
+  flex: none;
+}
+.tk-beat-chip {
+  appearance: none;
+  border: 1px solid rgba(27, 27, 27, 0.12);
+  border-radius: 999px;
+  padding: 3px 9px;
+  background: #ffffff;
+  color: #555c68;
+  font: 600 11px/1.3 var(--dk-font-mono);
+  cursor: pointer;
+}
+.tk-beat-chip.is-on {
+  border-color: #ff713e;
+  background: rgba(255, 113, 62, 0.12);
+  color: #c84517;
+}
+.tk-orb-caption {
+  margin-left: auto;
+  font: 500 12px/1.2 var(--dk-font-body);
+  color: #4b5260;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
+}
+.tk-orb-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.tk-orb-mount {
+  min-height: 100%;
+  height: 100%;
+}
+.tk-orb-wrap.is-compact .tk-orb-beats {
+  display: none;
+}
+.tk-orb-wrap.is-compact .tk-scrub {
+  width: 96px;
+}
+
+/* Authentic Taku Pearl CSS skin for vendored `@kvnloo/orbitals` (.lk-root[data-lk-theme='taku']) */
+.lk-root[data-lk-theme="taku"] {
+  --lk-bg: #f4f6f9;
+  --lk-panel: rgba(255, 255, 255, 0.92);
+  --lk-surface: #ffffff;
+  --lk-solid: #ffffff;
+  --lk-fg: #1b1b1b;
+  --lk-muted: #5e6470;
+  --lk-border: rgba(27, 27, 27, 0.12);
+  --lk-faint: #e4e8f0;
+  --lk-accent: #ff713e;
+  --lk-ok: #1c7d42;
+  --lk-warn: #c26a06;
+  --lk-bad: #dc2626;
+  --lk-info: #005fb9;
+  --lk-lock: #7c3aed;
+  --lk-font: "Hanken Grotesk", system-ui, sans-serif;
+  --lk-display: "Hanken Grotesk", system-ui, sans-serif;
+  --lk-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --lk-radius: 16px;
+  --lk-gap: 0.75rem;
+  background: #f4f6f9;
+  color: #1b1b1b;
+  color-scheme: light;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-board="v2"][data-lk-layout="wide"] {
+  padding: 14px 16px 16px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-board="v2"][data-lk-layout="wide"] .lk-grid {
+  grid-template-columns: minmax(320px, 0.95fr) minmax(0, 1.15fr);
+  gap: 12px 18px;
+}
+.lk-root[data-lk-theme="taku"] .lk-stage {
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #f1f4f9 75%);
+  border: 1px solid rgba(27, 27, 27, 0.08);
+  border-radius: 22px;
+  padding: 14px 12px 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+.lk-root[data-lk-theme="taku"] .lk-rail {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(27, 27, 27, 0.09);
+  border-radius: 20px;
+  padding: 10px 14px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+.lk-root[data-lk-theme="taku"] .lk-row {
+  padding: 0.38rem 0;
+  gap: 0.18rem;
+}
+.lk-root[data-lk-theme="taku"] .lk-model {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.lk-root[data-lk-theme="taku"] .lk-role,
+.lk-root[data-lk-theme="taku"] .lk-pill,
+.lk-root[data-lk-theme="taku"] .lk-badge,
+.lk-root[data-lk-theme="taku"] .lk-micro {
+  font-size: 10.5px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(27, 27, 27, 0.09);
+  border-radius: 20px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+.lk-root[data-lk-theme="taku"] .lk-cb-card {
+  background-color: #ffffff;
+  border-color: rgba(27, 27, 27, 0.11);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+/* Align Context Board v2 inner typography with CB_LAYOUT fixed card heights (76px conclusion / 98px changed / 84px needs) */
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-card,
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-x {
+  padding: 7px 12px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-head {
+  height: 15px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-tag,
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-conf {
+  font-size: 10.5px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-body {
+  margin-top: 3px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-claim {
+  font-size: 14.5px;
+  line-height: 1.24;
+  font-weight: 600;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-detail {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-was {
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-ask {
+  margin-top: 6px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb[data-lk-cb="wide"] .lk-cb-act {
+  height: 28px;
+  font-size: 12px;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb-card[data-kind="needs"] {
+  border-color: rgba(255, 113, 62, 0.55);
+  background-color: rgba(255, 113, 62, 0.08);
+}
+.lk-root[data-lk-theme="taku"] .lk-cb-card[data-kind="changed"] {
+  border-left: 3px solid #d97706;
+  background-color: #fffbf5;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb-act.lk-cb-primary {
+  background: #1b1b1b;
+  border-color: #1b1b1b;
+  color: #ffffff;
+}
+.lk-root[data-lk-theme="taku"] .lk-cb-toast {
+  background: #1b1b1b;
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22);
+}
+.lk-root[data-lk-theme="taku"] .lk-cb-toast-main { color: #ffffff; }
+.lk-root[data-lk-theme="taku"] .lk-cb-toast-sum { color: rgba(255, 255, 255, 0.72); }
+.lk-root[data-lk-theme="taku"] .lk-vs {
+  background: #f8fafc;
+  border-color: rgba(27, 27, 27, 0.1);
+}
+.lk-root[data-lk-theme="taku"] .lk-el-card,
+.lk-el-card.lk-root[data-lk-theme="taku"] {
+  --lk-el-surface: #ffffff;
+  border-color: rgba(27, 27, 27, 0.11);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+.lk-root[data-lk-theme="taku"] .lk-el-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 172px), 1fr));
+  gap: 0.55rem;
+}
+.lk-root[data-lk-theme="taku"] .lk-el-fam-head h2 {
+  color: #1b1b1b;
+}
+.lk-root[data-lk-theme="taku"] .lk-el-pill {
+  background: rgba(27, 27, 27, 0.04);
+}
+/* Phone Orbitals layout: let Context Board take its exact height above Helper Lanes with ZERO overlap */
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-phone {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 8px;
+  padding: 8px 14px calc(var(--lk-peek) + 14px);
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-phone > .lk-know-host {
+  flex: none;
+  min-height: auto;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb {
+  flex: none;
+  padding: 10px 12px;
+}
+.lk-root[data-lk-theme="taku"] .lk-pill[data-state="thinking"],
+.lk-root[data-lk-theme="taku"] .lk-pill[data-state="retrying"] {
+  color: #b83d14;
+  border-color: rgba(184, 61, 20, 0.44);
+  background: rgba(255, 113, 62, 0.14);
+  font-weight: 600;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-card,
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-x {
+  padding: 6px 10px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-ask {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-ask .lk-cb-val {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-claim {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-caption {
+  min-height: 0;
+  gap: 3px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cap-lead {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-chips-host {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(27, 27, 27, 0.09);
+  border-radius: 16px;
+  padding: 8px 10px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-chip {
+  height: 34px;
+  font-size: 12.5px;
+}
+.tk-orb-wrap.is-compact .tk-orb-toolbar {
+  padding: 6px 10px;
+  gap: 6px;
+}
+.tk-orb-wrap.is-compact .tk-pill-btn {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+
+/* ---------- WS2: Virtual Monitors (z0live-bridge) ---------- */
+.tk-mirror-pane {
+  padding: 12px 14px;
+  gap: 10px;
+}
+.tk-mirror-stage {
+  flex: 1 1 auto;
+  min-height: 220px;
+  border-radius: 18px;
+  border: 1px solid var(--dk-hairline-strong);
+  background: #f7f9fc;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+.tk-mirror-mjpeg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0f172a;
+}
+.tk-android-frame {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  color: #1b1b1b;
+}
+.tk-android-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: #1b1b1b;
+  color: rgba(255, 255, 255, 0.9);
+  font: 600 11px/1 var(--dk-font-mono);
+}
+.tk-android-body {
+  flex: 1 1 auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: linear-gradient(180deg, #f9fafc 0%, #ffffff 100%);
+}
+.tk-android-appbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+.tk-android-appbar b {
+  font: 700 14px/1.2 var(--dk-font-display);
+}
+.tk-android-bubble {
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f2f4f8;
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.tk-android-bubble.is-accent {
+  background: rgba(255, 113, 62, 0.08);
+  border-color: rgba(255, 113, 62, 0.28);
+}
+.tk-android-bubble.is-ok {
+  background: rgba(100, 206, 116, 0.14);
+  border-color: rgba(28, 125, 66, 0.28);
+}
+.tk-android-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  font: 500 11px/1.2 var(--dk-font-mono);
+  color: #5f6672;
+}
+.tk-mirror-refused {
+  flex: 1 1 auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+/* ---------- WS3: Elements Brain & AODL Periodic Table ---------- */
+.tk-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tk-provider-card {
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: var(--dk-surface-solid);
+  border: 1px solid var(--dk-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tk-provider-card b {
+  font: 600 14px/1.2 var(--dk-font-display);
+  color: var(--dk-ink);
+}
+.tk-provider-card small {
+  font: 500 11.5px/1.3 var(--dk-font-mono);
+  color: var(--dk-ink-3);
+}
+.tk-jev-hero {
+  border-radius: 20px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(255, 113, 62, 0.1) 0%, rgba(255, 255, 255, 0.96) 55%, rgba(0, 95, 185, 0.08) 100%);
+  border: 1px solid rgba(255, 113, 62, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tk-jev-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tk-jev-metric {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(27, 27, 27, 0.08);
+}
+.tk-jev-metric strong {
+  display: block;
+  font: 700 18px/1.1 var(--dk-font-display);
+  color: #1b1b1b;
+}
+.tk-jev-metric span {
+  font: 500 10.5px/1.2 var(--dk-font-mono);
+  color: #5f6672;
+}
+.tk-pipeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.tk-pipe-step {
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: var(--dk-surface-solid);
+  border: 1px solid var(--dk-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tk-pipe-step b { font-size: 12px; }
+.tk-pipe-step span { font: 500 10.5px/1.2 var(--dk-font-mono); color: var(--dk-ink-3); }
+
+/* AODL live detail stage + table */
+.tk-aodl-inspector {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid rgba(27, 27, 27, 0.11);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+.tk-aodl-stage-host {
+  width: 240px;
+  min-height: 148px;
+  display: grid;
+  place-items: center;
+  background: #f4f6f9;
+  border-radius: 14px;
+  padding: 6px;
+}
+.tk-aodl-table-host {
+  min-width: 0;
+}
+
+/* ---------- WS4: S-Pen & Voice (perfect-freehand + ripple.review/v1) ---------- */
+.tk-ink-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.9fr);
+  gap: 16px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.tk-ink-stage-card {
+  position: relative;
+  border-radius: 24px;
+  background: #ffffff;
+  border: 1px solid var(--dk-hairline-strong);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tk-ink-surface {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 380px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 18% 12%, #fff8f5 0%, #f5f7fb 58%, #eef2f8 100%);
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.tk-ink-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
+}
+.tk-ink-card-underlay {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 100%);
+  margin: 0 auto;
+  pointer-events: none;
+}
+.tk-event-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.tk-event-row {
+  padding: 9px 11px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(27, 27, 27, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tk-event-row code {
+  font: 500 11.5px/1.35 var(--dk-font-mono);
+  color: #374151;
+  word-break: break-word;
+}
+
+/* ---------- WS5: Tailnet Mesh ---------- */
+.tk-mesh-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.tk-device-card {
+  border-radius: 22px;
+  padding: 16px;
+  background: var(--dk-surface-solid);
+  border: 1px solid var(--dk-hairline);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tk-device-card.is-concept {
+  border-style: dashed;
+  border-color: rgba(124, 58, 237, 0.35);
+  background: linear-gradient(180deg, rgba(124, 58, 237, 0.04) 0%, #ffffff 100%);
+}
+.tk-device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tk-device-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.05);
+  font-size: 18px;
+  flex: none;
+}
+
+/* ---------- Standalone Home Widget Mode (`?widget=1`) ---------- */
+.tk-widget-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 20px 14px 28px;
+  background:
+    radial-gradient(90% 60% at 50% 0%, #ffffff 0%, #eaf0f8 48%, #dce4f0 100%);
+  color: #1b1b1b;
+  font-family: "Hanken Grotesk", system-ui, sans-serif;
+}
+.tk-widget-shell {
+  width: min(410px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tk-widget-statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px;
+  font: 600 12px/1 var(--dk-font-mono);
+  color: rgba(0, 0, 0, 0.72);
+}
+.tk-widget-clock {
+  text-align: center;
+  padding: 8px 0 2px;
+}
+.tk-widget-clock strong {
+  display: block;
+  font: 700 44px/1 "Hanken Grotesk", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+  color: #1b1b1b;
+}
+.tk-widget-clock span {
+  font: 500 13px/1.3 "Hanken Grotesk", system-ui, sans-serif;
+  color: rgba(0, 0, 0, 0.56);
+}
+.tk-widget-orb-card {
+  border-radius: 26px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1), inset 0 1px 0 #ffffff;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.tk-widget-orb-host,
+.tk-widget-orb-host.lk-root[data-lk-theme="taku"] {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+}
+.tk-widget-model-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.tk-widget-mdot {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.04);
+  font: 600 10px/1.3 var(--dk-font-mono);
+  color: #374151;
+}
+.tk-widget-mdot i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.tk-widget-expand {
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 14px 18px;
+  background: #1b1b1b;
+  color: #ffffff;
+  font: 600 15px/1 "Hanken Grotesk", system-ui, sans-serif;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+}
+.tk-widget-expand:hover { background: #2c2c2c; }
+.tk-widget-expand span.tk-expand-accent {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff713e;
+  box-shadow: 0 0 10px #ff713e;
+}
+
+/* ---------- Mobile 1:1 stage overrides ---------- */
+.hq-phone-stage.is-taku-mobile {
+  bottom: var(--dk-safe-b);
+}
+.hq-phone-stage.is-taku-mobile .hq-phone-tabs {
+  padding: 6px 10px;
+  scrollbar-width: none;
+}
+.hq-phone-stage.is-taku-mobile .hq-phone-tabs .hq-chip {
+  white-space: nowrap;
+  flex: none;
+  min-height: 30px;
+  padding: 5px 11px;
+}
+.tk-phone-win-bar {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid var(--dk-hairline);
+  flex: none;
+  overflow-x: auto;
+}
+
+@media (max-width: 780px) {
+  .tk-pane { padding: 12px; gap: 10px; }
+  .tk-ink-layout { grid-template-columns: 1fr; }
+  .tk-mesh-grid { grid-template-columns: 1fr; }
+  .tk-aodl-inspector { grid-template-columns: 1fr; }
+  .tk-aodl-stage-host { width: 100%; }
+  .tk-provider-grid { grid-template-columns: 1fr; }
+  .tk-pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tk-bio-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tk-orb-caption { display: none; }
+}

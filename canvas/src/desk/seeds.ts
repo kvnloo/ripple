@@ -150,4 +150,31 @@ export function taku(): Board {
   return { ...b, workspaces };
 }
 
-export const SEEDS: Record<string, () => Board> = { taku, hq, pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };
+/** Learn the physics: five deterministic fframes films (illinois-physics-lean/course-films). Served by `bin/ripple-review --assets physics-course=<dir with the mp4 + .jpg posters>`. */
+export const COURSE = [
+  { id: "c0", f: "0-the-physics-path", title: "0 · The physics path: how to learn from these films" },
+  { id: "c1", f: "1-motion-and-force", title: "1 · Motion & force (Q1–Q4)" },
+  { id: "c2", f: "2-energy-and-oscillation", title: "2 · Energy & oscillation (Q5–Q8)" },
+  { id: "c3", f: "3-fields-light-quanta", title: "3 · Fields, light & quanta (Q9–Q12)" },
+  { id: "c4", f: "4-where-proofs-break", title: "4 · Where proofs break: Gödel loop + 3 Physlib bugs" },
+] as const;
+export function physicsCourse(): Board {
+  let b = newBoard("physics-course", "Physics course");
+  const film = (x: (typeof COURSE)[number]) => open({ id: x.id, kind: "video", title: x.title, src: `/tiles/physics-course/${x.f}.mp4`, props: { lesson: true, poster: `/tiles/physics-course/${x.f}.mp4.jpg` } });
+  b = run(b, [
+    { t: "renameWorkspace", name: "start here", kind: "media" },
+    { t: "layout", to: "master-stack" },
+    film(COURSE[0]),
+    open({ id: "c-note", kind: "note", title: "How to use this board", props: { text: "Watch film 0 first. Then 1 to 3 in order: each question runs Predict, Watch, Prove, Break it. Pause on the ring and say your answer out loud. Film 4 shows where a proof's setup, not its logic, is the weak point. Source: illinois-physics-lean/course-films." } }),
+    { t: "newWorkspace", id: "ws-ch", name: "chapters 1–3", kind: "media", layout: "columns" },
+    ...COURSE.slice(1, 4).map(film),
+    { t: "newWorkspace", id: "ws-break", name: "where proofs break", kind: "media", layout: "master-stack" },
+    film(COURSE[4]),
+    { t: "goto", ws: 1 },
+    { t: "focus", to: { id: "c0" } },
+    { t: "view", to: "workspace" },
+  ]);
+  return b;
+}
+
+export const SEEDS: Record<string, () => Board> = { "physics-course": physicsCourse, taku, hq, pretotypes, "dirt-to-ai": dirtToAi, quackles, perf: () => perf() };

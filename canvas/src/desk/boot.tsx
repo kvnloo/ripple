@@ -14,5 +14,5 @@ export async function mountDesk(root: HTMLElement) {
   const q = new URLSearchParams(location.search);
   const store = await pickStore();
   const board = await openBoard(store, q.get("board") ?? "pretotypes");
-  createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} />);
+  createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} film={q.has("film")} />);
 }

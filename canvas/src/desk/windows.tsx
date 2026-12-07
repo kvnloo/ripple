@@ -4,6 +4,7 @@ import { withT } from "@ripple/web/auth";
 import type { DemoBus } from "./demo";
 import { Code, langOf, Markdown } from "./md";
 import { HqWindowBody, type HqViewKind } from "./hq";
+import { TakuWindowBody, type TakuViewKind } from "./takuViews";
 
 const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView })));
 
@@ -14,7 +15,7 @@ const GlbView = lazy(() => import("./glb").then((m) => ({ default: m.GlbView }))
  * Iframes always take pointer events: a click inside one plays it and, via the window blur the desk listens for,
  * focuses its window. A pan or window drag in progress (`.is-dragging` on the desk) shields them.
  */
-export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: DemoBus }) {
+export function WindowBody({ win, src, bus, compact }: { win: Win; src?: string; bus: DemoBus; compact?: boolean }) {
   const p = win.props ?? {};
   switch (win.kind) {
     case "dzi":
@@ -46,6 +47,9 @@ export function WindowBody({ win, src, bus }: { win: Win; src?: string; bus: Dem
       );
     case "note":
       if (typeof p.hqView === "string") return <HqWindowBody view={p.hqView as HqViewKind} />;
+      if (typeof p.takuView === "string") {
+        return <TakuWindowBody view={p.takuView as TakuViewKind} slotKey={typeof p.slotKey === "string" ? p.slotKey : undefined} compact={compact} />;
+      }
       return <div className="dk-note">{typeof p.text === "string" ? p.text : ""}</div>;
   }
 }

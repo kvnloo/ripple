@@ -1,24 +1,6 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/GLTFLoader-CadX6W0S.js","assets/three.module-bvNbXiRX.js","assets/OrbitControls-syj0c4fX.js"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-<<<<<<<< HEAD:plugin/canvas/assets/glb-BqheJKnn.js
-<<<<<<<< HEAD:plugin/canvas/assets/glb-BqheJKnn.js
-<<<<<<<< HEAD:plugin/canvas/assets/glb-BqheJKnn.js
-import { t as __vitePreload } from "./index-DeOl-55z.js";
-|||||||| 511f699:plugin/canvas/assets/glb-BMKEpSdh.js
-import { t as __vitePreload } from "./index-8zq3Ma_c.js";
-========
-import { t as __vitePreload } from "./index-BI5n7Dn2.js";
->>>>>>>> origin/feat/desk-surface-sync-t_84bef4eb:plugin/canvas/assets/glb-C3KrfxUQ.js
-|||||||| 137d137:plugin/canvas/assets/glb-B0d9Xr3_.js
-import { t as __vitePreload } from "./index-BYBFifc_.js";
-========
-import { t as __vitePreload } from "./index-DKliKeCJ.js";
->>>>>>>> origin/desk/attention-hq-t_9ef2a912:plugin/canvas/assets/glb-BjqTS1KM.js
-|||||||| 137d137:plugin/canvas/assets/glb-B0d9Xr3_.js
-import { t as __vitePreload } from "./index-BYBFifc_.js";
-========
-import { t as __vitePreload } from "./index-C4q0JyzH.js";
->>>>>>>> de66b414a4e5b46bc015154b8f427344e5af7247:plugin/canvas/assets/glb-BR5hDlpi.js
+import { t as __vitePreload } from "./index-Bg2KbQam.js";
 // src/desk/glb.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();

@@ -45,6 +45,7 @@ html, body, #root { height: 100%; margin: 0; }
 .dk-win-body > video, .dk-win-body > img, .dk-win-body > iframe { width: 100%; height: 100%; object-fit: contain; border: 0; background: #000; }
 .dk-win-body > audio { width: 100%; margin-top: 8px; }
 .dk-dzi { width: 100%; height: 100%; }
+.dk-app { width: 100%; height: 100%; } .dk-app > * { width: 100%; height: 100%; }
 
 /* content kinds: notes are a real note, text is a real page */
 .dk-text, .dk-note, .dk-repo { margin: 0; padding: var(--dk-s4) var(--dk-s5); white-space: pre-wrap; overflow: auto; height: 100%; box-sizing: border-box; color: var(--dk-ink-2); }

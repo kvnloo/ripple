@@ -31,6 +31,7 @@ import { CARD_CSP, docTitle, isDocName, LIMITS, withSizeReporter, type CardDoc }
 import { eventKey, parseEnvelope } from '../src/review/events';
 import { bridgeStatus } from './hermes-bridge';
 import { collectHqSnapshot, executeHqAction, readTranscript, type HqConfig } from './hq';
+import { confirmation, enrich, parseCommand, parseState, VoiceHub } from './voice';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d?: string) => {
@@ -409,6 +410,38 @@ async function handle(req: Request): Promise<Response> {
     rmSync(join(CARDS, doc), { force: true });
     return json({ removed: doc });
   }
+  // ---------- voice bus (z0live -> desk), see server/voice.ts ----------
+  if (path === '/api/desk/voice-events' && req.method === 'GET') {
+    server?.timeout(req, 0); // SSE: no idle cutoff (Bun's default is 10 s)
+    return voice.stream(req);
+  }
+  if (path === '/api/desk/voice-state' && req.method === 'GET') return json({ state: voice.state, clients: voice.size, last: voice.last });
+  if (path === '/api/desk/voice-state' && req.method === 'POST') {
+    const s = parseState(await req.json().catch(() => null));
+    if (!s.ok) return json({ error: s.error }, 400);
+    voice.publishState(s.value);
+    return json({ ok: true, clients: voice.size });
+  }
+  if (path === '/api/desk/voice-command' && req.method === 'POST') {
+    const c = parseCommand(await req.json().catch(() => null));
+    if (!c.ok) return json({ error: c.error }, 400);
+    const cfg: HqConfig = { sessionDir: SESSION, boardsDir: BOARDS };
+    const cmd = enrich(c.value, () => { try { return collectHqSnapshot(cfg).decidedAction; } catch { return null; } });
+    const wait = Math.max(0, Math.min(5000, Number(url.searchParams.get('wait') ?? 2500) || 0));
+    const { delivered, ack } = await voice.command(cmd, wait);
+    const say = ack?.said ?? (ack && !ack.ok ? 'Ripple could not do that.' : confirmation(cmd, delivered));
+    return json({ ok: ack ? ack.ok : delivered > 0, id: cmd.id, delivered, applied: !!ack?.ok, ack, command: cmd, say });
+  }
+  if (path === '/api/desk/pr' && req.method === 'GET') {
+    const repo = url.searchParams.get('repo') ?? '', n = Number(url.searchParams.get('n')), view = url.searchParams.get('view') === 'diff' ? 'diff' : 'summary';
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !Number.isInteger(n) || n < 1) return json({ error: 'repo and n required' }, 400);
+    const r = await prView(repo, n, view);
+    return new Response(r.text, { status: r.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (path === '/api/desk/voice-ack' && req.method === 'POST') {
+    const matched = voice.ack(await req.json().catch(() => null));
+    return json({ ok: true, matched });
+  }
   if (path === '/api/hq/snapshot' && req.method === 'GET') {
     const cfg: HqConfig = { sessionDir: SESSION, boardsDir: BOARDS };
     return json(collectHqSnapshot(cfg));
@@ -435,6 +468,30 @@ async function handle(req: Request): Promise<Response> {
   return new Response('not found', { status: 404 });
 }
 
+const voice = new VoiceHub();
+/** A PR, readable on the desk (GitHub refuses to be iframed): `gh pr view` as markdown, or `gh pr diff`. Cached 60 s. */
+const prMemo = new Map<string, { at: number; text: string; status: number }>();
+async function prView(repo: string, n: number, view: 'diff' | 'summary'): Promise<{ text: string; status: number }> {
+  const key = `${repo}#${n}:${view}`, hit = prMemo.get(key);
+  if (hit && Date.now() - hit.at < 60_000) return hit;
+  const argv = view === 'diff'
+    ? ['gh', 'pr', 'diff', String(n), '--repo', repo]
+    : ['gh', 'pr', 'view', String(n), '--repo', repo, '--json', 'number,title,state,isDraft,author,headRefName,baseRefName,additions,deletions,changedFiles,statusCheckRollup,url,body'];
+  const p = Bun.spawn(argv, { stdout: 'pipe', stderr: 'pipe' });
+  const timer = setTimeout(() => p.kill(), 20_000);
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  clearTimeout(timer);
+  let r: { text: string; status: number };
+  if (code !== 0) r = { text: `could not load ${repo}#${n}: ${err.trim().split('\n')[0] ?? code}`, status: 502 };
+  else if (view === 'diff') r = { text: out.slice(0, 400_000), status: 200 };
+  else {
+    const j = JSON.parse(out) as { number: number; title: string; state: string; isDraft: boolean; author?: { login?: string }; headRefName: string; baseRefName: string; additions: number; deletions: number; changedFiles: number; url: string; body?: string; statusCheckRollup?: { name?: string; context?: string; conclusion?: string; state?: string }[] };
+    const checks = (j.statusCheckRollup ?? []).map((c) => `- ${(c.conclusion ?? c.state ?? '?').toLowerCase()} · ${c.name ?? c.context ?? ''}`);
+    r = { status: 200, text: [`# ${j.title}`, `**${repo}#${j.number}** · ${j.isDraft ? 'draft' : j.state.toLowerCase()} · ${j.author?.login ?? ''} · \`${j.headRefName}\` → \`${j.baseRefName}\``, `+${j.additions} −${j.deletions} in ${j.changedFiles} files`, '', checks.length ? `## Checks\n${checks.join('\n')}` : '', '', (j.body ?? '').slice(0, 20_000)].join('\n') };
+  }
+  prMemo.set(key, { at: Date.now(), ...r });
+  return r;
+}
 let server: ReturnType<typeof Bun.serve> | null = null;
 for (let i = 0; i < 20 && !server; i++) {
   try {

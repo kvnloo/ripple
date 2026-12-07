@@ -1,4 +1,4 @@
-// ../../../../../Users/kvn/workspace/sandbox/wt/neon-ripple-hq/canvas/node_modules/three/build/three.module.js
+// node_modules/three/build/three.module.js
 /**
 * @license
 * Copyright 2010-2024 Three.js Authors

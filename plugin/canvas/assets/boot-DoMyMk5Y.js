@@ -1,7 +1,7 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CSJ1Oqm-.js","assets/protocol-B6B2D_k8.js","assets/index-rGbB_6uc.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
-import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-B6B2D_k8.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-rGbB_6uc.js";
-// ../../../../../Users/kvn/workspace/sandbox/wt/neon-ripple-hq/canvas/node_modules/@kvnloo/canvas-wm/src/types.ts
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BqheJKnn.js","assets/protocol-CxI9IX4R.js","assets/index-DeOl-55z.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-DeOl-55z.js";
+// node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
 	"dzi",
@@ -277,7 +277,7 @@ function bounds(ws) {
 		h: b - y
 	};
 }
-// ../../../../../Users/kvn/workspace/sandbox/wt/neon-ripple-hq/canvas/node_modules/@kvnloo/canvas-wm/src/board.ts
+// node_modules/@kvnloo/canvas-wm/src/board.ts
 var FRAME_W = 1600;
 var FRAME_H = 1e3;
 /** Slot `i` in the grid workspaces are laid out in on the canvas. */
@@ -376,7 +376,7 @@ function onScreen(c, vp, r, margin = 0) {
 	const l = (r.x - c.x) * c.zoom, t = (r.y - c.y) * c.zoom;
 	return l < vp.w + margin && t < vp.h + margin && l + r.w * c.zoom > -margin && t + r.h * c.zoom > -margin;
 }
-// ../../../../../Users/kvn/workspace/sandbox/wt/neon-ripple-hq/canvas/node_modules/@kvnloo/canvas-wm/src/commands.ts
+// node_modules/@kvnloo/canvas-wm/src/commands.ts
 var DEFAULT_CTX = { viewport: {
 	w: 1440,
 	h: 900
@@ -770,7 +770,7 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 }
 /** Apply several commands in order. */
 var run = (b, cs, ctx) => cs.reduce((acc, c) => reduce(acc, c, ctx), b);
-// ../../../../../Users/kvn/workspace/sandbox/wt/neon-ripple-hq/canvas/node_modules/@kvnloo/canvas-wm/src/keys.ts
+// node_modules/@kvnloo/canvas-wm/src/keys.ts
 var NAMED = {
 	ArrowLeft: "left",
 	ArrowRight: "right",
@@ -924,7 +924,7 @@ var bind = (km, e) => {
 	const c = chord(e);
 	return c ? km[c] ?? null : null;
 };
-// ../../../../../Users/kvn/workspace/sandbox/wt/neon-ripple-hq/canvas/node_modules/@kvnloo/canvas-wm/src/serialize.ts
+// node_modules/@kvnloo/canvas-wm/src/serialize.ts
 /** Canonical JSON: keys sorted, so equal boards give equal bytes and "identical state" is a string compare. */
 function serialize(b) {
 	const sort = (v) => Array.isArray(v) ? v.map(sort) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
@@ -3279,7 +3279,7 @@ function HqWindowBody({ view }) {
 	}
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CSJ1Oqm-.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BqheJKnn.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and

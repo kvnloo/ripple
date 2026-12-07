@@ -11,6 +11,8 @@ import { WindowBody } from "./windows";
 import { DemoBus, useDemo } from "./demo";
 import { DemoDock, WinTelemetry } from "./ui/dock";
 import { boardHref, HqProvider } from "./hq";
+import { useVoiceBridge } from "./voiceBridge";
+import { VoiceRibbon } from "./VoiceRibbon";
 import { Button, IconButton, Kbd, Menu, Segmented, Sheet, StatusPill } from "./ui/kit";
 import "./desk.css";
 
@@ -129,6 +131,10 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   }, [persist]);
   const dispatchRef = useRef(dispatch);
   dispatchRef.current = dispatch;
+  // z0live voice drives this desk and its call state rides the bottom edge (voiceBridge.ts, server/voice.ts)
+  const boardListRef = useRef(boardList);
+  boardListRef.current = boardList;
+  const voice = useVoiceBridge({ enabled: !test, board: () => ({ ...boardRef.current, camera: cam.current }), dispatch: (c) => dispatchRef.current(c), boards: () => boardListRef.current });
 
   /** First paint: if the saved camera leaves the active workspace tiny (or off screen), fit it. Phones fit the focused window. */
   const autofit = useCallback(() => {
@@ -457,6 +463,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
 
       <div className="dk-bottom" ref={botEl}>
         {hint && <div className="dk-hint" role="status" data-chrome>{hint}</div>}
+        <VoiceRibbon s={voice} />
         {phone && pager.length > 1 && (
           <nav className="dk-pager" data-chrome aria-label="Windows" {...swipe}>
             <IconButton label="Previous window" onClick={() => step(-1)}>‹</IconButton>

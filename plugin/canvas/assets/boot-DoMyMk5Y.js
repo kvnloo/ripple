@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-B0d9Xr3_.js","assets/protocol-CxI9IX4R.js","assets/index-BYBFifc_.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BqheJKnn.js","assets/protocol-CxI9IX4R.js","assets/index-DeOl-55z.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { n as initToken, r as withT, t as __vitePreload } from "./index-BYBFifc_.js";
+import { n as initToken, r as withT, t as __vitePreload } from "./index-DeOl-55z.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -404,7 +404,7 @@ function neighbor(ws, dir) {
 	}
 	return best;
 }
-function wsIndex(b, ref) {
+function wsIndex$1(b, ref) {
 	const cur = b.workspaces.findIndex((w) => w.id === b.active);
 	const n = b.workspaces.length;
 	if (ref === "next") return (cur + 1) % n;
@@ -545,7 +545,7 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 			};
 		}
 		case "toWorkspace": {
-			const dest = b.workspaces[wsIndex(b, c.ws)];
+			const dest = b.workspaces[wsIndex$1(b, c.ws)];
 			const id = ws.focus;
 			if (!dest || !id || dest.id === ws.id) return b;
 			let n = mapWs(b, ws.id, (w0) => {
@@ -570,7 +570,7 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 			} : n;
 		}
 		case "goto": {
-			const dest = b.workspaces[wsIndex(b, c.ws)];
+			const dest = b.workspaces[wsIndex$1(b, c.ws)];
 			return dest && dest.id !== b.active ? {
 				...b,
 				active: dest.id
@@ -3279,7 +3279,7 @@ function HqWindowBody({ view }) {
 	}
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-B0d9Xr3_.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BqheJKnn.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -3796,6 +3796,491 @@ function WinTelemetry({ s }) {
 		]
 	});
 }
+// src/desk/voiceBridge.ts
+/**
+* Voice bridge: z0live drives the desk, and the desk shows what z0live is hearing and doing.
+*
+* Server side is `server/voice.ts` (POST /api/desk/voice-command|voice-state, SSE /api/desk/voice-events).
+* This file is the client half:
+*  - one EventSource per desk tab (token in `?t=`: EventSource cannot send headers);
+*  - every `state` event becomes `window` CustomEvent `ripple:voice-status` (the Attention stage's
+*    bottom-edge pill listens, t_9ef2a912) and React state for the fallback ribbon;
+*  - every `command` event becomes `ripple:voice-command`. If the stage answers with `ripple:voice-ack`
+*    we relay its sentence; if no stage is mounted (or it stays quiet), `planVoiceCommand` turns the verb
+*    into canvas-wm commands here, and we ack with our own sentence. Either way the ack goes back to the
+*    server so z0live can speak one honest sentence.
+*/
+var VOICE_WS = "ws-voice";
+var norm = (s) => s.toLowerCase().replace(/[^a-z0-9#]+/g, " ").trim();
+/** Spoken names for HQ's fixed windows ("open agent logs" -> the transcript reader). */
+var ALIASES = [
+	[/\b(agent )?logs?\b|\btranscripts?\b|\breader\b/, "hq-reader"],
+	[/\bchats?\b|\binbox\b/, "hq-inbox"],
+	[/\bprs?\b|\bpull requests?\b|\bshipyard\b/, "hq-shipyard"],
+	[/\bfinish( line)?\b|\battention\b|\bneeds you\b/, "hq-finish"],
+	[/\bpulse\b|\bright now\b/, "hq-pulse"],
+	[/\bstreams?\b|\btracks?\b/, "hq-streams"],
+	[/\bboards?\b/, "hq-boards"]
+];
+/** "PR 26", "elements PR 12", "pr:kvnloo/ripple#26", a github url -> repo + number. Mirrors server/voice.ts parsePrRef. */
+function prRef(target = "", url = "") {
+	const m = /github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/i.exec(url) ?? /github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/i.exec(target) ?? /^(?:pr:)?([\w.-]+\/[\w.-]+)#(\d+)$/i.exec(target.trim());
+	if (m) return {
+		repo: m[1],
+		number: Number(m[2])
+	};
+	const s = /^(?:pr:)?([\w.-]+)#(\d+)$/i.exec(target.trim());
+	if (s) return {
+		repo: `kvnloo/${s[1]}`,
+		number: Number(s[2])
+	};
+	const w = /(?:([\w.-]+)\s+)?(?:pr|pull request)\s*#?\s*(\d+)\b/i.exec(target);
+	if (w) return {
+		repo: w[1] && !/^(the|open|show|put|on|to|focus|diff)$/i.test(w[1]) ? `kvnloo/${w[1].toLowerCase()}` : "kvnloo/ripple",
+		number: Number(w[2])
+	};
+	return null;
+}
+/** Find a window by id, spoken alias, HQ view, or title words. */
+function findWindow(board, target) {
+	const t = target.trim();
+	if (!t) return void 0;
+	const byId = board.windows[t] ?? board.windows[t.replace(/^(card|win|window):/, "")];
+	if (byId) return byId;
+	const n = norm(t);
+	const wins = Object.values(board.windows);
+	const pr = prRef(t);
+	if (pr) {
+		const hit = wins.find((w) => w.id === prWinId(pr.repo, pr.number, "pr") || w.id === prWinId(pr.repo, pr.number, "diff"));
+		if (hit) return hit;
+	}
+	for (const [re, id] of ALIASES) if (re.test(n) && board.windows[id]) return board.windows[id];
+	const hv = wins.find((w) => typeof w.props?.hqView === "string" && norm(String(w.props.hqView)) === n);
+	if (hv) return hv;
+	const words = n.split(" ").filter((x) => x.length > 1 && ![
+		"the",
+		"on",
+		"ripple",
+		"card",
+		"window",
+		"show",
+		"open"
+	].includes(x));
+	if (!words.length) return void 0;
+	let best;
+	for (const w of wins) {
+		const title = norm(`${w.title} ${w.src ?? ""}`);
+		const score = words.filter((x) => title.includes(x)).length / words.length;
+		if (score > (best?.score ?? 0)) best = {
+			w,
+			score
+		};
+	}
+	return best && best.score >= .5 ? best.w : void 0;
+}
+var prWinId = (repo, n, kind) => `voice-${kind}-${repo.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}-${n}`;
+var wsIndex = (board, winId) => board.workspaces.findIndex((w) => w.order.includes(winId));
+/** Go to the window's workspace, focus it, fill the screen with it. */
+function show(board, id) {
+	const i = wsIndex(board, id);
+	return [
+		...i >= 0 ? [{
+			t: "goto",
+			ws: i + 1
+		}] : [],
+		{
+			t: "focus",
+			to: { id }
+		},
+		{
+			t: "view",
+			to: "window"
+		}
+	];
+}
+/** Put a new window in the Voice workspace (made on first use) and show it; an existing one is just shown. */
+function pin(board, win) {
+	if (board.windows[win.id]) return show(board, win.id);
+	const has = board.workspaces.some((w) => w.id === VOICE_WS);
+	const n = board.workspaces.length;
+	return [
+		...has ? [] : [{
+			t: "newWorkspace",
+			id: VOICE_WS,
+			name: "Voice",
+			kind: "review",
+			layout: "master-stack"
+		}],
+		{
+			t: "goto",
+			ws: has ? board.workspaces.findIndex((w) => w.id === VOICE_WS) + 1 : n + 1
+		},
+		{
+			t: "open",
+			win,
+			ws: VOICE_WS
+		},
+		{
+			t: "focus",
+			to: { id: win.id }
+		},
+		{
+			t: "view",
+			to: "window"
+		}
+	];
+}
+var KIND_BY_EXT = {
+	png: "image",
+	jpg: "image",
+	jpeg: "image",
+	webp: "image",
+	gif: "image",
+	svg: "image",
+	mp4: "video",
+	webm: "video",
+	mov: "video",
+	pdf: "pdf",
+	md: "markdown",
+	glb: "glb",
+	mp3: "audio",
+	ts: "code",
+	tsx: "code",
+	py: "code",
+	json: "code",
+	txt: "code",
+	diff: "code",
+	patch: "code"
+};
+function artifactWin(url, title) {
+	const ext = /\.([a-z0-9]+)(?:[?#].*)?$/i.exec(url)?.[1]?.toLowerCase() ?? "";
+	const kind = KIND_BY_EXT[ext] ?? "web";
+	return {
+		id: `voice-pin-${url.replace(/^https?:\/\//, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase().slice(-48)}`,
+		kind,
+		title: title ?? url.split("/").filter(Boolean).pop() ?? url,
+		src: url,
+		props: kind === "code" ? { lang: ext === "patch" ? "diff" : ext } : {}
+	};
+}
+/**
+* Pure: one voice verb -> canvas-wm commands (+ the sentence to speak). `boards` are the saved boards
+* (GET /api/boards) plus the seeds, for switch_board.
+*/
+function planVoiceCommand(c, board, boards = []) {
+	const no = (said) => ({
+		ok: false,
+		commands: [],
+		said
+	});
+	switch (c.verb) {
+		case "zoom": {
+			const to = c.level === "overview" ? "overview" : c.level === "detail" ? "window" : "workspace";
+			const w = c.target && c.level !== "overview" ? findWindow(board, c.target) : void 0;
+			if (c.target && c.level !== "overview" && !w) return no(`I couldn't find ${c.target} on this board.`);
+			if (w) return {
+				ok: true,
+				commands: [...show(board, w.id).slice(0, -1), {
+					t: "view",
+					to
+				}],
+				said: `Zoomed into ${w.title}.`
+			};
+			return {
+				ok: true,
+				commands: [{
+					t: "view",
+					to
+				}],
+				said: c.level === "overview" ? "Zoomed out to everything." : c.level === "detail" ? "Zoomed into the focused card." : "Fitted the workspace."
+			};
+		}
+		case "focus_card": {
+			const w = findWindow(board, c.target ?? "");
+			if (w) return {
+				ok: true,
+				commands: show(board, w.id),
+				said: `Focused ${w.title}.`
+			};
+			const ws = board.workspaces.findIndex((x) => norm(x.name) === norm(c.target ?? "") || norm(c.target ?? "").includes(norm(x.name)));
+			if (ws >= 0) return {
+				ok: true,
+				commands: [{
+					t: "goto",
+					ws: ws + 1
+				}, {
+					t: "view",
+					to: "workspace"
+				}],
+				said: `Showing ${board.workspaces[ws].name}.`
+			};
+			if (prRef(c.target ?? "", c.url)) return planVoiceCommand({
+				...c,
+				verb: "open_pr"
+			}, board, boards);
+			return no(`I couldn't find ${c.target} on this board.`);
+		}
+		case "open_pr":
+		case "open_diff": {
+			const pr = prRef(c.target, c.url);
+			if (!pr) return no(`I couldn't tell which PR ${c.target ?? ""} is.`);
+			const kind = c.verb === "open_diff" ? "diff" : "pr";
+			const name = `${pr.repo.split("/")[1]} PR ${pr.number}`;
+			return {
+				ok: true,
+				commands: pin(board, kind === "diff" ? {
+					id: prWinId(pr.repo, pr.number, "diff"),
+					kind: "code",
+					title: `${name} · diff`,
+					src: `/api/desk/pr?repo=${encodeURIComponent(pr.repo)}&n=${pr.number}&view=diff`,
+					props: { lang: "diff" }
+				} : {
+					id: prWinId(pr.repo, pr.number, "pr"),
+					kind: "markdown",
+					title: name,
+					src: `/api/desk/pr?repo=${encodeURIComponent(pr.repo)}&n=${pr.number}&view=summary`
+				}),
+				said: kind === "diff" ? `The ${name} diff is up.` : `${name} is up.`
+			};
+		}
+		case "pin_artifact": {
+			const url = c.url ?? (/^(https:\/\/|\/)/.test(c.target ?? "") ? c.target : "");
+			if (!url) {
+				const w = findWindow(board, c.target ?? "");
+				return w ? {
+					ok: true,
+					commands: show(board, w.id),
+					said: `${w.title} is up.`
+				} : no(`I couldn't find ${c.target}.`);
+			}
+			const win = artifactWin(url, c.title);
+			return {
+				ok: true,
+				commands: pin(board, win),
+				said: `Pinned ${win.title}.`
+			};
+		}
+		case "dismiss_card": {
+			const ws = board.workspaces.find((w) => w.id === board.active);
+			const w = c.target ? findWindow(board, c.target) : ws?.focus ? board.windows[ws.focus] : void 0;
+			if (!w) return no(c.target ? `I couldn't find ${c.target}.` : "Nothing is focused to dismiss.");
+			return {
+				ok: true,
+				commands: [{
+					t: "close",
+					id: w.id
+				}],
+				said: `Dismissed ${w.title}.`
+			};
+		}
+		case "switch_board": {
+			const want = norm(c.board ?? c.target ?? "");
+			const ws = board.workspaces.findIndex((x) => norm(x.name) === want || want.includes(norm(x.name)) && norm(x.name).length > 2);
+			if (ws >= 0) return {
+				ok: true,
+				commands: [{
+					t: "goto",
+					ws: ws + 1
+				}, {
+					t: "view",
+					to: "workspace"
+				}],
+				said: `Showing ${board.workspaces[ws].name}.`
+			};
+			const slug = want.replace(/ /g, "-");
+			const hit = boards.find((b) => b.id === slug || norm(b.name) === want) ?? boards.find((b) => b.id.includes(slug) || norm(b.name).includes(want) || want.split(" ").every((x) => norm(`${b.id} ${b.name}`).includes(x)));
+			if (!hit) return no(`There's no board called ${c.board ?? c.target}.`);
+			if (hit.id === board.id) return {
+				ok: true,
+				commands: [{
+					t: "view",
+					to: "overview"
+				}],
+				said: `Already on ${hit.name}.`
+			};
+			const u = new URL(location.href);
+			u.searchParams.set("mode", "desk");
+			u.searchParams.set("board", hit.id);
+			return {
+				ok: true,
+				commands: [],
+				href: u.toString(),
+				said: `Switching to ${hit.name}.`
+			};
+		}
+		case "spotlight_next_attention": {
+			const pr = prRef("", c.url);
+			if (pr) return {
+				...planVoiceCommand({
+					...c,
+					verb: "open_pr",
+					target: `${pr.repo}#${pr.number}`
+				}, board, boards),
+				said: `Next up: ${c.title ?? `PR ${pr.number}`}.`
+			};
+			const finish = board.windows["hq-finish"];
+			if (finish) return {
+				ok: true,
+				commands: show(board, finish.id),
+				said: c.title ? `Next up: ${c.title}.` : "Here's what needs you."
+			};
+			return no("Nothing is waiting on you.");
+		}
+		case "show_controls": return {
+			ok: true,
+			commands: [],
+			said: "Controls are up."
+		};
+	}
+}
+/** Post a JSON body the way the desk's other writes do (CSRF header; bearer comes from the patched fetch). */
+var post = (path, body) => fetch(path, {
+	method: "POST",
+	headers: {
+		"content-type": "application/json",
+		"x-ripple": "1"
+	},
+	body: JSON.stringify(body)
+}).catch(() => void 0);
+/** Run one command: the stage first (if mounted), the bridge's own plan otherwise. Resolves with the ack sent. */
+function runVoiceCommand(cmd, o, w = window) {
+	return new Promise((done) => {
+		let settled = false;
+		const finish = (r) => {
+			if (settled) return;
+			settled = true;
+			w.removeEventListener("ripple:voice-ack", onAck);
+			done(r);
+		};
+		const onAck = (e) => {
+			const d = e.detail ?? {};
+			if (d.id ? d.id !== cmd.id : d.verb !== cmd.verb) return;
+			finish({
+				ok: !!d.ok,
+				said: d.said ?? (d.ok ? "Done." : "Ripple could not do that."),
+				by: "stage"
+			});
+		};
+		w.addEventListener("ripple:voice-ack", onAck);
+		w.dispatchEvent(new CustomEvent("ripple:voice-command", { detail: { ...cmd } }));
+		const self = () => {
+			const plan = planVoiceCommand(cmd, o.board(), o.boards?.() ?? []);
+			for (const c of plan.commands) o.dispatch(c);
+			finish({
+				ok: plan.ok,
+				said: plan.said,
+				by: "bridge",
+				href: plan.href
+			});
+		};
+		if (!w.__rippleStage) queueMicrotask(self);
+		else setTimeout(self, o.stageWaitMs ?? 600);
+	});
+}
+/** Subscribe the desk to the voice bus. Returns the live call state for the edge ribbon. */
+function useVoiceBridge(o) {
+	const [status, setStatus] = (0, import_react.useState)({ phase: "offline" });
+	const [connected, setConnected] = (0, import_react.useState)(false);
+	const opts = (0, import_react.useRef)(o);
+	opts.current = o;
+	(0, import_react.useEffect)(() => {
+		if (!o.enabled || typeof EventSource === "undefined") return;
+		const es = new EventSource(withT("/api/desk/voice-events"));
+		const queue = [];
+		let busy = false;
+		const pump = async () => {
+			if (busy) return;
+			busy = true;
+			while (queue.length) {
+				const cmd = queue.shift();
+				const r = await runVoiceCommand(cmd, opts.current);
+				await post("/api/desk/voice-ack", {
+					id: cmd.id,
+					ok: r.ok,
+					said: r.said,
+					by: r.by
+				});
+				if (r.href) {
+					location.href = r.href;
+					break;
+				}
+			}
+			busy = false;
+		};
+		es.onopen = () => setConnected(true);
+		es.onerror = () => setConnected(false);
+		es.addEventListener("state", (e) => {
+			const s = JSON.parse(e.data);
+			setStatus(s);
+			window.dispatchEvent(new CustomEvent("ripple:voice-status", { detail: {
+				...s,
+				at: s.at ?? Date.now()
+			} }));
+		});
+		es.addEventListener("command", (e) => {
+			const c = JSON.parse(e.data);
+			if (Date.now() - (c.at ?? Date.now()) > 3e4) return;
+			queue.push(c);
+			pump();
+		});
+		return () => {
+			es.close();
+			setConnected(false);
+		};
+	}, [o.enabled]);
+	return {
+		...status,
+		connected
+	};
+}
+// src/desk/VoiceRibbon.tsx
+var LABEL = {
+	idle: "z0live",
+	listening: "listening",
+	hearing: "hearing",
+	thinking: "thinking",
+	speaking: "speaking",
+	offline: ""
+};
+/**
+* The whisper-thin bottom edge: what z0live hears, says and is working on. It yields to the Attention
+* stage's own voice pill when that stage is mounted (`window.__rippleStage`), so there is only ever one.
+*/
+function VoiceRibbon({ s }) {
+	if (s.phase === "offline" || window.__rippleStage) return null;
+	const line = s.phase === "speaking" || s.phase === "thinking" ? s.said ?? s.heard : s.heard ?? s.said;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "vr",
+		"data-phase": s.phase,
+		"data-source": s.source ?? "voice",
+		"data-partial": s.partial ? "1" : "0",
+		"data-testid": "voice-ribbon",
+		role: "status",
+		"aria-live": "polite",
+		"data-chrome": true,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
+				className: "vr-orb",
+				"aria-hidden": true,
+				style: { ["--lvl"]: s.level ?? 0 }
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("b", { children: [s.source && s.source !== "voice" ? `${s.source} · ` : "", LABEL[s.phase]] }),
+			line && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "vr-line",
+				children: line
+			}),
+			s.delegation && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+				className: "vr-del",
+				title: s.delegation.id,
+				children: [
+					"⟶ ",
+					s.delegation.title,
+					s.delegation.status ? ` · ${s.delegation.status}` : ""
+				]
+			})
+		]
+	});
+}
 // src/desk/Desk.tsx
 /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
 var TWEEN_MS = 800;
@@ -3946,6 +4431,17 @@ function Desk({ initial, store, test }) {
 	}, [persist]);
 	const dispatchRef = (0, import_react.useRef)(dispatch);
 	dispatchRef.current = dispatch;
+	const boardListRef = (0, import_react.useRef)(boardList);
+	boardListRef.current = boardList;
+	const voice = useVoiceBridge({
+		enabled: !test,
+		board: () => ({
+			...boardRef.current,
+			camera: cam.current
+		}),
+		dispatch: (c) => dispatchRef.current(c),
+		boards: () => boardListRef.current
+	});
 	/** First paint: if the saved camera leaves the active workspace tiny (or off screen), fit it. Phones fit the focused window. */
 	const autofit = (0, import_react.useCallback)(() => {
 		const b = boardRef.current, c = cam.current, v = vp.current;
@@ -4592,6 +5088,7 @@ function Desk({ initial, store, test }) {
 							"data-chrome": true,
 							children: hint
 						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VoiceRibbon, { s: voice }),
 						phone && pager.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", {
 							className: "dk-pager",
 							"data-chrome": true,

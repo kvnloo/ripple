@@ -92,6 +92,26 @@ export const MIRROR_SLOTS: readonly MirrorSlotSpec[] = [
     statusLine: "Receipt #uia2-89 verified",
     accent: "#ff713e",
   },
+  {
+    key: "display-6",
+    displayId: 6,
+    title: "Display 6 · Elements Build",
+    appName: "Elements Remote Runner",
+    packageName: "dev.kvnloo.elements",
+    taskSummary: "Running vite build + vitest on feat/taku-ripple-orbitals via Tailscale",
+    statusLine: "102/102 green · 0 errors",
+    accent: "#7c3aed",
+  },
+  {
+    key: "display-7",
+    displayId: 7,
+    title: "Display 7 · Warp TV Ad-Mute",
+    appName: "z0live TV + Warp",
+    packageName: "dev.kvnloo.z0live.tv",
+    taskSummary: "85\" Tizen TV board synced · commercial break auto-muted via Denon AVR",
+    statusLine: "Tailnet sync · 60 fps",
+    accent: "#0f766e",
+  },
 ];
 
 export const MIRROR_SLOT_BY_KEY: Record<string, MirrorSlotSpec> = Object.fromEntries(

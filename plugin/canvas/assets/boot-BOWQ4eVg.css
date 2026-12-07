@@ -1530,9 +1530,26 @@
   flex: none;
   padding: 10px 12px;
 }
+.lk-root[data-lk-theme="taku"] .lk-pill[data-state="thinking"],
+.lk-root[data-lk-theme="taku"] .lk-pill[data-state="retrying"] {
+  color: #b83d14;
+  border-color: rgba(184, 61, 20, 0.44);
+  background: rgba(255, 113, 62, 0.14);
+  font-weight: 600;
+}
 .lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-card,
 .lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-x {
   padding: 6px 10px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-ask {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-ask .lk-cb-val {
+  flex: 1 1 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
 .lk-root[data-lk-theme="taku"].lk-panel[data-lk-layout="phone"] .lk-cb-claim {
   font-size: 14px;

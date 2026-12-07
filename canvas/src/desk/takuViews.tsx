@@ -322,6 +322,30 @@ function MirrorOfflineFrame({ slot }: { slot: MirrorSlotSpec }) {
           </>
         )}
 
+        {slot.key === "display-6" && (
+          <>
+            <div className="tk-android-bubble is-ok">
+              <b>Elements BYO Build · Virtual Display 6</b>
+              <div className="tk-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                tsc -b ✓ · vitest 102/102 ✓ · vite build ✓
+              </div>
+            </div>
+            <div className="tk-android-bubble">{slot.taskSummary}</div>
+          </>
+        )}
+
+        {slot.key === "display-7" && (
+          <>
+            <div className="tk-android-bubble" style={{ borderColor: "rgba(15,118,110,0.3)", background: "rgba(15,118,110,0.06)" }}>
+              <b>85&quot; Samsung Tizen TV · Radial Atlas</b>
+              <div className="tk-mono" style={{ fontSize: 11, marginTop: 4 }}>
+                Warp classifier: ad-break → Denon AVR muted · board pinned
+              </div>
+            </div>
+            <div className="tk-android-bubble">{slot.taskSummary}</div>
+          </>
+        )}
+
         <div className="tk-android-foot">
           <span>{slot.statusLine}</span>
           <span>/v1/mirror/{slot.key}/stream</span>

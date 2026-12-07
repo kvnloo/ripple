@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CFgleEF2.js","assets/protocol-CxI9IX4R.js","assets/index-P3eenoRy.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BR5hDlpi.js","assets/protocol-CxI9IX4R.js","assets/index-C4q0JyzH.js","assets/index-BR4qiAL9.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, t as __vitePreload } from "./index-P3eenoRy.js";
+import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, t as __vitePreload } from "./index-C4q0JyzH.js";
 // node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
@@ -1710,6 +1710,24 @@ function taku() {
 			props: {
 				takuView: "mirror",
 				slotKey: "display-5"
+			}
+		}),
+		open({
+			id: "taku-mirror-6",
+			kind: "note",
+			title: "Display 6 · Elements Build",
+			props: {
+				takuView: "mirror",
+				slotKey: "display-6"
+			}
+		}),
+		open({
+			id: "taku-mirror-7",
+			kind: "note",
+			title: "Display 7 · Warp TV Ad-Mute",
+			props: {
+				takuView: "mirror",
+				slotKey: "display-7"
 			}
 		}),
 		{
@@ -17485,6 +17503,26 @@ var MIRROR_SLOTS = [
 		taskSummary: "Verifying 390×844 mobile feed safe-area inset & 0px horizontal overflow",
 		statusLine: "Receipt #uia2-89 verified",
 		accent: "#ff713e"
+	},
+	{
+		key: "display-6",
+		displayId: 6,
+		title: "Display 6 · Elements Build",
+		appName: "Elements Remote Runner",
+		packageName: "dev.kvnloo.elements",
+		taskSummary: "Running vite build + vitest on feat/taku-ripple-orbitals via Tailscale",
+		statusLine: "102/102 green · 0 errors",
+		accent: "#7c3aed"
+	},
+	{
+		key: "display-7",
+		displayId: 7,
+		title: "Display 7 · Warp TV Ad-Mute",
+		appName: "z0live TV + Warp",
+		packageName: "dev.kvnloo.z0live.tv",
+		taskSummary: "85\" Tizen TV board synced · commercial break auto-muted via Denon AVR",
+		statusLine: "Tailnet sync · 60 fps",
+		accent: "#0f766e"
 	}
 ];
 var MIRROR_SLOT_BY_KEY = Object.fromEntries(MIRROR_SLOTS.map((s) => [s.key, s]));
@@ -18000,6 +18038,38 @@ function MirrorOfflineFrame({ slot }) {
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "tk-android-bubble is-ok",
+					children: slot.taskSummary
+				})] }),
+				slot.key === "display-6" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "tk-android-bubble is-ok",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "Elements BYO Build · Virtual Display 6" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "tk-mono",
+						style: {
+							fontSize: 11,
+							marginTop: 4
+						},
+						children: "tsc -b ✓ · vitest 102/102 ✓ · vite build ✓"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "tk-android-bubble",
+					children: slot.taskSummary
+				})] }),
+				slot.key === "display-7" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "tk-android-bubble",
+					style: {
+						borderColor: "rgba(15,118,110,0.3)",
+						background: "rgba(15,118,110,0.06)"
+					},
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "85\" Samsung Tizen TV · Radial Atlas" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "tk-mono",
+						style: {
+							fontSize: 11,
+							marginTop: 4
+						},
+						children: "Warp classifier: ad-break → Denon AVR muted · board pinned"
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "tk-android-bubble",
 					children: slot.taskSummary
 				})] }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -19053,7 +19123,7 @@ function TakuWindowBody({ view, slotKey, compact = false }) {
 	}
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CFgleEF2.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BR5hDlpi.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and

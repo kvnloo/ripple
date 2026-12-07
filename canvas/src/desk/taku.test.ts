@@ -21,7 +21,7 @@ import { ELEMENT_FAMILIES, renderElementsTable } from "./vendor/orbitals/element
 import { renderLanesPanel } from "./vendor/orbitals/orbitals.js";
 
 describe("Ripple × Taku seed board", () => {
-  it("registers taku in SEEDS with 5 workspaces, 10 windows, and round-trips cleanly", () => {
+  it("registers taku in SEEDS with 5 workspaces, 12 windows, and round-trips cleanly", () => {
     expect(SEEDS.taku).toBeTypeOf("function");
     const board = taku();
     expect(board.id).toBe("taku");
@@ -48,6 +48,8 @@ describe("Ripple × Taku seed board", () => {
       "mirror",
       "mirror",
       "mirror",
+      "mirror",
+      "mirror",
       "elements",
       "aodl",
       "ink",
@@ -57,13 +59,13 @@ describe("Ripple × Taku seed board", () => {
     const rt = restore(serialize(board));
     expect(rt.id).toBe("taku");
     expect(rt.workspaces.length).toBe(5);
-    expect(Object.keys(rt.windows).length).toBe(10);
+    expect(Object.keys(rt.windows).length).toBe(12);
   });
 });
 
 describe("takuMirror z0live-bridge contract & Display-0 guard", () => {
-  it("defines 4 virtual monitor slots strictly on displayId > 0", () => {
-    expect(MIRROR_SLOTS).toHaveLength(4);
+  it("defines 6 virtual monitor slots strictly on displayId > 0", () => {
+    expect(MIRROR_SLOTS).toHaveLength(6);
     for (const slot of MIRROR_SLOTS) {
       expect(slot.displayId).toBeGreaterThan(0);
     }

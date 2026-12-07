@@ -123,6 +123,8 @@ export function taku(): Board {
     open({ id: "taku-mirror-3", kind: "note", title: "Display 3 · PR #89 CI", props: { takuView: "mirror", slotKey: "display-3" } }),
     open({ id: "taku-mirror-4", kind: "note", title: "Display 4 · Flight + Calendar", props: { takuView: "mirror", slotKey: "display-4" } }),
     open({ id: "taku-mirror-5", kind: "note", title: "Display 5 · UIAutomator2 Action", props: { takuView: "mirror", slotKey: "display-5" } }),
+    open({ id: "taku-mirror-6", kind: "note", title: "Display 6 · Elements Build", props: { takuView: "mirror", slotKey: "display-6" } }),
+    open({ id: "taku-mirror-7", kind: "note", title: "Display 7 · Warp TV Ad-Mute", props: { takuView: "mirror", slotKey: "display-7" } }),
 
     { t: "newWorkspace", id: "ws-elements", name: "Elements Brain & AODL", kind: "research", layout: "master-stack" },
     open({ id: "taku-elements", kind: "note", title: "Elements Brain · TypeSafe Jev & BYO", props: { takuView: "elements" } }),

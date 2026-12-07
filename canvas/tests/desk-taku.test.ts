@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { restore, serialize } from "@kvnloo/canvas-wm";
-import { SEEDS, taku } from "./seeds";
+import { SEEDS, taku } from "../src/desk/seeds";
 import {
   describeOrbitalsAt,
   TAKU_ORBITALS_LANES,
@@ -8,7 +8,7 @@ import {
   TAKU_ORBITALS_THEME,
   takuOrbitalsScenario,
   takuThemeForOrb,
-} from "./takuOrbitals";
+} from "../src/desk/takuOrbitals";
 import {
   fetchMirrorSlot,
   MIRROR_SLOTS,
@@ -16,9 +16,9 @@ import {
   mirrorStreamUrl,
   resolveMirrorBase,
   validateMirrorStatus,
-} from "./takuMirror";
-import { ELEMENT_FAMILIES, renderElementsTable } from "./vendor/orbitals/elements.js";
-import { renderLanesPanel } from "./vendor/orbitals/orbitals.js";
+} from "../src/desk/takuMirror";
+import { ELEMENT_FAMILIES, renderElementsTable } from "../src/desk/vendor/orbitals/elements.js";
+import { renderLanesPanel } from "../src/desk/vendor/orbitals/orbitals.js";
 
 describe("Ripple × Taku seed board", () => {
   it("registers taku in SEEDS with 5 workspaces, 12 windows, and round-trips cleanly", () => {

@@ -114,3 +114,44 @@
   --dk-focus-glow: 0 0 0 1px var(--dk-accent), 0 0 20px rgba(98, 230, 181, .22);
   --dk-rise: 6px;
 }
+
+/* ---- Taku Pearl: bright pearl-sky glass from Taku OS feedTokens.ts ---- */
+.dk[data-theme="taku"] {
+  color-scheme: light;
+  --dk-bg: #ebeef3;
+  --dk-bg-dot: rgba(27, 27, 27, .09);
+  --dk-surface: rgba(255, 255, 255, .86);
+  --dk-surface-solid: #ffffff;
+  --dk-surface-2: rgba(0, 0, 0, .04);
+  --dk-surface-3: rgba(0, 0, 0, .08);
+  --dk-win: rgba(255, 255, 255, .92);
+  --dk-hairline: rgba(0, 0, 0, .09);
+  --dk-hairline-strong: rgba(0, 0, 0, .18);
+  --dk-ink: rgba(0, 0, 0, .92);
+  --dk-ink-2: rgba(0, 0, 0, .70);
+  --dk-ink-3: rgba(0, 0, 0, .50);
+  --dk-accent: #ff713e;
+  --dk-accent-hi: #ff865a;
+  --dk-on-accent: #ffffff;
+  --dk-accent-wash: rgba(255, 113, 62, .12);
+  --dk-ok: #1c7d42;
+  --dk-warn: #c26a06;
+  --dk-err: #dc2626;
+  --dk-font-display: "Hanken Grotesk", system-ui, sans-serif;
+  --dk-display-w: 600;
+  --dk-display-track: -.02em;
+  --dk-label-font: var(--dk-font-body);
+  --dk-label-case: none;
+  --dk-label-track: -.005em;
+  --dk-r1: 10px;
+  --dk-r2: 16px;
+  --dk-r3: 24px;
+  --dk-win-r: 20px;
+  --dk-glass: blur(18px) saturate(1.35);
+  --dk-rim: inset 0 1px 0 rgba(255, 255, 255, .95);
+  --dk-e1: 0 1px 2px rgba(15, 23, 42, .06);
+  --dk-e2: 0 10px 28px rgba(15, 23, 42, .08), var(--dk-rim);
+  --dk-e3: 0 22px 54px rgba(15, 23, 42, .13), var(--dk-rim);
+  --dk-focus-glow: 0 0 0 1.5px #ff713e, 0 16px 38px rgba(255, 113, 62, .18);
+  --dk-rise: 12px;
+}

@@ -19,10 +19,11 @@ export async function mountDesk(root: HTMLElement) {
   const board = await openBoard(store, q.get("board") ?? "pretotypes");
   if (isHqBoard(board) && q.get("view") !== "windows") {
     const { AttentionStage } = await import("./attention/Stage");
-    createRoot(root).render(<AttentionStage boardId={board.id} boardName={board.name} theme={pickTheme()} />);
+    const theme = pickTheme(board.id);
+    createRoot(root).render(<AttentionStage boardId={board.id} boardName={board.name} theme={theme === "taku" ? "a" : theme} />);
     return;
   }
-  createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} />);
+  createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} film={q.has("film")} />);
 }
 
 /** An HQ board is one whose windows render live HQ views; those open on the attention stage (`?view=windows` = tiled desk). */

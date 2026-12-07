@@ -13,6 +13,9 @@ import { DemoDock, WinTelemetry } from "./ui/dock";
 import { boardHref, HqProvider } from "./hq";
 import { useVoiceBridge } from "./voiceBridge";
 import { VoiceRibbon } from "./VoiceRibbon";
+import { takuOrbitalsBus, type OrbFamily } from "./takuOrbitals";
+import { takuInkBus, TakuProvider } from "./takuViews";
+import { TakuWidget } from "./takuWidget";
 import { Button, IconButton, Kbd, Menu, Segmented, Sheet, StatusPill } from "./ui/kit";
 import "./desk.css";
 
@@ -22,18 +25,34 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isView = (c: Command) => c.t === "view" || c.t === "camera";
 
-export type Theme = "a" | "b" | "c";
+export type Theme = "a" | "b" | "c" | "taku";
 export const THEMES: { id: Theme; name: string; note: string }[] = [
   { id: "a", name: "Night Atlas", note: "warm black, gold light" },
   { id: "b", name: "Paper Studio", note: "cream paper, ink blue" },
   { id: "c", name: "Console", note: "graphite, mint signal" },
+  { id: "taku", name: "Taku Pearl", note: "pearl glass, warm coral" },
 ];
-export const pickTheme = (): Theme => {
+const isTheme = (v: string | null): v is Theme => v === "a" || v === "b" || v === "c" || v === "taku";
+export const pickTheme = (boardId = ""): Theme => {
   const q = new URLSearchParams(location.search).get("theme");
-  if (q === "a" || q === "b" || q === "c") return q;
-  try { const s = localStorage.getItem("ripple.desk.theme"); if (s === "a" || s === "b" || s === "c") return s; } catch { /* private mode */ }
+  if (isTheme(q)) return q;
+  if (boardId === "taku") return "taku";
+  try { const s = localStorage.getItem("ripple.desk.theme"); if (isTheme(s)) return s; } catch { /* private mode */ }
   return "a";
 };
+
+export interface TakuFilmApi {
+  gotoWorkspace(wsIndex1Based: number): void;
+  setView(to: "workspace" | "overview" | "window"): void;
+  focusWindow(id: string): void;
+  setTheme(t: Theme): void;
+  setWidget(open: boolean): void;
+  setOrbFamily(family: OrbFamily): void;
+  seekOrbitals(sec: number | null): void;
+  setInkProgress(p01: number): void;
+  setCamera(x: number, y: number, zoom: number): void;
+  ready(): boolean;
+}
 
 export interface DeskApi {
   board(): Board;
@@ -45,7 +64,7 @@ export interface DeskApi {
 
 const PHONE_Q = "(max-width: 700px)";
 
-export function Desk({ initial, store, test }: { initial: Board; store: Store; test: boolean }) {
+export function Desk({ initial, store, test, film = false }: { initial: Board; store: Store; test: boolean; film?: boolean }) {
   const [board, setBoard] = useState(initial);
   const boardRef = useRef(initial);
   const cam = useRef<Camera>(initial.camera);
@@ -67,20 +86,24 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [help, setHelp] = useState(false);
   const [ready, setReady] = useState(0); // bumps when a pyramid descriptor arrives (the canvas repaints)
-  const [theme, setTheme] = useState<Theme>(pickTheme);
+  const [theme, setTheme] = useState<Theme>(() => pickTheme(initial.id));
+  const [widget, setWidget] = useState<boolean>(() => new URLSearchParams(location.search).get("widget") === "1");
   const [phone, setPhone] = useState(() => matchMedia(PHONE_Q).matches);
   const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const [hint, setHint] = useState<string | null>(null);
   const [boardList, setBoardList] = useState<{ id: string; name: string }[]>([]);
 
   const hasHq = useMemo(() => Object.values(board.windows).some((w) => typeof w.props?.hqView === "string"), [board.windows]);
+  const hasTaku = useMemo(() => Object.values(board.windows).some((w) => typeof w.props?.takuView === "string"), [board.windows]);
 
   useEffect(() => {
     let alive = true;
     store.list().then((xs) => {
       if (!alive) return;
       const seen = new Set(xs.map((x) => x.id));
-      const merged = seen.has("hq") ? xs : [{ id: "hq", name: "Kevin · Command HQ" }, ...xs];
+      let merged = xs;
+      if (!seen.has("hq")) merged = [{ id: "hq", name: "Kevin · Command HQ" }, ...merged];
+      if (!seen.has("taku")) merged = [{ id: "taku", name: "Taku × Ripple · Orbitals" }, ...merged];
       setBoardList(merged);
     }).catch(() => {});
     return () => { alive = false; };
@@ -337,10 +360,54 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   }, [dispatch]);
 
   useEffect(() => {
-    if (!test) return;
+    if (!test && !film) return;
     const api: DeskApi = { board: () => ({ ...boardRef.current, camera: cam.current }), camera: () => cam.current, dispatch, cache, stats: () => frames.current };
     (window as unknown as { __desk: DeskApi }).__desk = api;
-  }, [test, dispatch, cache]);
+
+    const takuFilm: TakuFilmApi = {
+      gotoWorkspace(wsIndex1Based: number) {
+        dispatchRef.current({ t: "goto", ws: wsIndex1Based }, true);
+        dispatchRef.current({ t: "view", to: matchMedia(PHONE_Q).matches ? "window" : "workspace" }, true);
+      },
+      setView(to: "workspace" | "overview" | "window") {
+        dispatchRef.current({ t: "view", to }, true);
+      },
+      focusWindow(id: string) {
+        const wsIdx = boardRef.current.workspaces.findIndex((w) => w.order.includes(id));
+        if (wsIdx >= 0 && boardRef.current.workspaces[wsIdx]!.id !== boardRef.current.active) {
+          dispatchRef.current({ t: "goto", ws: wsIdx + 1 }, true);
+        }
+        dispatchRef.current({ t: "focus", to: { id } }, true);
+        if (matchMedia(PHONE_Q).matches) dispatchRef.current({ t: "view", to: "window" }, true);
+      },
+      setTheme(t: Theme) {
+        if (isTheme(t)) setTheme(t);
+      },
+      setWidget(open: boolean) {
+        setWidget(Boolean(open));
+      },
+      setOrbFamily(family: OrbFamily) {
+        takuOrbitalsBus.setOrbFamily(family);
+      },
+      seekOrbitals(sec: number | null) {
+        takuOrbitalsBus.seek(sec);
+      },
+      setInkProgress(p01: number) {
+        takuInkBus.set(p01);
+      },
+      setCamera(x: number, y: number, zoom: number) {
+        tween.current = null;
+        const c: Camera = { x, y, zoom };
+        cam.current = c;
+        boardRef.current = { ...boardRef.current, camera: c };
+        dirty.current = true;
+      },
+      ready() {
+        return fitted.current && frames.current.frames > 0;
+      },
+    };
+    (window as unknown as { __takuFilm: TakuFilmApi }).__takuFilm = takuFilm;
+  }, [test, film, dispatch, cache]);
 
   // flush a pending save before the page goes away
   useEffect(() => {
@@ -351,13 +418,14 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
 
   // one-time hint: says what this is and what to do, then leaves on its own
   useEffect(() => {
+    if (test || film) return;
     let seen = false;
     try { seen = localStorage.getItem("ripple.desk.hinted") === "1"; } catch { /* private mode */ }
     if (seen) return;
     const t1 = window.setTimeout(() => setHint(phone ? "Swipe the bar below or tap ‹ › to move between games" : "Drag to pan · scroll to zoom · press ? for every shortcut"), 1400);
     const t2 = window.setTimeout(() => { setHint(null); try { localStorage.setItem("ripple.desk.hinted", "1"); } catch { /* private mode */ } }, 7000);
     return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
-  }, [phone]);
+  }, [phone, test, film]);
 
   const close = (id: string) => {
     setLeaving((s) => new Set(s).add(id));
@@ -380,11 +448,26 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   const themeName = THEMES.find((t) => t.id === theme)!.name;
 
   const focusWin = ws.focus ? board.windows[ws.focus] : Object.values(board.windows).find((w) => ws.order.includes(w.id));
-  const phoneHqView = phone && hasHq && typeof focusWin?.props?.hqView === "string" ? (focusWin.props.hqView as Parameters<typeof WindowBody>[0]["win"]["props"] extends infer _ ? string : never) : null;
+  const phoneHqView = phone && hasHq && typeof focusWin?.props?.hqView === "string" ? (focusWin.props.hqView as string) : null;
+  const phoneTakuView = phone && hasTaku && typeof focusWin?.props?.takuView === "string" ? (focusWin.props.takuView as string) : null;
+  const wsWindows = ws.order.map((id) => board.windows[id]).filter((w): w is Win => Boolean(w));
+
+  const expandCanvas = useCallback(() => {
+    setWidget(false);
+    dispatch({ t: "view", to: "overview" });
+  }, [dispatch]);
+  const summonOrbitals = useCallback(() => {
+    setWidget(false);
+    dispatch({ t: "goto", ws: 1 });
+    dispatch({ t: "focus", to: { id: "taku-orbitals" } });
+    dispatch({ t: "view", to: phone ? "window" : "workspace" });
+  }, [dispatch, phone]);
 
   return (
     <HqProvider active={hasHq} gotoWorkspace={gotoWsById}>
+    <TakuProvider expandCanvas={expandCanvas} summonOrbitals={summonOrbitals} gotoWorkspace={gotoWsById} openWidget={() => setWidget(true)}>
     <div className="dk" ref={host} data-testid="desk" data-board={board.id} data-theme={theme} data-phone={phone ? "1" : "0"}>
+      {widget && hasTaku && <TakuWidget onExpand={() => setWidget(false)} />}
       <canvas className="dk-tiles" ref={canvas} data-testid="desk-tiles" />
       {phoneHqView && focusWin ? (
         <main className="hq-phone-stage" data-chrome data-scroll>
@@ -397,6 +480,35 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
           </div>
           <div className="hq-phone-body">
             <WindowBody win={focusWin} bus={bus} />
+          </div>
+        </main>
+      ) : phoneTakuView && focusWin ? (
+        <main className="hq-phone-stage is-taku-mobile" data-chrome data-scroll data-testid="taku-phone-stage">
+          <div className="hq-phone-tabs" role="tablist" aria-label="Taku workspaces">
+            {board.workspaces.map((w, i) => (
+              <button key={w.id} type="button" role="tab" aria-selected={w.id === board.active} className={`hq-chip${w.id === board.active ? " is-on" : ""}`} onClick={() => gotoWs(i)}>
+                {w.name}
+              </button>
+            ))}
+          </div>
+          {wsWindows.length > 1 && (
+            <div className="tk-phone-win-bar" role="tablist" aria-label="Workspace windows">
+              {wsWindows.map((w) => (
+                <button
+                  key={w.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={w.id === focusWin.id}
+                  className={`tk-pill-btn${w.id === focusWin.id ? " is-on" : ""}`}
+                  onClick={() => focusOn(w.id)}
+                >
+                  {w.title.split(" · ")[0]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="hq-phone-body">
+            <WindowBody win={focusWin} bus={bus} compact />
           </div>
         </main>
       ) : (
@@ -428,18 +540,23 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
         )}
         <div className="dk-top-r">
           {!phone && boardList.length > 1 && (
-            <Menu label="Boards" align="end" width={140} head="Switch board" trigger="Boards" items={boardList.map((b) => ({ id: b.id, label: b.name, hint: b.id, active: b.id === board.id }))} onPick={switchBoard} />
+            <Menu label="Boards" align="end" width={hasTaku ? 94 : 140} head="Switch board" trigger="Boards" items={boardList.map((b) => ({ id: b.id, label: b.name, hint: b.id, active: b.id === board.id }))} onPick={switchBoard} />
+          )}
+          {!phone && hasTaku && (
+            <Button data-testid="toggle-widget" title="Standalone Taku Home Widget" onClick={() => setWidget((v) => !v)}>
+              {widget ? "Canvas" : "Widget"}
+            </Button>
           )}
           {!phone && (
             <>
-              <Menu label="Layout" align="end" width={150} head="Tiling layout" trigger={<>Layout · {ws.layout}</>} items={LAYOUTS.map((l) => ({ id: l, label: l, active: l === ws.layout }))} onPick={(l) => dispatch({ t: "layout", to: l as (typeof LAYOUTS)[number] })} />
+              <Menu label="Layout" align="end" width={hasTaku ? 116 : 150} head="Tiling layout" trigger={hasTaku ? ws.layout : <>Layout · {ws.layout}</>} items={LAYOUTS.map((l) => ({ id: l, label: l, active: l === ws.layout }))} onPick={(l) => dispatch({ t: "layout", to: l as (typeof LAYOUTS)[number] })} />
               <Button data-testid="overview" title="Alt+O" onClick={() => dispatch({ t: "view", to: "overview" })}>Overview</Button>
-              <Button title="Alt+F" onClick={() => dispatch({ t: "view", to: "window" })}>Fit window</Button>
+              <Button title="Alt+F" onClick={() => dispatch({ t: "view", to: "window" })}>{hasTaku ? "Fit" : "Fit window"}</Button>
             </>
           )}
           <StatusPill state={saveState} testid="save" />
           {!phone && (
-            <Menu label="Look" align="end" width={136} head="Look" trigger={themeName} items={THEMES.map((t) => ({ id: t.id, label: t.name, hint: t.id.toUpperCase(), active: t.id === theme }))} onPick={(t) => setTheme(t as Theme)} />
+            <Menu label="Look" align="end" width={hasTaku ? 116 : 136} head="Look" trigger={themeName} items={THEMES.map((t) => ({ id: t.id, label: t.name, hint: t.id.toUpperCase(), active: t.id === theme }))} onPick={(t) => setTheme(t as Theme)} />
           )}
           {!phone && <IconButton label="Shortcuts" onClick={() => setHelp(true)}>?</IconButton>}
           {phone && (
@@ -447,13 +564,15 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
               ...(board.workspaces.length > 1 ? board.workspaces.map((w, i) => ({ id: `ws${i}`, label: `Go to ${w.name}`, hint: w.kind, active: w.id === board.active })) : []),
               ...(boardList.length > 1 ? boardList.filter((b) => b.id !== board.id).slice(0, 6).map((b) => ({ id: `bd:${b.id}`, label: `Board · ${b.name}`, hint: b.id })) : []),
               { id: "fit", label: "Fit this window" }, { id: "overview", label: "See everything" }, { id: "layout", label: "Next layout", hint: ws.layout },
-              { id: "look", label: `Look · ${themeName}`, hint: "A B C" }, { id: "help", label: "Help" },
+              ...(hasTaku ? [{ id: "widget", label: "Home Widget Mode" }] : []),
+              { id: "look", label: `Look · ${themeName}`, hint: "A B C T" }, { id: "help", label: "Help" },
             ]} onPick={(id) => {
               if (id.startsWith("ws")) gotoWs(Number(id.slice(2)));
               else if (id.startsWith("bd:")) switchBoard(id.slice(3));
               else if (id === "fit") dispatch({ t: "view", to: "window" });
               else if (id === "overview") dispatch({ t: "view", to: "overview" });
               else if (id === "layout") dispatch({ t: "layout", to: "next" });
+              else if (id === "widget") setWidget(true);
               else if (id === "look") setTheme(THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length]!.id);
               else setHelp(true);
             }} />
@@ -462,9 +581,9 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
       </header>
 
       <div className="dk-bottom" ref={botEl}>
-        {hint && <div className="dk-hint" role="status" data-chrome>{hint}</div>}
+        {hint && !phoneTakuView && <div className="dk-hint" role="status" data-chrome>{hint}</div>}
         <VoiceRibbon s={voice} />
-        {phone && pager.length > 1 && (
+        {phone && !phoneTakuView && pager.length > 1 && (
           <nav className="dk-pager" data-chrome aria-label="Windows" {...swipe}>
             <IconButton label="Previous window" onClick={() => step(-1)}>‹</IconButton>
             <div className="dk-pager-mid">
@@ -481,6 +600,7 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
         <HelpBody phone={phone} />
       </Sheet>
     </div>
+    </TakuProvider>
     </HqProvider>
   );
 }

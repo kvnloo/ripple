@@ -23,6 +23,8 @@ export function WindowBody({ win, src, bus, compact }: { win: Win; src?: string;
       return <div className="dk-dzi" data-testid={`dzi-${win.id}`} />;
     case "video":
       // preload=metadata + poster: an off-screen 8K video costs one tiny request, not a decode
+      // props.lesson: a watched film, not ambient media: sound, controls, no loop, never autoplayed by the frame loop
+      if (p.lesson) return <video data-win={win.id} data-want="0" data-testid={`video-${win.id}`} src={src} poster={typeof p.poster === "string" ? withT(p.poster) : undefined} controls playsInline preload="metadata" disablePictureInPicture />;
       return <video data-win={win.id} data-testid={`video-${win.id}`} src={src} poster={typeof p.poster === "string" ? withT(p.poster) : undefined} muted loop playsInline preload="metadata" disablePictureInPicture />;
     case "image":
       return <img src={src} alt={win.title} loading="lazy" decoding="async" draggable={false} />;

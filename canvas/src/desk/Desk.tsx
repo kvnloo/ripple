@@ -6,16 +6,31 @@ import {
 import { withT } from "@ripple/web/auth";
 import { loadPyramid, paint, TileCache } from "./tiles";
 import type { Pyramid } from "./pyramid";
-import type { Store } from "./store";
+import { restoredIds, type Store } from "./store";
 import { WindowBody } from "./windows";
-import { DemoBus, DemoStrip } from "./demo";
+import { DemoBus, useDemo } from "./demo";
+import { DemoDock, WinTelemetry } from "./ui/dock";
+import { Button, IconButton, Kbd, Menu, Segmented, Sheet, StatusPill } from "./ui/kit";
 import "./desk.css";
 
 /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
-const TWEEN_MS = 380;
-const ease = (t: number) => 1 - (1 - t) ** 3;
+const TWEEN_MS = 800;
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2); // cubic in-out: the desk is driving
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isView = (c: Command) => c.t === "view" || c.t === "camera";
+
+export type Theme = "a" | "b" | "c";
+export const THEMES: { id: Theme; name: string; note: string }[] = [
+  { id: "a", name: "Night Atlas", note: "warm black, gold light" },
+  { id: "b", name: "Paper Studio", note: "cream paper, ink blue" },
+  { id: "c", name: "Console", note: "graphite, mint signal" },
+];
+const pickTheme = (): Theme => {
+  const q = new URLSearchParams(location.search).get("theme");
+  if (q === "a" || q === "b" || q === "c") return q;
+  try { const s = localStorage.getItem("ripple.desk.theme"); if (s === "a" || s === "b" || s === "c") return s; } catch { /* private mode */ }
+  return "a";
+};
 
 export interface DeskApi {
   board(): Board;
@@ -25,6 +40,8 @@ export interface DeskApi {
   stats(): { drawn: number; missing: number; frames: number };
 }
 
+const PHONE_Q = "(max-width: 700px)";
+
 export function Desk({ initial, store, test }: { initial: Board; store: Store; test: boolean }) {
   const [board, setBoard] = useState(initial);
   const boardRef = useRef(initial);
@@ -32,7 +49,10 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   const host = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const topEl = useRef<HTMLElement>(null);
+  const botEl = useRef<HTMLDivElement>(null);
   const vp = useRef({ w: 1440, h: 900 });
+  const inset = useRef({ top: 0, bottom: 0 });
   const dirty = useRef(true);
   const tween = useRef<{ from: Camera; to: Camera; t0: number } | null>(null);
   const pyramids = useRef(new Map<string, Pyramid | "loading" | "error">());
@@ -40,15 +60,30 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   const frames = useRef({ drawn: 0, missing: 0, frames: 0 });
   const km = useMemo(() => keymap(), []);
   const saveTimer = useRef(0);
+  const fitted = useRef(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
   const [help, setHelp] = useState(false);
   const [ready, setReady] = useState(0); // bumps when a pyramid descriptor arrives (the canvas repaints)
+  const [theme, setTheme] = useState<Theme>(pickTheme);
+  const [phone, setPhone] = useState(() => matchMedia(PHONE_Q).matches);
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
+  const [hint, setHint] = useState<string | null>(null);
 
   const bus = useMemo(() => new DemoBus(), []);
   const placements = useMemo(() => resolve(board), [board]);
   const ws = activeWorkspace(board);
-  // the windows of the active workspace that speak ripple.demo/v1: the Demo Control Strip drives exactly these
+  // the windows of the active workspace that speak ripple.demo/v1: the dock drives exactly these
   const demoIds = useMemo(() => ws.order.filter((id) => board.windows[id]?.props?.demo), [ws, board.windows]);
+  const { states } = useDemo(bus);
+  const wsPlacements = placements.find((p) => p.ws.id === board.active)?.placements ?? [];
+  const pager = wsPlacements.filter((p) => p.visible && !p.titlebarOnly).map((p) => p.id);
+
+  useEffect(() => { try { localStorage.setItem("ripple.desk.theme", theme); } catch { /* private mode */ } }, [theme]);
+  useEffect(() => {
+    const m = matchMedia(PHONE_Q), on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
 
   const persist = useCallback(() => {
     setSaveState("saving");
@@ -58,12 +93,17 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     }, 400);
   }, [store]);
 
-  const dispatch = useCallback((c: Command) => {
+  /** Every view command fits into the space between the header and the dock, not under them. */
+  const dispatch = useCallback((c: Command, instant = false) => {
     const cur = { ...boardRef.current, camera: cam.current };
-    const next = reduce(cur, c, { viewport: vp.current });
-    if (isView(c) && !reduced()) {
+    const i = inset.current, v = vp.current;
+    const view = c.t === "view";
+    let next = reduce(cur, c, { viewport: view ? { w: v.w, h: Math.max(160, v.h - i.top - i.bottom) } : v });
+    if (view) next = { ...next, camera: { ...next.camera, y: next.camera.y - i.top / next.camera.zoom } };
+    if (isView(c) && !reduced() && !instant) {
       tween.current = { from: cam.current, to: next.camera, t0: performance.now() };
     } else {
+      tween.current = null;
       cam.current = next.camera;
     }
     const keep = tween.current ? { ...next, camera: cam.current } : next;
@@ -72,6 +112,22 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     dirty.current = true;
     persist();
   }, [persist]);
+  const dispatchRef = useRef(dispatch);
+  dispatchRef.current = dispatch;
+
+  /** First paint: if the saved camera leaves the active workspace tiny (or off screen), fit it. Phones fit the focused window. */
+  const autofit = useCallback(() => {
+    const b = boardRef.current, c = cam.current, v = vp.current;
+    const w = activeWorkspace(b);
+    const f = w.frame, z = c.zoom;
+    const sx = (f.x - c.x) * z, sy = (f.y - c.y) * z;
+    const iw = Math.max(0, Math.min(sx + f.w * z, v.w) - Math.max(sx, 0)), ih = Math.max(0, Math.min(sy + f.h * z, v.h) - Math.max(sy, 0));
+    const used = (iw * ih) / (v.w * v.h);
+    const phoneNow = matchMedia(PHONE_Q).matches;
+    // a restored board keeps its saved camera exactly, unless that camera shows (almost) nothing of the workspace: then it is lost, so fit
+    if (restoredIds.has(b.id) && used >= 0.05) return;
+    if (used < 0.35 || phoneNow) dispatchRef.current({ t: "view", to: matchMedia(PHONE_Q).matches && w.focus ? "window" : "workspace" }, true);
+  }, []);
 
   // descriptors: tiny, so every dzi window's is loaded up front; tiles are not
   useEffect(() => {
@@ -90,12 +146,18 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
   useEffect(() => {
     cache.onTile = () => { dirty.current = true; };
     const el = host.current!;
-    const ro = new ResizeObserver(() => {
+    const measure = () => {
       const r = el.getBoundingClientRect();
       vp.current = { w: r.width, h: r.height };
+      const t = topEl.current?.getBoundingClientRect(), b = botEl.current?.getBoundingClientRect();
+      inset.current = { top: t ? Math.max(0, t.bottom - r.top) + 8 : 0, bottom: b && b.height ? Math.max(0, r.bottom - b.top) + 8 : 16 };
       dirty.current = true;
-    });
+      if (!fitted.current && r.width > 0 && t) { fitted.current = true; autofit(); }
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
+    if (topEl.current) ro.observe(topEl.current);
+    if (botEl.current) ro.observe(botEl.current);
     let raf = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -111,7 +173,14 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
       if (!dirty.current) return;
       dirty.current = false;
       const c = cam.current, v = vp.current, dpr = Math.min(2, window.devicePixelRatio || 1);
-      world.current!.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
+      const wd = world.current!;
+      wd.style.transform = `scale(${c.zoom}) translate(${-c.x}px, ${-c.y}px)`;
+      // chrome keeps a readable size at any zoom: below 1x the bar/labels are scaled up by 1/zoom (bounded)
+      wd.style.setProperty("--inv", String(Math.min(8, Math.max(1, 1 / c.zoom))));
+      // the dot grid travels with the camera: it is what makes pan and zoom feel like a place
+      let s = 40 * c.zoom; while (s < 18) s *= 4;
+      el.style.backgroundSize = `${s}px ${s}px`;
+      el.style.backgroundPosition = `${((-c.x * c.zoom) % s + s) % s}px ${((-c.y * c.zoom) % s + s) % s}px`;
       const cv = canvas.current!;
       if (cv.width !== Math.round(v.w * dpr) || cv.height !== Math.round(v.h * dpr)) { cv.width = Math.round(v.w * dpr); cv.height = Math.round(v.h * dpr); }
       const ctx = cv.getContext("2d")!;
@@ -139,18 +208,27 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
         else if (!show && !vid.paused) vid.pause();
       }
     };
+    measure();
     raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [cache, persist]);
+  }, [cache, persist, autofit]);
 
   // repaint when the layout changes
   useEffect(() => { dirty.current = true; }, [board, ready]);
+
+  // phones: after a layout change the focused window is what the screen shows
+  const focusOn = (id: string) => { dispatch({ t: "focus", to: { id } }); if (phone) dispatch({ t: "view", to: "window" }); };
+  const step = (by: 1 | -1) => {
+    if (pager.length < 2) return;
+    const i = Math.max(0, pager.indexOf(ws.focus ?? pager[0]!));
+    focusOn(pager[(i + by + pager.length) % pager.length]!);
+  };
 
   // keyboard
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input,textarea,[contenteditable]")) return;
-      if (e.key === "?" ) { setHelp((h) => !h); return; }
+      if (e.key === "?") { setHelp((h) => !h); return; }
       const c = bind(km, { code: e.code, alt: e.altKey, ctrl: e.ctrlKey, shift: e.shiftKey, meta: e.metaKey });
       if (!c) return;
       e.preventDefault();
@@ -247,61 +325,167 @@ export function Desk({ initial, store, test }: { initial: Board; store: Store; t
     return () => window.removeEventListener("pagehide", flush);
   }, [store]);
 
+  // one-time hint: says what this is and what to do, then leaves on its own
+  useEffect(() => {
+    let seen = false;
+    try { seen = localStorage.getItem("ripple.desk.hinted") === "1"; } catch { /* private mode */ }
+    if (seen) return;
+    const t1 = window.setTimeout(() => setHint(phone ? "Swipe the bar below or tap ‹ › to move between games" : "Drag to pan · scroll to zoom · press ? for every shortcut"), 1400);
+    const t2 = window.setTimeout(() => { setHint(null); try { localStorage.setItem("ripple.desk.hinted", "1"); } catch { /* private mode */ } }, 7000);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
+  }, [phone]);
+
+  const close = (id: string) => {
+    setLeaving((s) => new Set(s).add(id));
+    window.setTimeout(() => {
+      dispatch({ t: "close", id });
+      setLeaving((s) => { const n = new Set(s); n.delete(id); return n; });
+    }, reduced() ? 0 : 240);
+  };
+
+  const gotoWs = (i: number) => { dispatch({ t: "goto", ws: i + 1 }); dispatch({ t: "view", to: phone ? "window" : "workspace" }); };
+  const nWin = Object.keys(board.windows).length;
+  const idx = Math.max(0, pager.indexOf(ws.focus ?? ""));
+  const swipe = useSwipe((d) => step(d));
+  const focusTitle = ws.focus ? board.windows[ws.focus]?.title ?? "" : "";
+  const themeName = THEMES.find((t) => t.id === theme)!.name;
+
   return (
-    <div className="dk" ref={host} data-testid="desk" data-board={board.id}>
+    <div className="dk" ref={host} data-testid="desk" data-board={board.id} data-theme={theme} data-phone={phone ? "1" : "0"}>
       <canvas className="dk-tiles" ref={canvas} data-testid="desk-tiles" />
       <div className="dk-world" ref={world}>
         {placements.map(({ ws: w, placements: ps }) => (
           <section key={w.id} className={`dk-ws${w.id === board.active ? " is-active" : ""}`} data-ws={w.id} data-kind={w.kind}
             style={{ left: w.frame.x, top: w.frame.y, width: w.frame.w, height: w.frame.h }}>
-            <header className="dk-ws-title"><b>{w.name}</b> <i>{w.kind}</i> <span>{w.layout}</span></header>
-            {ps.map((p) => <WindowView key={p.id} bus={bus} p={p} win={board.windows[p.id]!} focused={w.id === board.active && w.focus === p.id} offset={w.frame} onClose={() => dispatch({ t: "close", id: p.id })} onFocus={() => dispatch({ t: "focus", to: { id: p.id } })} />)}
+            <header className="dk-ws-title"><b>{w.name}</b><i>{w.kind}</i><span>{w.layout}</span></header>
+            {ps.map((p, n) => (
+              <WindowView key={p.id} bus={bus} p={p} n={n} win={board.windows[p.id]!} telemetry={states.get(p.id)} leaving={leaving.has(p.id)}
+                focused={w.id === board.active && w.focus === p.id} offset={w.frame} onClose={() => close(p.id)} onFocus={() => dispatch({ t: "focus", to: { id: p.id } })} />
+            ))}
           </section>
         ))}
       </div>
-      <nav className="dk-bar" data-chrome>
-        <span className="dk-board" title={board.id}>{board.name}</span>
-        <span className="dk-tabs">
-          {board.workspaces.map((w, i) => (
-            <button key={w.id} className={w.id === board.active ? "on" : ""} data-testid={`ws-${w.id}`} onClick={() => { dispatch({ t: "goto", ws: i + 1 }); dispatch({ t: "view", to: "workspace" }); }}>{w.name}</button>
-          ))}
-        </span>
-        <span className="dk-tools">
-          <select aria-label="layout" value={ws.layout} onChange={(e) => dispatch({ t: "layout", to: e.target.value as (typeof LAYOUTS)[number] })}>{LAYOUTS.map((l) => <option key={l}>{l}</option>)}</select>
-          <button onClick={() => dispatch({ t: "view", to: "overview" })} data-testid="overview" title="Alt+O">overview</button>
-          <button onClick={() => dispatch({ t: "view", to: "window" })} title="Alt+F">fit window</button>
-          <button onClick={() => setHelp((h) => !h)} aria-label="keys">?</button>
-          <em data-testid="save" data-state={saveState}>{saveState}</em>
-        </span>
-      </nav>
-      {demoIds.length > 0 && <DemoStrip bus={bus} ids={demoIds} titles={Object.fromEntries(demoIds.map((i) => [i, board.windows[i]!.title.replace(/^Pretotype \d: /, "")]))} />}
-      {help && <aside className="dk-help" data-chrome><pre>{HELP}</pre></aside>}
+
+      <header className="dk-top" ref={topEl} data-chrome>
+        <div className="dk-brand">
+          <i className="dk-orb" aria-hidden />
+          <div className="dk-brand-t">
+            <h1 title={board.id}>{board.name}</h1>
+            <p>{nWin} windows · {board.workspaces.length} workspaces · live, nothing is a recording</p>
+          </div>
+        </div>
+        {!phone && board.workspaces.length > 1 && (
+          <Segmented label="Workspace" value={board.active} onChange={(id) => gotoWs(board.workspaces.findIndex((w) => w.id === id))}
+            options={board.workspaces.map((w) => ({ id: w.id, label: w.name, testid: `ws-${w.id}` }))} />
+        )}
+        <div className="dk-top-r">
+          {!phone && (
+            <>
+              <Menu label="Layout" align="end" width={150} head="Tiling layout" trigger={<>Layout · {ws.layout}</>} items={LAYOUTS.map((l) => ({ id: l, label: l, active: l === ws.layout }))} onPick={(l) => dispatch({ t: "layout", to: l as (typeof LAYOUTS)[number] })} />
+              <Button data-testid="overview" title="Alt+O" onClick={() => dispatch({ t: "view", to: "overview" })}>Overview</Button>
+              <Button title="Alt+F" onClick={() => dispatch({ t: "view", to: "window" })}>Fit window</Button>
+            </>
+          )}
+          <StatusPill state={saveState} testid="save" />
+          {!phone && (
+            <Menu label="Look" align="end" width={136} head="Look" trigger={themeName} items={THEMES.map((t) => ({ id: t.id, label: t.name, hint: t.id.toUpperCase(), active: t.id === theme }))} onPick={(t) => setTheme(t as Theme)} />
+          )}
+          {!phone && <IconButton label="Shortcuts" onClick={() => setHelp(true)}>?</IconButton>}
+          {phone && (
+            <Menu<string> label="More" bare align="end" trigger="⋯" width={40} items={[
+              ...(board.workspaces.length > 1 ? board.workspaces.map((w, i) => ({ id: `ws${i}`, label: `Go to ${w.name}`, hint: w.kind, active: w.id === board.active })) : []),
+              { id: "fit", label: "Fit this game" }, { id: "overview", label: "See everything" }, { id: "layout", label: "Next layout", hint: ws.layout },
+              { id: "look", label: `Look · ${themeName}`, hint: "A B C" }, { id: "help", label: "Help" },
+            ]} onPick={(id) => {
+              if (id.startsWith("ws")) gotoWs(Number(id.slice(2)));
+              else if (id === "fit") dispatch({ t: "view", to: "window" });
+              else if (id === "overview") dispatch({ t: "view", to: "overview" });
+              else if (id === "layout") dispatch({ t: "layout", to: "next" });
+              else if (id === "look") setTheme(THEMES[(THEMES.findIndex((t) => t.id === theme) + 1) % THEMES.length]!.id);
+              else setHelp(true);
+            }} />
+          )}
+        </div>
+      </header>
+
+      <div className="dk-bottom" ref={botEl}>
+        {hint && <div className="dk-hint" role="status" data-chrome>{hint}</div>}
+        {phone && pager.length > 1 && (
+          <nav className="dk-pager" data-chrome aria-label="Windows" {...swipe}>
+            <IconButton label="Previous window" onClick={() => step(-1)}>‹</IconButton>
+            <div className="dk-pager-mid">
+              <b key={focusTitle}>{focusTitle.replace(/^Pretotype \W*\s*/i, "")}</b>
+              <span aria-hidden>{pager.map((id, i) => <i key={id} className={i === idx ? "is-on" : ""} />)}</span>
+            </div>
+            <IconButton label="Next window" onClick={() => step(1)}>›</IconButton>
+          </nav>
+        )}
+        {demoIds.length > 0 && <DemoDock bus={bus} ids={demoIds} />}
+      </div>
+
+      <Sheet open={help} onClose={() => setHelp(false)} title="Move around the desk">
+        <HelpBody phone={phone} />
+      </Sheet>
     </div>
   );
 }
 
-const HELP = `Alt+h/j/k/l or arrows  focus      Alt+Shift+…  move window
-Alt+Ctrl+…             resize     Alt+1..9     workspace
-Alt+Shift+1..9         send to    Alt+[ ]      prev / next
-Alt+T  next layout    Alt+Enter  make master
-Alt+Shift+Space float  Alt+Shift+Q close
-Alt+F  fit window     Alt+W fit workspace   Alt+O overview
-Alt+= / Alt+-  zoom   drag = pan   wheel = zoom   pinch = zoom`;
+function HelpBody({ phone }: { phone: boolean }) {
+  const rows: [string, string[][]][] = phone
+    ? [
+      ["Touch", [["Drag", "pan the canvas"], ["Pinch", "zoom"], ["‹ ›", "next / previous game"], ["⋯ → See everything", "zoom out to all windows"]]],
+      ["The dock", [["Play / Pause", "all games together"], ["1× 5× 25×", "game speed"], ["More", "jump era, unlock, reset"]]],
+    ]
+    : [
+      ["Look around", [["Drag", "pan"], ["Scroll / pinch", "zoom"], ["Alt+O", "overview"], ["Alt+F", "fit window"], ["Alt+W", "fit workspace"]]],
+      ["Windows", [["Alt+H J K L", "focus"], ["Alt+Shift+H J K L", "move"], ["Alt+Ctrl+H J K L", "resize"], ["Alt+Enter", "make master"], ["Alt+Shift+Q", "close"]]],
+      ["Workspaces", [["Alt+1…9", "go to"], ["Alt+Shift+1…9", "send window to"], ["Alt+[  Alt+]", "previous / next"], ["Alt+T", "next layout"]]],
+    ];
+  return (
+    <div className="dk-help">
+      <p className="dk-help-lede">A desk is a board of windows you can tile, zoom and save. Everything here is live and every change is saved to the board.</p>
+      {rows.map(([h, items]) => (
+        <section key={h}>
+          <h3>{h}</h3>
+          <dl>{items.map(([k, v]) => <div key={k}><dt>{k.includes("+") ? k.split("+").map((x) => <Kbd key={x}>{x}</Kbd>) : <Kbd>{k}</Kbd>}</dt><dd>{v}</dd></div>)}</dl>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Horizontal swipe on an element: a quick sideways flick steps by ±1. */
+function useSwipe(on: (d: 1 | -1) => void) {
+  const s = useRef<{ x: number; y: number } | null>(null);
+  return {
+    onPointerDown: (e: React.PointerEvent) => { s.current = { x: e.clientX, y: e.clientY }; },
+    onPointerUp: (e: React.PointerEvent) => {
+      const a = s.current; s.current = null;
+      if (!a) return;
+      const dx = e.clientX - a.x, dy = e.clientY - a.y;
+      if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) on(dx < 0 ? 1 : -1);
+    },
+  };
+}
 
 function findPlacement(b: Board, id: string): Placement | undefined {
   for (const { placements } of resolve(b)) { const p = placements.find((x) => x.id === id); if (p) return p; }
   return undefined;
 }
 
-function WindowView({ p, win, bus, focused, offset, onClose, onFocus }: { bus: DemoBus; p: Placement; win: Win; focused: boolean; offset: { x: number; y: number }; onClose: () => void; onFocus: () => void }) {
+const GLYPH: Record<string, string> = { web: "◈", note: "✎", markdown: "¶", code: "{ }", repo: "⑂", dzi: "◩", video: "▶", image: "▣", audio: "♪", glb: "⬡", pdf: "❏" };
+
+function WindowView({ p, n, win, bus, telemetry, leaving, focused, offset, onClose, onFocus }: { bus: DemoBus; p: Placement; n: number; win: Win; telemetry?: Parameters<typeof WinTelemetry>[0]["s"]; leaving: boolean; focused: boolean; offset: { x: number; y: number }; onClose: () => void; onFocus: () => void }) {
   const r = p.rect;
+  const demo = !!win.props?.demo;
   return (
-    <article className={`dk-win${focused ? " is-focus" : ""}${p.visible ? "" : " is-hidden"}${p.titlebarOnly ? " is-bar" : ""}`} data-win={win.id} data-kind={win.kind}
-      style={{ left: r.x - offset.x, top: r.y - offset.y, width: r.w, height: r.h }}>
+    <article className={`dk-win${focused ? " is-focus" : ""}${p.visible ? "" : " is-hidden"}${p.titlebarOnly ? " is-bar" : ""}${leaving ? " is-leaving" : ""}`} data-win={win.id} data-kind={win.kind}
+      style={{ left: r.x - offset.x, top: r.y - offset.y, width: r.w, height: r.h, ["--i" as string]: n }}>
       <header className="dk-win-bar" onPointerDown={onFocus} data-chrome>
-        <span>{p.tab ? `${p.tab.index + 1}/${p.tab.count} ` : ""}{win.title}</span>
-        <small>{win.kind}</small>
-        <button aria-label={`close ${win.title}`} onPointerDown={(e) => e.stopPropagation()} onClick={onClose}>×</button>
+        <span className="dk-win-glyph" aria-hidden>{GLYPH[win.kind] ?? "◇"}</span>
+        <span className="dk-win-title">{p.tab ? `${p.tab.index + 1}/${p.tab.count} ` : ""}{win.title}</span>
+        {demo && <WinTelemetry s={telemetry} />}
+        <button type="button" className="dk-win-x" aria-label={`close ${win.title}`} onPointerDown={(e) => e.stopPropagation()} onClick={onClose}>×</button>
       </header>
       {!p.titlebarOnly && <div className="dk-win-body"><WindowBody win={win} bus={bus} src={win.src ? srcOf(win.src) : undefined} /></div>}
     </article>

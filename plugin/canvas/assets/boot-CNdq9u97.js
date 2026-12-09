@@ -1,18 +1,6 @@
-<<<<<<<< Updated upstream:plugin/canvas/assets/boot-Dm1P-eXr.js
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-DdEb_Ooa.js","assets/protocol-CxI9IX4R.js","assets/index-BqCcCPek.js","assets/index-BR4qiAL9.css","assets/Stage-ldZ0oCa_.js","assets/Stage-DOVUtS1F.css"])))=>i.map(i=>d[i]);
-|||||||| Stash base:plugin/canvas/assets/boot-BfS1e7Vo.js
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CuyT5ZfQ.js","assets/protocol-CxI9IX4R.js","assets/index-CsDC0clN.js","assets/index-BR4qiAL9.css","assets/Stage-CqfyM0kE.js","assets/Stage-CypMgpyH.css"])))=>i.map(i=>d[i]);
-========
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CjxtSaA5.js","assets/protocol-CxI9IX4R.js","assets/index-CCcoQMs-.js","assets/index-BR4qiAL9.css","assets/Stage-8QyLScNB.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
->>>>>>>> Stashed changes:plugin/canvas/assets/boot-Ckag4evT.js
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-D0LZmSQ0.js","assets/protocol-CxI9IX4R.js","assets/index-BH2vAfcN.js","assets/index-BR4qiAL9.css","assets/Stage-CL453Tj4.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-<<<<<<<< Updated upstream:plugin/canvas/assets/boot-Dm1P-eXr.js
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-BqCcCPek.js";
-|||||||| Stash base:plugin/canvas/assets/boot-BfS1e7Vo.js
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-CsDC0clN.js";
-========
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-CCcoQMs-.js";
->>>>>>>> Stashed changes:plugin/canvas/assets/boot-Ckag4evT.js
+import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-BH2vAfcN.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -19751,13 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-<<<<<<<< Updated upstream:plugin/canvas/assets/boot-Dm1P-eXr.js
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-DdEb_Ooa.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
-|||||||| Stash base:plugin/canvas/assets/boot-BfS1e7Vo.js
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CuyT5ZfQ.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
-========
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CjxtSaA5.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
->>>>>>>> Stashed changes:plugin/canvas/assets/boot-Ckag4evT.js
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-D0LZmSQ0.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -21880,13 +21862,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-<<<<<<<< Updated upstream:plugin/canvas/assets/boot-Dm1P-eXr.js
-			const { AttentionStage } = await import("./Stage-ldZ0oCa_.js");
-|||||||| Stash base:plugin/canvas/assets/boot-BfS1e7Vo.js
-			const { AttentionStage } = await import("./Stage-CqfyM0kE.js");
-========
-			const { AttentionStage } = await import("./Stage-8QyLScNB.js");
->>>>>>>> Stashed changes:plugin/canvas/assets/boot-Ckag4evT.js
+			const { AttentionStage } = await import("./Stage-CL453Tj4.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([4,1,5]));
 		const theme = pickTheme(board.id);

@@ -1,5 +1,5 @@
 import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { n as prRef, t as connectStageVoice } from "./boot-Dm1P-eXr.js";
+import { n as prRef, t as connectStageVoice } from "./boot-CNdq9u97.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();
@@ -418,7 +418,7 @@ var shortRepo = (r) => r.split("/")[1] ?? r;
 function vtName(id) {
 	return `at-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 }
-function AttentionCard({ item, size, crystal, onPick }) {
+function AttentionCard({ item, size, crystal, onPick, related }) {
 	const style = { viewTransitionName: vtName(item.id) };
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
 		className: `at-card at-${size} at-k-${item.kind}`,
@@ -430,7 +430,8 @@ function AttentionCard({ item, size, crystal, onPick }) {
 		onClick: onPick ? () => onPick(item.id) : void 0,
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Body, {
 			item,
-			size
+			size,
+			related
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", {
 			className: "at-cap",
 			children: [
@@ -451,7 +452,7 @@ function AttentionCard({ item, size, crystal, onPick }) {
 		})]
 	});
 }
-function Body({ item, size }) {
+function Body({ item, size, related }) {
 	if (item.pr) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PrViz, {
 		item,
 		size
@@ -461,13 +462,10 @@ function Body({ item, size }) {
 		item,
 		size
 	});
-	if (item.card) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TaskViz, {
-		item,
-		size
-	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PortalViz, {
 		item,
-		size
+		size,
+		related
 	});
 }
 function PrViz({ item, size }) {
@@ -617,80 +615,264 @@ function AgentViz({ item, size }) {
 	const cur = ms.findIndex((m) => !m.done);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "at-viz at-agent",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "at-pulse",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "at-beat" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: p.pulse })]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", {
-				className: "at-miles",
-				"aria-label": "milestones",
-				children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
-					className: m.done ? "done" : i === cur ? "now" : "todo",
-					title: m.label,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: m.label })
-				}, `${i}-${m.label}`))
-			}),
-			size !== "chip" && who && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "at-who",
-				children: who
-			})
-		]
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "at-pulse",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: "at-beat" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: p.pulse }),
+				size !== "chip" && who && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "at-who",
+					children: who
+				})
+			]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", {
+			className: "at-miles",
+			"aria-label": "milestones",
+			children: ms.map((m, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
+				className: m.done ? "done" : i === cur ? "now" : "todo",
+				title: m.label,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: m.label })
+			}, `${i}-${m.label}`))
+		})]
 	});
 }
-/** Kanban task (decision or worker without a pulse yet): a real fact sheet, never a bare glyph in a black box. */
-function TaskViz({ item, size }) {
+var BLOCK_LABEL = {
+	needs_input: "needs your input",
+	capability: "capability wall",
+	transient: "flaky failure",
+	dependency: "waiting on dependency"
+};
+var waitTxt = (m) => m < 60 ? `${Math.max(1, Math.round(m))}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+/** Age gauge: 7 day-segments filled to how long this has waited (stale = red). One glance says "how overdue". */
+function WaitGauge({ ageMin }) {
+	const days = Math.min(7, Math.ceil(ageMin / 1440));
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+		className: `at-gauge${ageMin > 2880 ? " is-stale" : ""}`,
+		role: "img",
+		"aria-label": `waiting ${waitTxt(ageMin)}`,
+		children: Array.from({ length: 7 }, (_, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { className: i < days ? "on" : "" }, i))
+	});
+}
+/** Hero context: what else is live in the same stream, so the spotlight is never a lone sentence floating in a void. */
+function Related({ of, items }) {
+	const list = (items ?? []).filter((i) => i.id !== of.id).slice(0, 8);
+	if (list.length === 0) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		className: "at-rel",
+		"aria-label": `Also in ${of.stream}`,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", { children: [
+			"Also in ",
+			of.stream,
+			" · ",
+			list.length,
+			(items?.length ?? 0) > list.length ? "+" : ""
+		] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: list.map((i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+			"data-tier": i.tier,
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { "aria-hidden": true }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "k",
+					children: i.kind
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: i.title }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("time", { children: age(i.ageMin) })
+			]
+		}, i.id)) })]
+	});
+}
+/** Decision: the ask is the picture. Big reason text, owner, urgency meter, how long it has waited. */
+function DecisionViz({ item, size, related }) {
 	const c = item.card;
-	const state = c.status === "blocked" ? c.ownerAction ? "needs you" : "blocked" : c.status;
-	const reason = c.reason || (c.status === "blocked" ? c.blockKind : "");
+	const kind = BLOCK_LABEL[c.blockKind] ?? (c.ownerAction ? "needs you" : c.blockKind || "blocked");
+	const prio = Math.max(4, Math.min(100, Math.round(c.priority / 150 * 100)));
+	const body = c.reason || c.status;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: `at-viz at-task s-${c.ownerAction ? "owner" : c.status}`,
+		className: "at-viz at-dec",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "at-task-head",
+				className: "at-dec-top",
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
-						className: "at-task-id",
-						children: c.id
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "at-glyph",
+						"aria-hidden": true,
+						children: "◆"
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "at-task-state",
-						children: state
+						className: "at-kindchip",
+						children: kind
 					}),
-					c.blockKind && size !== "chip" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "at-task-kind",
-						children: c.blockKind
+					size !== "chip" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "at-dec-wait",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(WaitGauge, { ageMin: c.ageMin }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: waitTxt(c.ageMin) })]
 					})
 				]
 			}),
-			size !== "chip" && reason && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				className: "at-task-reason",
-				children: reason
+			size !== "chip" && body && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-dec-body",
+				children: body
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "at-task-foot",
+			size === "hero" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Related, {
+				of: item,
+				items: related
+			}),
+			size !== "chip" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", {
+				className: "at-meta",
 				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: c.board }),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: c.assignee }),
-					c.priority > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["P", c.priority] })
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "owner" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: c.assignee || "—" })] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "board" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: c.board })] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "stream" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: c.stream })] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "at-prio",
+						title: `priority ${c.priority}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "priority" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dd", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "at-meter",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { style: { width: `${prio}%` } })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: c.priority })] })]
+					})
 				]
 			})
 		]
 	});
 }
-/** Portal fallback: no extracted component for this item yet, so it shows its live state glyph + opens the app/URL. */
-function PortalViz({ item, size }) {
-	const glyph = item.kind === "decision" ? "◆" : item.kind === "chat" ? "❝" : item.kind === "service" ? "⏻" : "◎";
-	const body = item.chat ? item.chat.lastReply || item.chat.lastAsk : item.card ? item.card.reason || item.card.status : item.thread?.lastPreview ?? item.why;
+/** Chat: a two-bubble transcript (ask, reply) with live / waiting state. */
+function ChatViz({ item, size, related }) {
+	const h = item.chat;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "at-viz at-portal",
+		className: "at-viz at-chatv",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "at-chat-head",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: `at-live${h.live ? " on" : ""}`,
+					"aria-hidden": true
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: h.profile }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "at-chat-n",
+					children: [h.messageCount, " msgs"]
+				}),
+				h.waitingOnKevin && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "at-kindchip",
+					children: "waiting on you"
+				})
+			]
+		}), size !== "chip" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "at-bubbles",
+			children: [h.lastAsk && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-bub ask",
+				children: h.lastAsk
+			}), h.lastReply && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-bub reply",
+				children: h.lastReply
+			})]
+		}), size === "hero" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Related, {
+			of: item,
+			items: related
+		})] })]
+	});
+}
+/** Thread without a pulse: status ring + model + last words + PR count. */
+function ThreadViz({ item, size, related }) {
+	const t = item.thread;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "at-viz at-thread",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "at-dec-top",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: `at-ring s-${t.status}`,
+						"aria-hidden": true
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "at-kindchip",
+						children: t.status
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+						className: "at-who-top",
+						children: t.model
+					}),
+					t.openPrCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "at-prbadge",
+						children: [t.openPrCount, " PR"]
+					})
+				]
+			}),
+			size !== "chip" && t.lastPreview && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-dec-body",
+				children: t.lastPreview
+			}),
+			size === "hero" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Related, {
+				of: item,
+				items: related
+			})
+		]
+	});
+}
+function ServiceViz({ item, size, related }) {
+	const s = item.service;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "at-viz at-svc",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "at-glyph",
-				"aria-hidden": true,
-				children: glyph
+				className: `at-bigdot s-${s.status}`,
+				"aria-hidden": true
 			}),
-			size !== "chip" && body && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: body }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "at-svc-state",
+				children: s.status.toUpperCase()
+			}),
+			size !== "chip" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-dec-body",
+				children: s.detail
+			}),
+			size === "hero" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Related, {
+				of: item,
+				items: related
+			})
+		]
+	});
+}
+/** Router for items with no PR / artifact / pulse: each kind gets a purpose-built layout instead of a lone glyph. */
+function PortalViz({ item, size, related }) {
+	if (item.card) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DecisionViz, {
+		item,
+		size,
+		related
+	});
+	if (item.chat) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChatViz, {
+		item,
+		size,
+		related
+	});
+	if (item.thread) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThreadViz, {
+		item,
+		size,
+		related
+	});
+	if (item.service) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ServiceViz, {
+		item,
+		size,
+		related
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "at-viz at-dec",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "at-dec-top",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "at-glyph",
+					"aria-hidden": true,
+					children: "◎"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "at-kindchip",
+					children: item.kind
+				})]
+			}),
+			size !== "chip" && item.why && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-dec-body",
+				children: item.why
+			}),
 			item.url && size === "hero" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
 				className: "at-portal-open",
 				href: item.url,
@@ -1169,7 +1351,8 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AttentionCard, {
 						item: spot,
 						size: zoom === "overview" ? "tile" : "hero",
-						crystal: crystalOf(spot.id)
+						crystal: crystalOf(spot.id),
+						related: live.filter((i) => i.id !== spot.id && i.stream === spot.stream)
 					})
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
 					className: "at-spot is-empty",

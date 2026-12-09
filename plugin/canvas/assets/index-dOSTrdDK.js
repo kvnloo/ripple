@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DW6lR6HC.js","assets/protocol-C2_szUIM.js","assets/boot-ISMtiX0N.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DCYF4_8K.js","assets/protocol-C2_szUIM.js","assets/boot-ISMtiX0N.css"])))=>i.map(i=>d[i]);
 import "./modulepreload-polyfill-DIeKMq_K.js";
 import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-C2_szUIM.js";
 // ../sync/src/model/apps.ts
@@ -1895,7 +1895,7 @@ async function fetchBlob(store, net, ref, opts = {}) {
 	}
 	return store.finish(ref);
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/primitives.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/primitives.mjs
 var encoder = /*@__PURE__*/ new TextEncoder();
 var decoder = /*@__PURE__*/ new TextDecoder();
 var libName = "Trystero";
@@ -2000,7 +2000,7 @@ var createBoundedCache = (maxSize = 4096) => {
 		entries: () => [...map.entries()]
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/emitter.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/emitter.mjs
 var noOp$1 = () => {};
 var logHandlerErr = (kind, err) => console.error(`${libName} ${kind} error:`, err);
 var createEventEmitter = (kind, onActiveChange) => {
@@ -2139,7 +2139,7 @@ var initSingleHandler = (name, onChange) => {
 		() => current?.[1]()
 	];
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/utils.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/utils.mjs
 var lockMethods = (target, methodNames) => {
 	for (const name of methodNames) {
 		const fn = target[name];
@@ -2288,7 +2288,7 @@ var createWindowCounter = (maxEntries, limit, windowMs = 3e4) => {
 		}
 	];
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/anti-entropy.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/anti-entropy.mjs
 var defaultFanout = 2;
 var defaultPullTimeoutMs = 1500;
 var defaultPeriodicIntervalMs = 15e3;
@@ -2496,7 +2496,7 @@ var createAntiEntropySync = ({ fanout = defaultFanout, pullTimeoutMs = defaultPu
 		destroy
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/crypto.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/crypto.mjs
 var ecdsaKeyAlgo = {
 	name: "ECDSA",
 	namedCurve: "P-256"
@@ -2631,7 +2631,7 @@ var decrypt = async (keyP, raw, aad) => {
 	if (packed.byteLength < 28 || toBase64Url(packed) !== raw) throw mkErr("invalid ciphertext");
 	return decodeBytes(await crypto.subtle.decrypt(gcmParams(packed.subarray(0, gcmIvBytes), aad), await keyP, packed.subarray(gcmIvBytes)));
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/identity-idb.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/identity-idb.mjs
 var lockPrefix = `${libId}:user_identity:v1:`;
 var idbDbName = `${libId}_identity_v1`;
 var idbStoreName = "identities";
@@ -2752,7 +2752,7 @@ var loadOrCreateIdbIdentity = (idbKey, generateRecord, verifyUserIdKey, verifyWi
 	const [record, wasExisting] = await checkThenAddIdbRecord(db, idbKey, await generateRecord());
 	return buildUserIdentityFromIdbRecord(wasExisting ? await validateOrRepair(record) : record);
 });
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/identity.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/identity.mjs
 var base62Radix = 62n;
 var maxCachedSigPayloadBytes = 4096;
 var maxSigCacheTotalBytes = 2097152;
@@ -3122,7 +3122,7 @@ var resolveUserIdentity = async (appId, roomId, config, clientId) => {
 	}
 	return getOrCreateEphemeralIdentity(appKey, clientId, ctrl.epoch);
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/signed-record.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/signed-record.mjs
 var zeroHlc = [0, 0];
 var defaultMaxClockSkewMs = 6e4;
 var stateMaxFutureSkewMs = 1e4;
@@ -3265,7 +3265,7 @@ var createTokenBucketLimiter = (ratePerSec, burst, maxKeys = 512) => {
 		}
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/relay-manager.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/relay-manager.mjs
 var { min } = Math;
 var defaultRetryMs = 3333;
 var maxRetryMs = 6e4;
@@ -3571,13 +3571,13 @@ var createRelayManager = (getSocket, closeRelay, isRelayClosed) => {
 		}))
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/data-limits.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/data-limits.mjs
 var maxActionFrameBytes = 16384;
 var maxBulkFrameBytes = 65536;
 var maxRoomFrameBytes = 17408;
 var pendingDataTimeoutMs = 1e4;
 var transferTimeoutMs = 12e4;
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/action-wire.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/action-wire.mjs
 var inlineKind = 0;
 var offerKind = 1;
 var chunkKind = 2;
@@ -4667,7 +4667,7 @@ var createActionWireManager = ({ resolveTransport, getPeerIds, canReceiveFromPee
 		clearPeer
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/peer-transport.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/peer-transport.mjs
 var backpressureWaitTimeoutMs = 1e4;
 var waitForBufferedAmountLow = (channel, signal, timeoutMs = backpressureWaitTimeoutMs) => {
 	if (signal?.aborted) return false;
@@ -4805,7 +4805,7 @@ var createDirectPeerTransport = (peer, isCurrent) => ({
 	},
 	close: () => peer.destroy()
 });
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/signal-handler.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/signal-handler.mjs
 var signalKeys = [
 	"offer",
 	"answer",
@@ -5557,7 +5557,7 @@ var createSignalHandler = (ctx) => {
 		}
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/offer-manager.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/offer-manager.mjs
 var offerLeaseTtlMs = 18e4;
 var defaultOfferIdSize = 20;
 var offerRoomLeftErr = /*@__PURE__*/ mkErr("room left while preparing offer");
@@ -5643,7 +5643,7 @@ var createOfferManager = (makeOffer) => {
 		}
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/peer.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/peer.mjs
 var iceTimeout = 15e3;
 var iceCandidateSettleMs = 150;
 var disconnectedCloseDelayMs = 5e3;
@@ -6142,7 +6142,7 @@ var peer_default = (initiator, config) => {
 	};
 };
 var defaultIceServers = [...alloc(3, (_, i) => `stun:stun${i || ""}.l.google.com:19302`), "stun:stun.cloudflare.com:3478"].map((url) => ({ urls: url }));
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/actions.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/actions.mjs
 var maxConcurrentRequestsPerPeer = 64;
 var requestFailedMsg = "request failed";
 var getEnvelopeRecord = (metadata) => isObj(metadata) && typeof metadata["r"] === "string" ? metadata : null;
@@ -6624,7 +6624,7 @@ var createActionManager = (deps) => {
 		}
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/handshake.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/handshake.mjs
 var peerIdentityErr = /*@__PURE__*/ mkErr("peer identity verification failed");
 var handshakeDisconnectErr = /*@__PURE__*/ mkErr("peer disconnected during handshake");
 var defaultHandshakeTimeoutMs = 1e4;
@@ -6947,7 +6947,7 @@ var createHandshakeManager = (deps) => {
 		getPeer: (id) => peerStates.get(id)?.peer
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/media.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/media.mjs
 var isStreamTracked = (entry) => entry?.phase === "waiting" || entry?.phase === "active";
 var toParsedMediaMeta = (value) => {
 	if (!isObj(value) || typeof value["k"] !== "string") return null;
@@ -7404,7 +7404,7 @@ var createMediaManager = ({ iterate, isActive, preparePeer, getPeerUserId, onPee
 		})
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/state.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/state.mjs
 var defaultMaxStateBytes = 16384;
 var maxAllowedStateBytes = 65536;
 var maxUserStateBytesPerUser = 65536;
@@ -8864,7 +8864,7 @@ var createStateManager = ({ appId, getRoomId, getSelfId, getLocalUserId, ensureR
 		destroy
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/room.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/room.mjs
 var leaveFlushGraceMs = 50;
 var unloadEvent = "beforeunload";
 var beforeUnloadRoomCleanups = /*@__PURE__*/ new Set();
@@ -10022,7 +10022,7 @@ var createRoomWithBridge = (onPeer, onPeerLeave, onSelfLeave, roomOptions = {}) 
 		}
 	}];
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/strategy.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/strategy.mjs
 var announceIntervalMs = 5333;
 var announceWarmupIntervalsMs = [
 	233,
@@ -10486,7 +10486,7 @@ var strategy_default = ({ defaultConfig, init, subscribe, announce }) => {
 		}
 	});
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/core/dist/topic-strategy.mjs
+// ../sync/node_modules/@trystero-p2p/core/dist/topic-strategy.mjs
 var defaultSteadyAnnounceIntervalMs = 6e4;
 var makeTopicContext = (context, kind, rootTopic, selfTopic) => ({
 	kind,
@@ -10542,7 +10542,7 @@ var topic_strategy_default = ({ defaultConfig, steadyAnnounceIntervalMs = defaul
 		};
 	}
 });
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@noble/secp256k1/index.js
+// ../sync/node_modules/@noble/secp256k1/index.js
 /*! noble-secp256k1 - MIT License (c) 2019 Paul Miller (paulmillr.com) */
 /**
 * 5KB JS implementation of secp256k1 ECDSA / Schnorr signatures & ECDH.
@@ -11137,7 +11137,7 @@ var wNAF = (n) => {
 		f
 	};
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/nostr/dist/protocol.mjs
+// ../sync/node_modules/@trystero-p2p/nostr/dist/protocol.mjs
 var eventMsgType = "EVENT";
 var subscribeClockSkewSeconds = 60;
 var nativeToHex = Uint8Array.prototype.toHex;
@@ -11178,7 +11178,7 @@ var createEvent = async (topic, content, signer) => {
 		sig: toHex(await schnorr.signAsync(id, signer.secretKey))
 	}]);
 };
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/sync/node_modules/@trystero-p2p/nostr/dist/index.mjs
+// ../sync/node_modules/@trystero-p2p/nostr/dist/index.mjs
 var unreachable = (x) => {
 	throw mkErr(`unreachable: ${String(x)}`);
 };
@@ -38174,7 +38174,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-DW6lR6HC.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-DCYF4_8K.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {

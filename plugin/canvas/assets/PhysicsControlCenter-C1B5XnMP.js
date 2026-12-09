@@ -1,6 +1,6 @@
 import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-C2_szUIM.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-9ivdP6wy.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-DW6lR6HC.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-dOSTrdDK.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-DCYF4_8K.js";
 import { a as atlasInput, c as intentOf, d as lanesOf, f as nextView, h as visibleLinks, i as DEFAULT_VIEW, l as isSnapshot, m as visibleItems, o as climbNode, p as stagesOf, r as sharedNeighbours, s as gauges, u as laneNames } from "./lens-adapter-wmC5ddmd.js";
 // src/desk/physics/AtlasPane.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);

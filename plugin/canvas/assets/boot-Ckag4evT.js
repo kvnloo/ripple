@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-i8gqi3ux.js","assets/protocol-CxI9IX4R.js","assets/index-BL5nnWGw.js","assets/index-BR4qiAL9.css","assets/Stage-BRXVmqQQ.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CjxtSaA5.js","assets/protocol-CxI9IX4R.js","assets/index-CCcoQMs-.js","assets/index-BR4qiAL9.css","assets/Stage-8QyLScNB.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-BL5nnWGw.js";
+import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-CCcoQMs-.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-i8gqi3ux.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CjxtSaA5.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -21862,7 +21862,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-BRXVmqQQ.js");
+			const { AttentionStage } = await import("./Stage-8QyLScNB.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([4,1,5]));
 		const theme = pickTheme(board.id);

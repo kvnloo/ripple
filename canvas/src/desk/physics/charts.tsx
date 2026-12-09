@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Telemetry } from "./model";
+import { leaderboardOf, paretoOf, type Live } from "./live";
 
 /** Hand-rolled SVG charts in the atlas's dark type. Every number comes from the snapshot; gaps are named, never filled in. */
 const W = 560, H = 260, M = { l: 64, r: 16, t: 14, b: 38 };
@@ -103,6 +104,39 @@ export function PleChart({ t }: { t: Telemetry }) {
       </Frame>
       <Legend items={models.map((m, i) => [COLORS[i % COLORS.length]!, SHORT[m] ?? m] as [string, string]).concat([["#8f8a80", "ring = full audit · square = conditional audit"]])} />
       {missing && <Note>Gemma-4-26B has no run in the committed receipts, so it is not plotted. K7 is the first real-model run.</Note>}
+    </div>
+  );
+}
+
+/**
+ * Compete Pareto from the live block: Y = local graded mean, X = $/task on a LOG axis that spans every arm (a $7/task arm is
+ * not clipped). Ring radius = calls over the 200k-token price cliff. Unscored arms are listed, never plotted at 0. The Kaggle
+ * leaderboard score is on a different scale, so it is a separate rail and never a point on this axis.
+ */
+export function LivePleChart({ live }: { live: Live }) {
+  const P = paretoOf(live), lb = leaderboardOf(live), th = live.ple.threshold;
+  if (!P.points.length) return <Note>No scored arms yet. {P.hollowArms.length} arm(s) are hollow until a graded run lands.</Note>;
+  const xs = lg(P.xDomain[0], P.xDomain[1], M.l, W - M.r), ys = lin(0, 1, H - M.b, M.t);
+  const sorted = [...P.points].sort((a, b) => a.x - b.x);
+  const front = sorted.filter((p) => p.frontier);
+  return (
+    <div>
+      <Frame xs={xs} ys={ys} xl="$ per task (log)" yl="local graded mean" xt={P.xTicks} yt={[0, 0.25, 0.5, 0.75, 1]}>
+        <line x1={M.l} x2={W - M.r} y1={ys(th)} y2={ys(th)} stroke="#9be36b" strokeDasharray="4 4" opacity="0.7" />
+        <text x={W - M.r - 2} y={ys(th) - 4} textAnchor="end" fill="#9be36b" fontSize="11">target {th.toFixed(2)}</text>
+        {front.length > 1 && <polyline fill="none" stroke={MUTE} strokeDasharray="2 3" points={front.map((p) => `${xs(p.x)},${ys(p.y)}`).join(" ")} />}
+        {sorted.map((p, i) => { const c = COLORS[i % COLORS.length]!, cx = xs(p.x), cy = ys(p.y); return (
+          <g key={p.id} data-testid="pareto-point" data-arm={p.id} data-cliff={p.cliff}>
+            {p.ring > 0 && <circle cx={cx} cy={cy} r={p.ring} fill="none" stroke="#ff6b5f" strokeWidth="1.6" opacity="0.8" />}
+            <circle cx={cx} cy={cy} r="5" fill={c} fillOpacity={p.form === "solid" ? 1 : 0.45} stroke={c} strokeWidth="1.6" />
+            <text x={cx} y={cy - p.ring - 6} textAnchor="middle" fill={INK} fontSize="11.5">{p.label} · n={p.n}</text></g>); })}
+      </Frame>
+      <Legend items={[["#8f8a80", "x = dollars per task, log scale"], ["#ff6b5f", "ring = calls over 200k tokens (the price cliff)"], ["#9be36b", "dashed = 0.90 target"]]} />
+      <div className="pcc-lb" data-testid="pareto-leaderboard" style={{ margin: "8px 0 0", padding: "8px 10px", border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 12.5, color: MUTE }}>
+        <b style={{ color: INK }}>Kaggle leaderboard (own scale, not the axis above)</b>
+        {" "}leader {lb.leader ?? "unknown"} · ours {lb.oursHollow ? "○ none submitted yet" : lb.ours}{lb.gapPct != null ? ` · gap ${lb.gapPct}%` : ""}
+      </div>
+      {P.hollowArms.length > 0 && <Note>Not plotted, no graded mean or no cost yet: {P.hollowArms.map((h) => `${h.label} (n=${h.n})`).join(", ")}.</Note>}
     </div>
   );
 }

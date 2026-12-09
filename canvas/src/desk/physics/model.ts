@@ -20,6 +20,8 @@ export interface Snapshot {
   schema: "physics-snapshot/1"; board: "physics";
   atlas: { layers: string[]; items: Item[]; links: Link[]; dimensions?: unknown[] };
   telemetry: Telemetry; decisions: Decision[];
+  /** Additive, optional (physics-snapshot/1 is unchanged). Absent => render exactly as before. See ./live.ts. */
+  live?: import("./live").Live;
 }
 export interface Telemetry {
   /** Additive, optional: hourly publisher rows (numeric aggregates only). */

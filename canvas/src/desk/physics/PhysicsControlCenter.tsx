@@ -3,7 +3,8 @@ import { withT } from "@ripple/web/auth";
 import { gateEvent, rippleSequencer } from "../../ripple/events";
 import { connectStageVoice, type VoiceCommand } from "../voiceBridge";
 import { AtlasPane, type AtlasApi } from "./AtlasPane";
-import { BurnChart, CairnChart, Gauge, PleChart, SquaresChart, VqccChart } from "./charts";
+import { liveOf } from "./live";
+import { BurnChart, CairnChart, Gauge, LivePleChart, PleChart, SquaresChart, VqccChart } from "./charts";
 import {
   DEFAULT_VIEW, atlasInput, climbNode, drawerFacts, gauges, intentOf, isBottleneck, isSnapshot, lanesOf, laneNames, neighbourhood,
   nextView, stagesOf, visibleItems, visibleLinks, type Decision, type Intent, type Item, type Layer, type Snapshot, type Tab, type View,
@@ -17,7 +18,7 @@ const TABS: [Tab, string][] = [["atlas", "Atlas"], ["charts", "Hill climbs"], ["
 const CHARTS: { id: string; title: string; sub: string; el: (s: Snapshot) => ReactElement }[] = [
   { id: "vqcc", title: "VQCC convergence", sub: "λ_THC and Frobenius error against rank M, with the resource frontier", el: (s) => <VqccChart t={s.telemetry} /> },
   { id: "squares", title: "Squares in Squares", sub: "L(n) and the gap to the trivial packing", el: (s) => <SquaresChart t={s.telemetry} /> },
-  { id: "ple", title: "PLE model Pareto", sub: "accuracy against dollars per task", el: (s) => <PleChart t={s.telemetry} /> },
+  { id: "ple", title: "PLE model Pareto", sub: "accuracy against dollars per task", el: (s) => { const lv = liveOf(s); return lv ? <LivePleChart live={lv} /> : <PleChart t={s.telemetry} />; } },
   { id: "cairn", title: "Cairn AutoKernel waves", sub: "speedup per kernel, wave by wave", el: (s) => <CairnChart t={s.telemetry} /> },
   { id: "burn", title: "Compute burn and runway", sub: "Stage-1 allocation against the cap", el: (s) => <BurnChart t={s.telemetry} /> },
 ];

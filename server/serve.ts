@@ -27,6 +27,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { physicsFromBoard } from '../src/review/physics';
 import { CARD_CSP, docTitle, isDocName, LIMITS, withSizeReporter, type CardDoc } from '../src/review/cards';
 import { eventKey, parseEnvelope } from '../src/review/events';
 import { bridgeStatus } from './hermes-bridge';
@@ -329,6 +330,12 @@ async function handle(req: Request): Promise<Response> {
       return json({ saved: id, bytes: text.length });
     }
     if (req.method === 'DELETE') return (rmSync(file, { force: true }), json({ removed: id }));
+  }
+  // Physics Control Center: the snapshot is a plain board, so this read route is public-mode safe (not /api/hq).
+  if (path === '/api/desk/physics-snapshot' && req.method === 'GET') {
+    const file = join(BOARDS, 'physics.json');
+    const snap = existsSync(file) ? physicsFromBoard(readFileSync(file, 'utf8')) : null;
+    return snap ? json(snap) : json({ error: 'no physics snapshot; PUT /api/boards/physics' }, 404);
   }
   if (path === '/api/status')
     return json({ whisper: { ready: workerReady, info: workerInfo, disabled: NO_WHISPER }, bridge: bridgeStatus(), session: SESSION, port: PORT, host: HOST, token: !!TOKEN });

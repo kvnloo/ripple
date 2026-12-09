@@ -283,7 +283,7 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
       <main className="at-main">
         {spot ? (
           <section className="at-spot" aria-label="Spotlight" onPointerDown={onSpotDown} onPointerUp={onSpotUp}>
-            <AttentionCard item={spot} size={zoom === "overview" ? "tile" : "hero"} crystal={crystalOf(spot.id)} />
+            <AttentionCard item={spot} size={zoom === "overview" ? "tile" : "hero"} crystal={crystalOf(spot.id)} related={live.filter((i) => i.id !== spot.id && i.stream === spot.stream)} />
           </section>
         ) : (
           <section className="at-spot is-empty" aria-label="Spotlight">

@@ -59,6 +59,9 @@ async function openDesk(browser: Browser, base: string, viewport: { width: numbe
   await page.goto(`${base}/?mode=desk&board=physics`);
   await expect(page.getByTestId("pcc")).toBeVisible();
   await expect(page.getByTestId("room-presence")).toHaveAttribute("data-connected", "1");
+  // the presence bar sits in the PCC header, outside .dk: it must carry its own token scope (an unscoped bar renders with gap:0, no pill chrome)
+  await expect(page.getByTestId("room-presence")).toHaveCSS("column-gap", "8px");
+  await expect(page.getByTestId("room-invite")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   return { ctx, page, errors };
 }
 

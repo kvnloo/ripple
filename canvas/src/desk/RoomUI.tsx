@@ -22,7 +22,7 @@ export function PresenceBar({ room, state, following, onFollow, onInvite }: {
 }) {
   const others = state.peers.filter((p) => p.peerId !== state.self.peerId);
   return (
-    <div className="rm-presence" data-testid="room-presence" data-connected={state.connected ? "1" : "0"} aria-label="People in this room">
+    <div className="rm-presence rm-scope" data-testid="room-presence" data-connected={state.connected ? "1" : "0"} aria-label="People in this room">
       <span className="rm-live" title={state.connected ? "Connected" : "Reconnecting"} aria-hidden><i /></span>
       <SelfPill room={room} state={state} />
       <span className="rm-peers" data-testid="room-peers" data-count={others.length}>

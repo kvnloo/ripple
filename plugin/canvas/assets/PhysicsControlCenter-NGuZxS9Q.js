@@ -1,7 +1,7 @@
-import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-C5UNuDaS.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-CoQM-WN5.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-D1YbwONI.js";
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/core/layout.js
+import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-_ZnRKEdU.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-lAXUUMkK.js";
+// node_modules/atlas-engine/src/core/layout.js
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var TAU$2 = Math.PI * 2;
 var LAYOUT = Object.freeze({
@@ -437,7 +437,7 @@ function atlasLayout(items, { mode = "radial", ...opts } = {}) {
 	if (mode === "wall") return wallLayout(items, opts);
 	return radialLayout(items, opts);
 }
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/core/color.js
+// node_modules/atlas-engine/src/core/color.js
 var clamp$1 = (x, a, b) => Math.max(a, Math.min(b, x));
 var parse = (c) => {
 	let m = /^#([0-9a-f]{6})$/i.exec(c);
@@ -552,7 +552,7 @@ var ramp = (stops, x) => {
 	return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(",")})`;
 };
 var quant = (x) => Math.round(clamp$1(x, 0, 1) * 10) / 10;
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/core/motion.js
+// node_modules/atlas-engine/src/core/motion.js
 var TAU$1 = Math.PI * 2;
 var frac$1 = (x) => x - Math.floor(x);
 var smooth = (x) => x * x * (3 - 2 * x);
@@ -594,7 +594,7 @@ function seedOf(id) {
 	for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
 	return (h >>> 0) / 4294967296;
 }
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/render/dance.js
+// node_modules/atlas-engine/src/render/dance.js
 var REST = Object.freeze({
 	k: 1,
 	da: 0,
@@ -621,7 +621,7 @@ function tuftOf(lens, gid, gi, bpm) {
 		zeta: TUFT.zeta + .1
 	};
 }
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/render/atlas.js
+// node_modules/atlas-engine/src/render/atlas.js
 var DOT = 4.4;
 var LOOK_R = 1560;
 var TAU = Math.PI * 2;
@@ -2943,7 +2943,7 @@ function createAtlas({ canvas, region, onTap, onSecondaryTap, onHover, onDown, o
 		}
 	};
 }
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/core/measure.js
+// node_modules/atlas-engine/src/core/measure.js
 var UNMEASURED = Object.freeze({
 	id: "none",
 	name: "Unmeasured",
@@ -2986,7 +2986,7 @@ function bandLens(key, names, stops, inner) {
 	});
 	return lens(groups, (t) => t.p?.[key] == null ? null : groups[Math.min(n - 1, Math.floor(t.p[key] * n))].id, inner);
 }
-// ../../../repos/ripple/canvas/node_modules/atlas-engine/src/core/adapter.js
+// node_modules/atlas-engine/src/core/adapter.js
 function tintTable(items, A) {
 	const fixed = A.tints ?? {}, by = /* @__PURE__ */ new Map();
 	for (const t of items) {

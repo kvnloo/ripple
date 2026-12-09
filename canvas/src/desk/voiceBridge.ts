@@ -289,3 +289,30 @@ export function useVoiceBridge(o: BridgeOptions): VoiceStatus & { connected: boo
   }, [o.enabled]);
   return { ...status, connected };
 }
+
+/**
+ * Stage-side subscription: the Attention stage (board=hq) has no `<Desk>`, so it never mounted `useVoiceBridge`
+ * and the server saw `clients: 0`. This opens the same SSE bus, republishes `state` as `ripple:voice-status`,
+ * runs each fresh `command` through the stage's own `run` and posts the ack (`by: "stage"`). Returns a closer.
+ */
+export function connectStageVoice(run: (c: VoiceCommand) => { ok: boolean; said: string }, onConnection?: (up: boolean) => void): () => void {
+  if (typeof EventSource === "undefined") return () => undefined;
+  const es = new EventSource(withT("/api/desk/voice-events"));
+  es.onopen = () => onConnection?.(true);
+  es.onerror = () => onConnection?.(false);
+  es.addEventListener("state", (e) => {
+    try {
+      const s = JSON.parse((e as MessageEvent).data) as VoiceStatus;
+      window.dispatchEvent(new CustomEvent("ripple:voice-status", { detail: { ...s, at: s.at ?? Date.now() } }));
+    } catch { /* malformed frame */ }
+  });
+  es.addEventListener("command", (e) => {
+    let c: VoiceCommand;
+    try { c = JSON.parse((e as MessageEvent).data) as VoiceCommand; } catch { return; }
+    if (Date.now() - (c.at ?? Date.now()) > 30_000) return; // replay of something long done
+    let r: { ok: boolean; said: string };
+    try { r = run(c); } catch (err) { r = { ok: false, said: err instanceof Error ? err.message : "Ripple could not do that." }; }
+    void post("/api/desk/voice-ack", { id: c.id, ok: r.ok, said: r.said, by: "stage" });
+  });
+  return () => { es.close(); onConnection?.(false); };
+}

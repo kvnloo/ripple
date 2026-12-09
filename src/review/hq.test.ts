@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classifyStream, collectHqSnapshot, executeHqAction, readTranscript, type HqConfig } from '../../server/hq';
+import { classifyStream, collectHqSnapshot, isOwnerAction, executeHqAction, readTranscript, type HqConfig } from '../../server/hq';
 
 const root = mkdtempSync(join(tmpdir(), 'ripple-hq-test-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -152,5 +152,18 @@ describe('Ripple HQ backend', () => {
     expect(snap.hermes).toEqual([]);
     expect(snap.kanban.blocked).toEqual([]);
     expect(snap.decidedAction.kind).toBe('clear');
+  });
+});
+
+describe('isOwnerAction', () => {
+  test('flags real owner waits', () => {
+    expect(isOwnerAction('blocked', 'needs_input', 'Approve deploy', '')).toBe(true);
+    expect(isOwnerAction('blocked', '', 'Merge ripple #31', 'Kevin to confirm')).toBe(true);
+  });
+  test('ignores CI / acceptance / already-approved / unmatched triage', () => {
+    expect(isOwnerAction('blocked', '', 'Merge x', 'PR acceptance missing')).toBe(false);
+    expect(isOwnerAction('blocked', 'needs_input', 'x', 'Not sent to Kevin (unmatched_triage)')).toBe(false);
+    expect(isOwnerAction('blocked', '', 'Merge x', 'Kevin APPROVED, merging')).toBe(false);
+    expect(isOwnerAction('running', 'needs_input', 'x', '')).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import "./boot-wGJMfNus.js";
+import { n as prRef, t as connectStageVoice } from "./boot-BfS1e7Vo.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();
@@ -76,7 +76,8 @@ function parseCommand(d) {
 		verb: o.verb,
 		target: str(o.target, 200),
 		level,
-		board: str(o.board, 80)
+		board: str(o.board, 80),
+		url: str(o.url, 300)
 	};
 }
 function crystal(e, locked = false) {
@@ -752,7 +753,7 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 		dismissed,
 		pinned
 	};
-	const run = (0, import_react.useCallback)((c) => {
+	const runCmd = (0, import_react.useCallback)((c) => {
 		const { live: L, spot: S, dismissed: D, pinned: P } = latest.current;
 		const target = c.target ? resolveTarget(L, c.target) : S?.id ?? null;
 		const item = target ? L.find((i) => i.id === target) : void 0;
@@ -783,11 +784,14 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 			case "open_pr":
 				if (item?.url) {
 					glide(() => setFocusId(item.id));
-					window.open(item.url, "_blank", "noopener");
-					said = `Opened ${item.title}.`;
+					said = window.open(item.url, "_blank", "noopener") ? `Opened ${item.title}.` : `Showing ${item.title}; the browser blocked the new tab.`;
 				} else {
-					ok = false;
-					said = "Nothing to open.";
+					const ref = prRef(c.target ?? "", c.url);
+					if (ref) said = window.open(`https://github.com/${ref.repo}/pull/${ref.number}`, "_blank", "noopener") ? `Opened ${ref.repo.split("/")[1]} PR ${ref.number}.` : `${ref.repo.split("/")[1]} PR ${ref.number} isn't on the stage yet and the browser blocked the new tab.`;
+					else {
+						ok = false;
+						said = "Nothing to open.";
+					}
 				}
 				break;
 			case "switch_board":
@@ -854,8 +858,13 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 			ok,
 			said
 		});
-		return said;
+		return {
+			ok,
+			said
+		};
 	}, []);
+	const run = (0, import_react.useCallback)((c) => runCmd(c).said, [runCmd]);
+	(0, import_react.useEffect)(() => connectStageVoice(runCmd), [runCmd]);
 	const input = (0, import_react.useCallback)((e) => {
 		const targetId = resolveTarget(latest.current.live, e.text);
 		const cmd = e.final ? verbFromText(e.text) : null;

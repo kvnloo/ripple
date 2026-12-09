@@ -18,7 +18,7 @@ export type Zoom = "overview" | "focus" | "detail";
 
 export interface InputEvent { source: InputSource; text: string; final?: boolean; confidence?: number; at?: number }
 export interface VoiceStatus { phase: VoicePhase; level?: number; heard?: string; said?: string; delegation?: { id: string; title: string; status?: string } | null; at?: number }
-export interface VoiceCommand { verb: Verb; target?: string; level?: Zoom; board?: string }
+export interface VoiceCommand { verb: Verb; target?: string; level?: Zoom; board?: string; url?: string }
 
 export const VERBS: readonly Verb[] = ["focus_card", "open_diff", "open_pr", "switch_board", "zoom", "pin_artifact", "dismiss_card", "spotlight_next_attention", "show_controls"];
 const PHASES: readonly VoicePhase[] = ["idle", "listening", "hearing", "thinking", "speaking", "offline"];
@@ -54,7 +54,7 @@ export function parseCommand(d: unknown): VoiceCommand | null {
   const o = d as Record<string, unknown>;
   if (!VERBS.includes(o.verb as Verb)) return null;
   const level = (["overview", "focus", "detail"] as const).find((z) => z === o.level);
-  return { verb: o.verb as Verb, target: str(o.target, 200), level, board: str(o.board, 80) };
+  return { verb: o.verb as Verb, target: str(o.target, 200), level, board: str(o.board, 80), url: str(o.url, 300) };
 }
 
 /** Crystallization stage for an intent: ghost while partial, translucent as confidence rises, solid when locked. */

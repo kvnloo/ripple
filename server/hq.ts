@@ -601,9 +601,7 @@ function readKanban(hermesHome: string, nowMs: number): HqSnapshot['kanban'] {
         const ts = r.last_heartbeat_at ?? r.started_at ?? r.created_at;
         const reason = clip(r.last_failure_error || latestComment || r.block_kind || '', 150);
         const bk = String(r.block_kind ?? '');
-        const ownerAction =
-          r.status === 'blocked' &&
-          (/needs_input|approval|human|owner/i.test(bk) || /\b(kevin|approval|sudo|login|ok to|confirm|merge|grant)\b/i.test(`${r.title} ${reason}`));
+        const ownerAction = isOwnerAction(r.status, bk, r.title, reason);
         const card: HqKanbanCard = {
           id: r.id,
           board: b.slug,
@@ -850,6 +848,16 @@ function pickDecidedAction(prs: HqPr[], blocked: HqKanbanCard[], hermes: HqHerme
     stream: 'elements',
     actionLabel: 'Capture Request',
   };
+}
+
+/** Reasons that mention Kevin/merge/approval but are NOT waiting on his decision (CI, contracts, already approved, never sent). */
+const NOT_OWNER_WAIT = /PR acceptance missing|unmatched_triage|Not sent to Kevin|\bKevin APPROVED\b|\bapproved by Kevin\b|\b(CI|checks?|contract)\b.*\b(red|fail|failing|missing|pending)\b/i;
+
+/** True only when a blocked card is genuinely waiting on Kevin's decision. */
+export function isOwnerAction(status: string, blockKind: string, title: string, reason: string): boolean {
+  if (status !== 'blocked') return false;
+  if (NOT_OWNER_WAIT.test(`${blockKind} ${reason}`)) return false;
+  return /needs_input|approval|human|owner/i.test(blockKind) || /\b(kevin|approval|sudo|login|ok to|confirm|merge|grant)\b/i.test(`${title} ${reason}`);
 }
 
 export function collectHqSnapshot(cfg: HqConfig): HqSnapshot {

@@ -1,7 +1,7 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { activeWorkspace, run, type Board, type Command } from "@kvnloo/canvas-wm";
 import { hq } from "../src/desk/seeds";
-import { artifactWin, findWindow, planVoiceCommand, prRef, runVoiceCommand, type VoiceCommand } from "../src/desk/voiceBridge";
+import { artifactWin, connectStageVoice, findWindow, planVoiceCommand, prRef, runVoiceCommand, type VoiceCommand } from "../src/desk/voiceBridge";
 
 beforeAll(() => {
   (globalThis as { location?: unknown }).location = new URL("https://studio.example.ts.net:43290/?mode=desk&board=hq");
@@ -139,5 +139,26 @@ describe("stage seam (t_9ef2a912)", () => {
     const r = await runVoiceCommand(cmd({ verb: "dismiss_card", target: "live pulse" }), opts(hq(), seen), w);
     expect(r.by).toBe("bridge");
     expect(seen).toEqual([{ t: "close", id: "hq-pulse" }]);
+  });
+});
+
+describe("connectStageVoice (HQ stage subscribes to the voice bus)", () => {
+  it("runs a fresh command, acks by stage, and ignores stale replays", async () => {
+    const handlers: Record<string, (e: { data: string }) => void> = {};
+    class FakeES { onopen: unknown; onerror: unknown; constructor(public url: string) { (FakeES as unknown as { last: FakeES }).last = this; } addEventListener(n: string, f: (e: { data: string }) => void) { handlers[n] = f; } close() {} }
+    const g = globalThis as Record<string, unknown>;
+    g.EventSource = FakeES;
+    g.window = Object.assign(new EventTarget(), { location: g.location });
+    const posts: unknown[] = [];
+    g.fetch = vi.fn(async (_u: string, init: { body: string }) => { posts.push(JSON.parse(init.body)); return new Response("{}"); });
+    const seen: string[] = [];
+    const close = connectStageVoice((c) => { seen.push(c.verb); return { ok: true, said: "Done." }; });
+    expect((FakeES as unknown as { last: FakeES }).last.url).toContain("/api/desk/voice-events");
+    handlers.command!({ data: JSON.stringify({ id: "old", verb: "zoom", at: Date.now() - 60_000 }) });
+    handlers.command!({ data: JSON.stringify({ id: "new", verb: "spotlight_next_attention", at: Date.now() }) });
+    await Promise.resolve();
+    expect(seen).toEqual(["spotlight_next_attention"]);
+    expect(posts).toEqual([{ id: "new", ok: true, said: "Done.", by: "stage" }]);
+    close();
   });
 });

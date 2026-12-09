@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-C8cr7kQY.js","assets/protocol-CxI9IX4R.js","assets/index-rvwsmj9w.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-BNwwogH4.js","assets/PhysicsControlCenter-N1gUNnLW.css","assets/Stage-CB_rH0vH.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-BQ42DgTA.js","assets/protocol-CxI9IX4R.js","assets/index-Bro-H3XC.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-ozXh4xxX.js","assets/PhysicsControlCenter-Cdz9QcMl.css","assets/Stage-_q54ciGX.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { c as strokePath, l as AppCardNode, n as initToken, o as Sequencer, r as withT, s as parseEnvelope, t as __vitePreload } from "./index-rvwsmj9w.js";
+import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-Bro-H3XC.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -6285,7 +6285,7 @@ var ELEMENT_VIEW$1 = Object.freeze({
 var ELEMENT_LOOP = 9.6;
 var CLAIMED_SLOW = 2.2;
 var W$1 = ELEMENT_VIEW$1.w;
-var H$1 = ELEMENT_VIEW$1.h;
+var H$2 = ELEMENT_VIEW$1.h;
 var L = ELEMENT_LOOP;
 var CX = 80;
 var CY = 54;
@@ -7102,14 +7102,14 @@ function renderElement(specOrId, t = 0, o = {}) {
 		const text = spec.nodes[i]?.label;
 		if (!text) return;
 		const ly = (meta.id === "craid" && (i === 2 || i === 5) ? -1 : 1) > 0 ? y + r + sk.label + 1.4 : y - r - 2.4;
-		top.push(label(F, x, Math.min(H$1 - 2, ly), text, sk.muted));
+		top.push(label(F, x, Math.min(H$2 - 2, ly), text, sk.muted));
 	});
 	const marks = stateMarks(F, tt, labels && !o.showStatusBadge);
 	if (o.showStatusBadge) top.push(badge(F));
 	const dim = spec.state === "stale" ? .55 : spec.state === "blocked" ? .72 : spec.state === "paused" ? .9 : 1;
-	const w = fluid ? "" : ` width="${px}" height="${Math.round(px * H$1 / W$1)}"`;
+	const w = fluid ? "" : ` width="${px}" height="${Math.round(px * H$2 / W$1)}"`;
 	const title = `${spec.label} (${meta.symbol} ${meta.number}): ${stateLabel(spec.state)}`;
-	return `<svg class="lk-el-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H$1}"${w} role="img" aria-label="${esc$1(title)}" data-element="${meta.id}" data-state="${spec.state}" data-family="${meta.family}" data-status="${meta.tier}" data-provider="${spec.provider}" data-effort="${spec.effort}"${reduce ? " data-reduced=\"true\"" : ""}><title>${esc$1(title)}</title><g class="lk-el-back">${back.join("")}</g><g class="lk-el-graph" opacity="${n2$1(dim)}"><g class="lk-el-edges">${edges.join("")}</g><g class="lk-el-orbits">${orbs.join("")}</g><g class="lk-el-fx">${fx.join("")}</g>${halos.join("")}<g class="lk-el-nodes">${bodies.join("")}</g></g><g class="lk-el-top">${top.join("")}</g>${marks}</svg>`;
+	return `<svg class="lk-el-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H$2}"${w} role="img" aria-label="${esc$1(title)}" data-element="${meta.id}" data-state="${spec.state}" data-family="${meta.family}" data-status="${meta.tier}" data-provider="${spec.provider}" data-effort="${spec.effort}"${reduce ? " data-reduced=\"true\"" : ""}><title>${esc$1(title)}</title><g class="lk-el-back">${back.join("")}</g><g class="lk-el-graph" opacity="${n2$1(dim)}"><g class="lk-el-edges">${edges.join("")}</g><g class="lk-el-orbits">${orbs.join("")}</g><g class="lk-el-fx">${fx.join("")}</g>${halos.join("")}<g class="lk-el-nodes">${bodies.join("")}</g></g><g class="lk-el-top">${top.join("")}</g>${marks}</svg>`;
 }
 function edgeIndex(g, a, b) {
 	if (typeof a !== "number" || typeof b !== "number") return -1;
@@ -7259,7 +7259,7 @@ function envelopes(F, evs, back, top, labels) {
 				back.push(`<line x1="${n$1(hx0)}" y1="${n$1(hy0)}" x2="${n$1(hx0 + rr * Math.cos(ai))}" y2="${n$1(hy0 + rr * Math.sin(ai))}" stroke="${T0.info}" stroke-width="${i ? 1.6 : .8}" stroke-opacity="${n2$1(i ? .06 * (1 - i / 7) : .6)}" stroke-linecap="round"/>`);
 			}
 		}
-		if (labels) top.push(label(F, hx0, hy0 + rr + 6 > H$1 - 2 ? H$1 - 2 : hy0 + rr + 6, "observe · intervene on exception", T0.muted));
+		if (labels) top.push(label(F, hx0, hy0 + rr + 6 > H$2 - 2 ? H$2 - 2 : hy0 + rr + 6, "observe · intervene on exception", T0.muted));
 		return;
 	}
 	if (id === "blackboard") {
@@ -7349,8 +7349,8 @@ function envelopes(F, evs, back, top, labels) {
 		return;
 	}
 	if (id === "swarm" || id === "hybrid") {
-		back.push(`<rect x="5" y="5" width="${W$1 - 10}" height="${H$1 - 10}" rx="9" fill="none" stroke="${T0.warn}" stroke-width="0.7" stroke-opacity="0.45" stroke-dasharray="3 3"/>`);
-		if (labels) top.push(label(F, W$1 - 9, H$1 - 8, id === "swarm" ? "not inferred · needs bounded spawn" : "not inferred · needs explicit kinds", T0.warn, 4.2, "end"));
+		back.push(`<rect x="5" y="5" width="${W$1 - 10}" height="${H$2 - 10}" rx="9" fill="none" stroke="${T0.warn}" stroke-width="0.7" stroke-opacity="0.45" stroke-dasharray="3 3"/>`);
+		if (labels) top.push(label(F, W$1 - 9, H$2 - 8, id === "swarm" ? "not inferred · needs bounded spawn" : "not inferred · needs explicit kinds", T0.warn, 4.2, "end"));
 		return;
 	}
 	if (id === "solo" && labels) top.push(label(F, 20, 64, "task", T0.muted), label(F, 140, 64, "result", T0.muted));
@@ -7370,7 +7370,7 @@ function stateMarks(F, t, words) {
 	if (state === "claimed") return `<g class="lk-el-mark" data-mark="hollow"><circle cx="${x}" cy="${y}" r="3" fill="none" stroke="${T0.warn}" stroke-width="1"/></g>`;
 	if (state === "blocked") {
 		const p = F.reduce ? .5 : .5 - .5 * Math.cos(TAU$1 * t / (L / 2));
-		return `<g class="lk-el-mark" data-mark="contain"><rect x="3" y="3" width="${W$1 - 6}" height="${H$1 - 6}" rx="10" fill="${T0.bad}" fill-opacity="${n2$1(.03 + .04 * p)}" stroke="${T0.bad}" stroke-width="${n2$1(.8 + .8 * p)}" stroke-opacity="${n2$1(.35 + .45 * p)}"/><path d="M${n$1(x)} ${n$1(5.6)}L${n$1(x + 3.4)} ${n$1(11.6)}H${n$1(x - 3.4)}Z" fill="${T0.bad}"/><path d="M${n$1(x)} ${n$1(8)}V${n$1(9.9)}" stroke="${sk.bg}" stroke-width="0.8"/>` + (words ? label(F, x - 6, 11, "blocked", T0.bad, 4.6, "end", 600) : "") + "</g>";
+		return `<g class="lk-el-mark" data-mark="contain"><rect x="3" y="3" width="${W$1 - 6}" height="${H$2 - 6}" rx="10" fill="${T0.bad}" fill-opacity="${n2$1(.03 + .04 * p)}" stroke="${T0.bad}" stroke-width="${n2$1(.8 + .8 * p)}" stroke-opacity="${n2$1(.35 + .45 * p)}"/><path d="M${n$1(x)} ${n$1(5.6)}L${n$1(x + 3.4)} ${n$1(11.6)}H${n$1(x - 3.4)}Z" fill="${T0.bad}"/><path d="M${n$1(x)} ${n$1(8)}V${n$1(9.9)}" stroke="${sk.bg}" stroke-width="0.8"/>` + (words ? label(F, x - 6, 11, "blocked", T0.bad, 4.6, "end", 600) : "") + "</g>";
 	}
 	if (state === "unknown") return `<g class="lk-el-mark" data-mark="unknown"><circle cx="${x}" cy="${y}" r="3" fill="none" stroke="${T0.muted}" stroke-width="0.7" stroke-dasharray="1 1.2"/></g>`;
 	return "";
@@ -7378,7 +7378,7 @@ function stateMarks(F, t, words) {
 function badge(F) {
 	const { state, T0 } = F;
 	const c = T0[STATE_TONE[state] ?? "muted"];
-	return `<g class="lk-el-badge"><circle cx="8" cy="${H$1 - 7.4}" r="1.8" fill="${c}"/>${label(F, 12, H$1 - 5.6, stateLabel(state).toLowerCase(), c, 4.8, "start", 600)}</g>`;
+	return `<g class="lk-el-badge"><circle cx="8" cy="${H$2 - 7.4}" r="1.8" fill="${c}"/>${label(F, 12, H$2 - 5.6, stateLabel(state).toLowerCase(), c, 4.8, "start", 600)}</g>`;
 }
 var TIER_WORD = {
 	expressible: "expressible",
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-C8cr7kQY.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-BQ42DgTA.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -20473,6 +20473,975 @@ function TakuWidget({ onExpand }) {
 		})
 	});
 }
+// src/desk/multiplayer.ts
+/**
+* Multiplayer Room client for the Spatial Desk (server/room.ts, `/api/room/:board/*`).
+*
+* One board = one room. This tab joins with the review token it already holds (web/auth.ts), then:
+* - streams `/events` (SSE): presence, cursors, transcripts, ghost cards, drops, decisions, sync, snapshot_updated;
+* - heartbeats presence every 10s (the server forgets a peer after 25s) and leaves on pagehide;
+* - sends its cursor at most every 60ms, as fractions of the stage (0..1), so peers at other sizes line up;
+* - reconnects with exponential backoff and resumes from the last event id (`?after=`).
+*
+* Inert (no network at all) unless the page is served by `bin/ripple-review`, the board is not the private `hq`
+* board, there is no `?solo`, and the browser has EventSource. Agents and bots never act through this client:
+* they only propose ghost cards via `/ingest`; a human drops or dismisses them here.
+*/
+var H = {
+	"content-type": "application/json",
+	"x-ripple": "1"
+};
+var PALETTE = [
+	"#5fd3dc",
+	"#ffbf4d",
+	"#9be36b",
+	"#ff8fa3",
+	"#b49cff",
+	"#7aa2f7",
+	"#f7a072",
+	"#6ee7b7"
+];
+var ADJ = [
+	"Amber",
+	"Cobalt",
+	"Quiet",
+	"Swift",
+	"Lunar",
+	"Coral",
+	"Moss",
+	"Ivory"
+];
+var NOUN = [
+	"Heron",
+	"Fox",
+	"Lark",
+	"Otter",
+	"Wren",
+	"Lynx",
+	"Finch",
+	"Hare"
+];
+var pickOf = (a) => a[Math.floor(Math.random() * a.length)];
+var HEARTBEAT_MS = 1e4;
+var CURSOR_MS = 60;
+var NAME_MAX = 40;
+/** Whether this page may join a room for `board` (see the header). */
+function roomEnabled(board, opts = {}) {
+	if (typeof window === "undefined" || typeof EventSource === "undefined") return false;
+	if (opts.hq || board === "hq" || !/^[a-z0-9][a-z0-9-]{0,63}$/i.test(board)) return false;
+	if (new URLSearchParams(location.search).has("solo")) return false;
+	return servedByReview();
+}
+function loadSelf() {
+	const peerId = stored("ripple.room.peer", () => `h-${Math.random().toString(36).slice(2, 10)}`);
+	const name = stored("ripple.room.name", () => `${pickOf(ADJ)} ${pickOf(NOUN)}`).slice(0, NAME_MAX);
+	const raw = stored("ripple.room.color", () => pickOf(PALETTE));
+	return {
+		peerId,
+		name,
+		color: /^#[0-9a-f]{6}$/i.test(raw) ? raw : PALETTE[0]
+	};
+}
+var RoomClient = class {
+	board;
+	s;
+	subs = /* @__PURE__ */ new Set();
+	es = null;
+	lastSeq = 0;
+	backoff = 1e3;
+	timers = [];
+	retry = 0;
+	cursorAt = 0;
+	cursorPending;
+	cursorTimer = 0;
+	stopped = true;
+	offPagehide = null;
+	constructor(board, enabled) {
+		this.board = board;
+		this.s = {
+			enabled,
+			connected: false,
+			self: loadSelf(),
+			peers: [],
+			ghosts: [],
+			transcripts: [],
+			decisions: {},
+			dropped: [],
+			layer: null,
+			focusedNodeId: null,
+			presenterPeerId: null,
+			rev: 0,
+			snapshotSeq: 0
+		};
+	}
+	get = () => this.s;
+	subscribe = (f) => {
+		this.subs.add(f);
+		return () => {
+			this.subs.delete(f);
+		};
+	};
+	set(p) {
+		this.s = {
+			...this.s,
+			...p
+		};
+		for (const f of this.subs) f();
+	}
+	url(op) {
+		return `/api/room/${encodeURIComponent(this.board)}/${op}`;
+	}
+	start() {
+		if (!this.s.enabled || !this.stopped) return;
+		this.stopped = false;
+		this.connect();
+		this.heartbeat();
+		this.timers.push(window.setInterval(() => void this.heartbeat(), HEARTBEAT_MS));
+		const leave = () => {
+			fetch(this.url("presence"), {
+				method: "POST",
+				headers: H,
+				body: JSON.stringify({
+					peerId: this.s.self.peerId,
+					leave: true
+				}),
+				keepalive: true
+			}).catch(() => {});
+		};
+		window.addEventListener("pagehide", leave);
+		this.offPagehide = () => window.removeEventListener("pagehide", leave);
+	}
+	stop() {
+		if (this.stopped) return;
+		this.stopped = true;
+		this.es?.close();
+		this.es = null;
+		for (const t of this.timers) window.clearInterval(t);
+		this.timers = [];
+		window.clearTimeout(this.retry);
+		window.clearTimeout(this.cursorTimer);
+		this.offPagehide?.();
+		this.offPagehide = null;
+		this.post("presence", {
+			peerId: this.s.self.peerId,
+			leave: true
+		});
+		this.set({ connected: false });
+	}
+	connect() {
+		if (this.stopped) return;
+		const after = this.lastSeq ? `?after=${this.lastSeq}` : "";
+		const es = new EventSource(withT(this.url("events") + after));
+		this.es = es;
+		const on = (name, f) => es.addEventListener(name, (e) => {
+			const m = e;
+			const id = Number(m.lastEventId);
+			if (Number.isFinite(id) && id > this.lastSeq) this.lastSeq = id;
+			let d;
+			try {
+				d = JSON.parse(m.data);
+			} catch {
+				return;
+			}
+			f(d);
+		});
+		es.onopen = () => {
+			this.backoff = 1e3;
+			this.set({ connected: true });
+		};
+		es.onerror = () => {
+			this.set({ connected: false });
+			if (es.readyState === EventSource.CLOSED) {
+				es.close();
+				if (this.es === es) this.es = null;
+				window.clearTimeout(this.retry);
+				this.retry = window.setTimeout(() => this.connect(), this.backoff);
+				this.backoff = Math.min(3e4, this.backoff * 2);
+			}
+		};
+		on("init", (d) => this.applyState(d));
+		on("presence", (d) => this.set({
+			peers: Array.isArray(d.peers) ? d.peers : this.s.peers,
+			...d.presenterPeerId !== void 0 ? { presenterPeerId: d.presenterPeerId } : {}
+		}));
+		on("cursor", (d) => this.set({ peers: this.s.peers.map((p) => p.peerId === d.peerId ? {
+			...p,
+			cursor: d.cursor
+		} : p) }));
+		on("transcript", (t) => {
+			const rest = this.s.transcripts.filter((x) => x.id !== t.id);
+			this.set({ transcripts: [...rest, t].slice(-200) });
+		});
+		on("ghost", (g) => {
+			const i = this.s.ghosts.findIndex((x) => x.id === g.id);
+			this.set({ ghosts: i < 0 ? [...this.s.ghosts, g] : this.s.ghosts.map((x) => x.id === g.id ? g : x) });
+		});
+		on("ghost_drop", (d) => this.set({
+			ghosts: this.s.ghosts.filter((x) => x.id !== d.ghostId),
+			dropped: [...this.s.dropped.filter((x) => x.id !== d.ghostId), d.card],
+			rev: d.rev ?? this.s.rev
+		}));
+		on("ghost_dismiss", (d) => this.set({
+			ghosts: this.s.ghosts.filter((x) => x.id !== d.ghostId),
+			rev: d.rev ?? this.s.rev
+		}));
+		on("decision", (d) => this.set({
+			decisions: {
+				...this.s.decisions,
+				[d.decisionId]: {
+					pick: d.pick,
+					by: d.by,
+					peerId: d.peerId,
+					ts: d.ts
+				}
+			},
+			rev: d.rev ?? this.s.rev
+		}));
+		on("sync", (d) => {
+			if (d.board && typeof d.board === "object") this.set({
+				layer: d.board.layer ?? null,
+				focusedNodeId: d.board.focusedNodeId ?? null,
+				rev: d.rev ?? this.s.rev
+			});
+		});
+		on("snapshot_updated", () => this.set({ snapshotSeq: this.s.snapshotSeq + 1 }));
+	}
+	applyState(d) {
+		if (!d || typeof d !== "object") return;
+		const b = d.board ?? {};
+		this.set({
+			peers: Array.isArray(d.peers) ? d.peers : [],
+			ghosts: Array.isArray(d.ghosts) ? d.ghosts : [],
+			transcripts: Array.isArray(d.transcripts) ? d.transcripts : [],
+			decisions: b.decisions && typeof b.decisions === "object" ? b.decisions : {},
+			dropped: Array.isArray(b.droppedCards) ? b.droppedCards : [],
+			layer: b.layer ?? null,
+			focusedNodeId: b.focusedNodeId ?? null,
+			presenterPeerId: b.presenterPeerId ?? null,
+			rev: Number(d.rev) || 0
+		});
+	}
+	async post(op, body) {
+		try {
+			const r = await fetch(this.url(op), {
+				method: "POST",
+				headers: H,
+				body: JSON.stringify(body),
+				keepalive: op === "presence"
+			});
+			const j = await r.json().catch(() => ({}));
+			return r.ok ? j : {
+				error: j?.error ?? `HTTP ${r.status}`,
+				status: r.status
+			};
+		} catch (e) {
+			return { error: String(e) };
+		}
+	}
+	heartbeat() {
+		const { peerId, name, color } = this.s.self;
+		return this.post("presence", {
+			peerId,
+			name,
+			color,
+			role: "human",
+			...this.here
+		});
+	}
+	here = {};
+	/** Where this human is looking (layer, focused node). Shared through presence so others can Follow. */
+	where(w) {
+		const next = {
+			...this.here,
+			...w
+		};
+		if (next.layer === this.here.layer && next.focusedNodeId === this.here.focusedNodeId) return;
+		this.here = next;
+		if (this.s.enabled && !this.stopped) this.heartbeat();
+	}
+	/** Cursor as fractions of the shared stage, or null when it leaves. Throttled to one POST per 60ms. */
+	cursor(c) {
+		if (!this.s.enabled || this.stopped) return;
+		this.cursorPending = c;
+		const wait = this.cursorAt + CURSOR_MS - Date.now();
+		if (wait > 0) {
+			if (!this.cursorTimer) this.cursorTimer = window.setTimeout(() => {
+				this.cursorTimer = 0;
+				this.flushCursor();
+			}, wait);
+			return;
+		}
+		this.flushCursor();
+	}
+	flushCursor() {
+		if (this.cursorPending === void 0) return;
+		const cursor = this.cursorPending;
+		this.cursorPending = void 0;
+		this.cursorAt = Date.now();
+		this.post("presence", {
+			peerId: this.s.self.peerId,
+			cursor
+		});
+	}
+	setName(raw) {
+		const name = raw.replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+		if (!name) return;
+		try {
+			localStorage.setItem("ripple.room.name", name);
+		} catch {}
+		this.set({ self: {
+			...this.s.self,
+			name
+		} });
+		if (this.s.enabled && !this.stopped) this.heartbeat();
+	}
+	sync(action, extra) {
+		return this.post("sync", {
+			peerId: this.s.self.peerId,
+			name: this.s.self.name,
+			action,
+			...extra
+		});
+	}
+	pick(decisionId, pick) {
+		return this.s.enabled ? this.sync("decision_pick", {
+			decisionId,
+			pick
+		}) : Promise.resolve(null);
+	}
+	drop(ghostId) {
+		return this.sync("drop_ghost", { ghostId });
+	}
+	dismiss(ghostId) {
+		return this.sync("dismiss_ghost", { ghostId });
+	}
+	setFocus(focusedNodeId) {
+		return this.s.enabled ? this.sync("set_focus", { focusedNodeId }) : Promise.resolve(null);
+	}
+	setLayer(layer) {
+		return this.s.enabled ? this.sync("set_layer", { layer }) : Promise.resolve(null);
+	}
+	/** Mint a scoped bot token (ingest + state of this board only). Shown once in the sheet; never logged. */
+	async mintBot(name) {
+		const r = await this.post("bots", { name });
+		return r?.token ? { token: r.token } : { error: r?.error ?? "could not mint a token" };
+	}
+	/** The webhook path end to end: a harmless note ghost proposed through /ingest, as a bot would. */
+	testGhost() {
+		return this.post("ingest", {
+			type: "ghost",
+			kind: "note",
+			bot: "webhook",
+			title: "Test ghost",
+			body: "Sent from the invite sheet. Drop it to reveal it on everyone's desk, or dismiss it."
+		});
+	}
+	origin() {
+		return location.origin;
+	}
+	ingestUrl() {
+		return `${location.origin}${this.url("ingest")}`;
+	}
+	shareLink() {
+		const t = currentToken();
+		return `${location.origin}/?mode=desk&board=${encodeURIComponent(this.board)}${t ? `#t=${t}` : ""}`;
+	}
+	hasToken() {
+		return !!currentToken();
+	}
+};
+/** One RoomClient per mounted board; started on mount, stopped (leave) on unmount. */
+function useRoom(board, opts = {}) {
+	const enabled = roomEnabled(board, opts);
+	const room = (0, import_react.useMemo)(() => new RoomClient(board, enabled), [board, enabled]);
+	(0, import_react.useEffect)(() => {
+		room.start();
+		return () => room.stop();
+	}, [room]);
+	return {
+		room,
+		state: (0, import_react.useSyncExternalStore)(room.subscribe, room.get, room.get)
+	};
+}
+// src/desk/RoomUI.tsx
+/**
+* Multiplayer Room UI: presence bar, invite / connect-a-bot sheet, remote cursors, Ghost Tray, dropped cards and
+* the live transcript. Pure views over `RoomClient` (multiplayer.ts); every value comes from tokens.css.
+*
+* Safety: bot cards arrive as untrusted ghosts. Their text renders as text; their HTML only ever renders inside
+* `<iframe sandbox="allow-scripts">` (no allow-same-origin, so an opaque origin with no cookies, storage or
+* parent access) behind the same no-network CSP the review cards use. Only a human can Drop or Dismiss.
+*/
+var initials = (n) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || "?";
+var sh = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+function PresenceBar({ room, state, following, onFollow, onInvite }) {
+	const others = state.peers.filter((p) => p.peerId !== state.self.peerId);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "rm-presence",
+		"data-testid": "room-presence",
+		"data-connected": state.connected ? "1" : "0",
+		"aria-label": "People in this room",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "rm-live",
+				title: state.connected ? "Connected" : "Reconnecting",
+				"aria-hidden": true,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelfPill, {
+				room,
+				state
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "rm-peers",
+				"data-testid": "room-peers",
+				"data-count": others.length,
+				children: others.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PeerPill, {
+					p,
+					following: following === p.peerId,
+					onFollow
+				}, p.peerId))
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				className: "rm-btn rm-primary",
+				"data-testid": "room-invite",
+				onClick: onInvite,
+				children: "Invite"
+			})
+		]
+	});
+}
+function SelfPill({ room, state }) {
+	const [edit, setEdit] = (0, import_react.useState)(false);
+	const [v, setV] = (0, import_react.useState)(state.self.name);
+	(0, import_react.useEffect)(() => {
+		if (!edit) setV(state.self.name);
+	}, [state.self.name, edit]);
+	const done = () => {
+		room.setName(v);
+		setEdit(false);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: "rm-pill is-self",
+		style: { "--rm-c": state.self.color },
+		"data-testid": "room-self",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", {
+			className: "rm-av",
+			"aria-hidden": true,
+			children: initials(state.self.name)
+		}), edit ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+			autoFocus: true,
+			"aria-label": "Your name",
+			"data-testid": "room-name-input",
+			value: v,
+			maxLength: 40,
+			onChange: (e) => setV(e.target.value),
+			onBlur: done,
+			onKeyDown: (e) => {
+				if (e.key === "Enter") done();
+				if (e.key === "Escape") {
+					setV(state.self.name);
+					setEdit(false);
+				}
+			}
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			className: "rm-name",
+			title: "Change your name",
+			"data-testid": "room-name",
+			onClick: () => setEdit(true),
+			children: [
+				state.self.name,
+				" ",
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "(you)" })
+			]
+		})]
+	});
+}
+function PeerPill({ p, following, onFollow }) {
+	const bot = p.role === "agent";
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: `rm-pill${following ? " is-following" : ""}`,
+		style: { "--rm-c": p.color },
+		"data-testid": "room-peer",
+		"data-role": p.role,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", {
+				className: "rm-av",
+				"aria-hidden": true,
+				children: bot ? "◇" : initials(p.name)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "rm-pname",
+				children: p.name
+			}),
+			bot && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "rm-badge",
+				"data-testid": "room-bot-badge",
+				children: "bot"
+			}),
+			!bot && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				className: "rm-follow",
+				"aria-pressed": following,
+				title: following ? `Stop following ${p.name}` : `Follow ${p.name}`,
+				"data-testid": "room-follow",
+				onClick: () => onFollow(following ? null : p.peerId),
+				children: following ? "Following" : "Follow"
+			})
+		]
+	});
+}
+/** Mirror a followed peer's layer and focused node into this view. Stops if they leave. */
+function useFollow(state, apply) {
+	const [following, setFollowing] = (0, import_react.useState)(null);
+	const target = following ? state.peers.find((p) => p.peerId === following) : void 0;
+	const last = (0, import_react.useRef)("");
+	(0, import_react.useEffect)(() => {
+		if (following && !target) setFollowing(null);
+	}, [following, target]);
+	(0, import_react.useEffect)(() => {
+		if (!target) {
+			last.current = "";
+			return;
+		}
+		const key = `${target.layer ?? ""}|${target.focusedNodeId ?? ""}`;
+		if (key === last.current) return;
+		last.current = key;
+		apply({
+			layer: target.layer,
+			focusedNodeId: target.focusedNodeId ?? null
+		});
+	}, [target, apply]);
+	return [following, setFollowing];
+}
+/** Shares this pointer (viewport fractions) and draws everyone else's. The overlay never takes a click. */
+function RemoteCursors({ room, state }) {
+	(0, import_react.useEffect)(() => {
+		if (!state.enabled) return;
+		const move = (e) => room.cursor({
+			x: +(e.clientX / innerWidth).toFixed(4),
+			y: +(e.clientY / innerHeight).toFixed(4)
+		});
+		const out = (e) => {
+			if (!e.relatedTarget) room.cursor(null);
+		};
+		window.addEventListener("pointermove", move, { passive: true });
+		document.documentElement.addEventListener("pointerleave", out);
+		return () => {
+			window.removeEventListener("pointermove", move);
+			document.documentElement.removeEventListener("pointerleave", out);
+		};
+	}, [room, state.enabled]);
+	const others = state.peers.filter((p) => p.peerId !== state.self.peerId && p.cursor);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "rm-cursors rm-scope",
+		"aria-hidden": true,
+		"data-testid": "room-cursors",
+		children: others.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+			className: "rm-cursor",
+			"data-testid": "room-cursor",
+			style: {
+				left: `${p.cursor.x * 100}%`,
+				top: `${p.cursor.y * 100}%`,
+				"--rm-c": p.color
+			},
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+				width: "16",
+				height: "16",
+				viewBox: "0 0 16 16",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M1 1l5.5 13 2-5.5L14 6.5z" })
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: p.name })]
+		}, p.peerId))
+	});
+}
+function InviteSheet({ room, open, onClose }) {
+	const [tab, setTab] = (0, import_react.useState)("share");
+	const [bot, setBot] = (0, import_react.useState)("meet");
+	const [token, setToken] = (0, import_react.useState)("");
+	const [note, setNote] = (0, import_react.useState)("");
+	const box = (0, import_react.useRef)(null);
+	(0, import_react.useEffect)(() => {
+		if (!open) return;
+		const k = (e) => {
+			if (e.key === "Escape") onClose();
+		};
+		window.addEventListener("keydown", k);
+		box.current?.querySelector("[role=tab][aria-selected=true]")?.focus();
+		return () => window.removeEventListener("keydown", k);
+	}, [open, onClose]);
+	(0, import_react.useEffect)(() => {
+		if (!open) {
+			setToken("");
+			setNote("");
+		}
+	}, [open]);
+	if (!open) return null;
+	const link = room.shareLink();
+	const ingest = room.ingestUrl();
+	const auth = token ? ` \\\n  -H ${sh(`Authorization: Bearer ${token}`)}` : room.hasToken() ? ` \\\n  -H 'Authorization: Bearer <bot token>'` : "";
+	const curlT = `curl -X POST ${sh(ingest)} \\\n  -H 'content-type: application/json' -H 'x-ripple: 1'${auth} \\\n  -d '{"type":"transcript","speaker":"Ada","text":"Hello room","final":true}'`;
+	const curlG = `curl -X POST ${sh(ingest)} \\\n  -H 'content-type: application/json' -H 'x-ripple: 1'${auth} \\\n  -d '{"type":"ghost","kind":"note","title":"Idea from the meeting","bot":"meet"}'`;
+	const hermes = `hermes plugins install kvnloo/ripple/plugin --enable && hermes ripple join ${sh(link)} --setup`;
+	const mint = async () => {
+		setNote("");
+		const r = await room.mintBot(bot.trim().toLowerCase());
+		if (r.token) {
+			setToken(r.token);
+			setNote("Copy it now: it is shown once. It can only post to this board's ingest and read its state.");
+		} else setNote(r.error ?? "Could not mint a token.");
+	};
+	const test = async () => {
+		const r = await room.testGhost();
+		setNote(r?.ok ? "Test ghost sent: it is in the Ghost Tray for everyone in the room." : `Not sent: ${r?.error ?? "unknown error"}`);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "rm-modal rm-scope",
+		"data-testid": "room-invite-sheet",
+		onPointerDown: (e) => {
+			if (e.target === e.currentTarget) onClose();
+		},
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			role: "dialog",
+			"aria-modal": "true",
+			"aria-labelledby": "rm-invite-h",
+			ref: box,
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+					id: "rm-invite-h",
+					children: "Invite to this desk"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: "rm-x",
+					"aria-label": "Close",
+					"data-testid": "room-invite-close",
+					onClick: onClose,
+					children: "×"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "rm-tabs",
+					role: "tablist",
+					"aria-label": "Invite",
+					children: [
+						["share", "Share link"],
+						["bot", "Meet bot / webhook"],
+						["hermes", "Hermes"]
+					].map(([id, l]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						role: "tab",
+						"aria-selected": tab === id,
+						className: tab === id ? "is-on" : "",
+						"data-testid": `room-tab-${id}`,
+						onClick: () => setTab(id),
+						children: l
+					}, id))
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "rm-body",
+					role: "tabpanel",
+					children: [
+						tab === "share" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: ["Anyone with this link joins this desk live: presence, cursors, decisions and the Ghost Tray.", room.hasToken() ? " It carries this room's token, so share it only with people you trust." : ""] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+							label: "Room link",
+							value: link,
+							testid: "room-share-link"
+						})] }),
+						tab === "bot" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+								"Point a Google Meet bot or any webhook at this board. It can post live transcript lines and propose ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: "ghost" }),
+								" cards; a person drops or dismisses them. Bots never edit people's cards or decisions."
+							] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+								label: "Ingest URL",
+								value: ingest,
+								testid: "room-ingest-url"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "rm-row",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+										className: "rm-field",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Bot name" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											value: bot,
+											maxLength: 32,
+											onChange: (e) => setBot(e.target.value),
+											"data-testid": "room-bot-name"
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										className: "rm-btn",
+										"data-testid": "room-mint",
+										onClick: () => void mint(),
+										children: "Mint bot token"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										className: "rm-btn rm-primary",
+										"data-testid": "room-test-ghost",
+										onClick: () => void test(),
+										children: "Send test ghost"
+									})
+								]
+							}),
+							token && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+								label: "Bot token (shown once)",
+								value: token,
+								testid: "room-bot-token",
+								secret: true
+							}),
+							note && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "rm-note",
+								role: "status",
+								"data-testid": "room-note",
+								children: note
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+								label: "Transcript line",
+								value: curlT,
+								testid: "room-curl",
+								multiline: true
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+								label: "Ghost card",
+								value: curlG,
+								multiline: true
+							})
+						] }),
+						tab === "hermes" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
+								"Bring a Hermes agent into this desk. It joins as a bot, reads the room, and proposes ghost cards. ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "--setup" }),
+								" turns on owner-only mode after you confirm."
+							] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+								label: "One line",
+								value: hermes,
+								testid: "room-hermes-cmd",
+								multiline: true
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "rm-muted",
+								children: "Details: docs/JOIN.md in the ripple repo."
+							})
+						] })
+					]
+				})
+			]
+		})
+	});
+}
+function Copy({ label, value, testid, multiline, secret }) {
+	const [ok, setOk] = (0, import_react.useState)(false);
+	const copy = async () => {
+		try {
+			await navigator.clipboard.writeText(value);
+			setOk(true);
+			setTimeout(() => setOk(false), 1400);
+		} catch {}
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `rm-copy${secret ? " is-secret" : ""}`,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+			className: "rm-copy-l",
+			children: label
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [multiline ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
+			"data-testid": testid,
+			tabIndex: 0,
+			children: value
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+			readOnly: true,
+			value,
+			"data-testid": testid,
+			onFocus: (e) => e.currentTarget.select()
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+			type: "button",
+			className: "rm-btn",
+			onClick: () => void copy(),
+			children: ok ? "Copied" : "Copy"
+		})] })]
+	});
+}
+function srcdoc(html) {
+	return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CARD_CSP}"><style>body{margin:8px;font:13px system-ui;color:#ece8df;background:#16150f}</style>${html}`;
+}
+function CardBody({ g }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+		g.body && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "rm-gbody",
+			children: g.body
+		}),
+		g.url && /^https?:\/\//i.test(g.url) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+			className: "rm-glink",
+			href: g.url,
+			target: "_blank",
+			rel: "noopener noreferrer nofollow",
+			children: g.url
+		}),
+		g.html && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("iframe", {
+			className: "rm-frame",
+			title: `${g.title} preview`,
+			sandbox: "allow-scripts",
+			referrerPolicy: "no-referrer",
+			srcDoc: srcdoc(g.html),
+			"data-testid": "room-ghost-frame"
+		})
+	] });
+}
+function Checks({ g }) {
+	if (!g.checks) return null;
+	const all = g.checks.total > 0 && g.checks.passed === g.checks.total;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+		className: `rm-checks${all ? " is-ok" : ""}`,
+		"data-testid": "room-ghost-checks",
+		children: [
+			"checks ",
+			g.checks.passed,
+			"/",
+			g.checks.total
+		]
+	});
+}
+function GhostTray({ room, state }) {
+	const [openDropped, setOpenDropped] = (0, import_react.useState)(false);
+	if (!state.ghosts.length && !state.dropped.length) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "rm-tray",
+		"data-testid": "room-ghost-tray",
+		children: [
+			state.ghosts.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+				className: "rm-tray-h",
+				children: ["Ghost Tray ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: state.ghosts.length })]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "rm-ghosts",
+				children: state.ghosts.map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+					className: "rm-ghost",
+					"data-testid": "room-ghost",
+					"data-kind": g.kind,
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "rm-badge",
+								title: g.source,
+								children: ["bot · ", g.bot]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: g.kind }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Checks, { g }),
+							g.done && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "rm-done",
+								children: "done"
+							})
+						] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", { children: g.title }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CardBody, { g }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "rm-btn rm-primary",
+							"data-testid": "room-ghost-drop",
+							onClick: () => void room.drop(g.id),
+							children: "Drop"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							className: "rm-btn",
+							"data-testid": "room-ghost-dismiss",
+							onClick: () => void room.dismiss(g.id),
+							children: "Dismiss"
+						})] })
+					]
+				}, g.id))
+			}),
+			state.dropped.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "rm-dropped",
+				"data-testid": "room-dropped",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					className: "rm-btn",
+					"aria-expanded": openDropped,
+					onClick: () => setOpenDropped((o) => !o),
+					"data-testid": "room-dropped-toggle",
+					children: ["On the desk ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", {
+						"data-testid": "room-dropped-count",
+						children: state.dropped.length
+					})]
+				}), openDropped && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: state.dropped.slice().reverse().map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+					"data-testid": "room-dropped-card",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: c.title }),
+						" ",
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [c.bot, c.revealedBy ? ` · dropped by ${c.revealedBy}` : ""] }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CardBody, { g: c })
+					]
+				}, c.id)) })]
+			})
+		]
+	});
+}
+function TranscriptStrip({ state }) {
+	const [open, setOpen] = (0, import_react.useState)(false);
+	const end = (0, import_react.useRef)(null);
+	const lines = state.transcripts;
+	(0, import_react.useEffect)(() => {
+		if (open) end.current?.lastElementChild?.scrollIntoView({ block: "nearest" });
+	}, [open, lines.length]);
+	if (!lines.length) return null;
+	const last = lines[lines.length - 1];
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `rm-transcript${open ? " is-open" : ""}`,
+		"data-testid": "room-transcript",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			type: "button",
+			className: "rm-tline",
+			"aria-expanded": open,
+			onClick: () => setOpen((o) => !o),
+			"data-testid": "room-transcript-toggle",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "rm-tdot",
+					"aria-hidden": true
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "rm-tlast",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: last.speaker }),
+						" ",
+						last.text
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: open ? "Hide" : `Transcript · ${lines.length}` })
+			]
+		}), open && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", {
+			ref: end,
+			children: lines.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+				className: t.final ? "" : "is-partial",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: t.speaker }),
+					" ",
+					t.text
+				]
+			}, t.id))
+		})]
+	});
+}
+/** The room strip below a board's header: Ghost Tray, dropped cards, transcript. Renders nothing when empty. */
+function RoomStrip({ room, state, children }) {
+	if (!state.enabled) return null;
+	if (!state.ghosts.length && !state.dropped.length && !state.transcripts.length && !children) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		className: "rm-strip rm-scope",
+		"aria-label": "Room",
+		"data-testid": "room-strip",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TranscriptStrip, { state }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GhostTray, {
+				room,
+				state
+			}),
+			children
+		]
+	});
+}
 // src/desk/Desk.tsx
 /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
 var TWEEN_MS = 800;
@@ -21107,6 +22076,18 @@ function Desk({ initial, store, test, film = false }) {
 	const focusTitle = ws.focus ? board.windows[ws.focus]?.title ?? "" : "";
 	const themeName = THEMES.find((t) => t.id === theme).name;
 	const focusWin = ws.focus ? board.windows[ws.focus] : Object.values(board.windows).find((w) => ws.order.includes(w.id));
+	const { room, state: rs } = useRoom(board.id, { hq: hasHq || board.id === "hq" });
+	const [invite, setInvite] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		room.where({ focusedNodeId: ws.focus ?? null });
+	}, [room, ws.focus]);
+	const [following, setFollowing] = useFollow(rs, (0, import_react.useCallback)((w) => {
+		const id = w.focusedNodeId;
+		if (id && boardRef.current.windows[id] && activeWorkspace(boardRef.current).focus !== id) dispatch({
+			t: "focus",
+			to: { id }
+		});
+	}, [dispatch]));
 	const phoneHqView = phone && hasHq && typeof focusWin?.props?.hqView === "string" ? focusWin.props.hqView : null;
 	const phoneTakuView = phone && hasTaku && typeof focusWin?.props?.takuView === "string" ? focusWin.props.takuView : null;
 	const wsWindows = ws.order.map((id) => board.windows[id]).filter((w) => Boolean(w));
@@ -21477,8 +22458,36 @@ function Desk({ initial, store, test, film = false }) {
 							demoIds.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DemoDock, {
 								bus,
 								ids: demoIds
+							}),
+							rs.enabled && !phoneTakuView && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+								className: "dk-room",
+								"data-chrome": true,
+								"data-scroll": true,
+								"aria-label": "Room",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceBar, {
+									room,
+									state: rs,
+									following,
+									onFollow: setFollowing,
+									onInvite: () => setInvite(true)
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoomStrip, {
+									room,
+									state: rs
+								})]
 							})
 						]
+					}),
+					rs.enabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RemoteCursors, {
+						room,
+						state: rs
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						"data-chrome": true,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(InviteSheet, {
+							room,
+							open: invite,
+							onClose: () => setInvite(false)
+						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sheet, {
 						open: help,
@@ -21860,7 +22869,7 @@ async function mountDesk(root) {
 	const q = new URLSearchParams(location.search);
 	if (q.get("board") === "physics") {
 		const { PhysicsControlCenter } = await __vitePreload(async () => {
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-BNwwogH4.js");
+			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-ozXh4xxX.js");
 			return { PhysicsControlCenter };
 		}, __vite__mapDeps([4,1,2,3,5]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhysicsControlCenter, { test: q.has("test") }));
@@ -21870,7 +22879,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-CB_rH0vH.js");
+			const { AttentionStage } = await import("./Stage-_q54ciGX.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([6,1,7]));
 		const theme = pickTheme(board.id);
@@ -21892,4 +22901,4 @@ async function mountDesk(root) {
 function isHqBoard(board) {
 	return Object.values(board.windows).some((w) => typeof w.props?.hqView === "string");
 }
-export { mountDesk, prRef as n, connectStageVoice as t };
+export { useFollow as a, prRef as c, RoomStrip as i, mountDesk, PresenceBar as n, useRoom as o, RemoteCursors as r, connectStageVoice as s, InviteSheet as t };

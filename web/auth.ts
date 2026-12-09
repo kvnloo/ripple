@@ -37,6 +37,11 @@ export function initToken(): string {
   return token;
 }
 
+/** The room token, for the invite sheet's share link and curl lines. Never log it. */
+export function currentToken(): string {
+  return token;
+}
+
 /** Same-origin path + token, for URLs that cannot carry a header (img src). */
 export function withT(u: string): string {
   if (!token || !u.startsWith('/')) return u;

@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import type { HqSnapshot } from "../hqTypes";
 import { crystal, emit, parseCommand, parseInput, parseStatus, verbFromText, type Crystal, type InputEvent, type VoiceCommand, type VoiceStatus, type Zoom } from "./bus";
 import { AttentionCard } from "./cards";
+import { connectStageVoice, prRef } from "../voiceBridge";
 import { arrange, rank, resolveTarget, step, TIER_LABEL, type AttentionItem } from "./score";
 import "../ui/tokens.css";
 import "./stage.css";
@@ -87,7 +88,7 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
   latest.current = { items, live, spot, dismissed, pinned };
 
   // ---- verbs (voice, typed, gestures, keys all land here) ----
-  const run = useCallback((c: VoiceCommand): string => {
+  const runCmd = useCallback((c: VoiceCommand): { ok: boolean; said: string } => {
     const { live: L, spot: S, dismissed: D, pinned: P } = latest.current;
     const target = c.target ? resolveTarget(L, c.target) : S?.id ?? null;
     const item = target ? L.find((i) => i.id === target) : undefined;
@@ -101,7 +102,18 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
         if (item?.pr) { glide(() => { setFocusId(item.id); setZoom("detail"); }); said = `Diff for ${item.pr.repo} #${item.pr.number}.`; } else { ok = false; said = "No diff for that."; }
         break;
       case "open_pr":
-        if (item?.url) { glide(() => setFocusId(item.id)); window.open(item.url, "_blank", "noopener"); said = `Opened ${item.title}.`; } else { ok = false; said = "Nothing to open."; }
+        if (item?.url) {
+          glide(() => setFocusId(item.id));
+          const w = window.open(item.url, "_blank", "noopener");
+          said = w ? `Opened ${item.title}.` : `Showing ${item.title}; the browser blocked the new tab.`;
+        } else {
+          // Not in the snapshot yet (fresh PR): still say something true, and open it when the browser lets us.
+          const ref = prRef(c.target ?? "", c.url);
+          if (ref) {
+            const w = window.open(`https://github.com/${ref.repo}/pull/${ref.number}`, "_blank", "noopener");
+            said = w ? `Opened ${ref.repo.split("/")[1]} PR ${ref.number}.` : `${ref.repo.split("/")[1]} PR ${ref.number} isn't on the stage yet and the browser blocked the new tab.`;
+          } else { ok = false; said = "Nothing to open."; }
+        }
         break;
       case "switch_board":
         if (c.board || c.target) { said = `Switching to ${c.board ?? c.target}.`; const b = (c.board ?? c.target)!; window.setTimeout(() => { location.href = boardHref(b); }, 60); } else { ok = false; said = "Which board?"; }
@@ -133,8 +145,12 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
     }
     setAck(said);
     emit("ripple:voice-ack", { verb: c.verb, ok, said });
-    return said;
+    return { ok, said };
   }, []);
+  const run = useCallback((c: VoiceCommand): string => runCmd(c).said, [runCmd]);
+
+  // The stage is the HQ's only surface, so it owns the voice bus subscription (the Desk's useVoiceBridge never mounts here).
+  useEffect(() => connectStageVoice(runCmd), [runCmd]);
 
   // ---- universal input: any partial (voice / typed / T3 / gaze) reacts in the next frame ----
   const input = useCallback((e: InputEvent) => {

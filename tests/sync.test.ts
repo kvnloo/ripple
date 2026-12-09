@@ -509,6 +509,7 @@ describe('infra (dry run only)', () => {
     walk(join(ROOT, 'infra'));
     files.push(join(ROOT, 'bin/ripple-sync'), join(ROOT, 'server/sync.ts'), join(ROOT, 'server/session-store.ts'), join(ROOT, 'tests/sync.test.ts'));
     if (existsSync(join(ROOT, 'docs/GCP-HOSTING.md'))) files.push(join(ROOT, 'docs/GCP-HOSTING.md'));
+    for (const f of ['server/room.ts', 'tests/room.test.ts', 'tests/ingest.test.ts', 'docs/JOIN.md']) if (existsSync(join(ROOT, f))) files.push(join(ROOT, f));
     const bad: string[] = [];
     const rules: [string, RegExp][] = [
       ['email', /(?<![\w/])(?!git@)[\w.+-]+@(?!anthropic\.com)[\w-]+\.(com|net|org|io|dev)\b/],

@@ -192,8 +192,9 @@ export async function syncOnce(o: SyncOptions): Promise<SyncSummary> {
     label: 'board',
     ext: '.json',
     base: state.boards,
-    local: new Map(boardEntries(BOARDS).map((e) => [e.id, e.sha256])),
-    remote: new Map(man.boards.filter((e) => BOARD_ID.test(e.id)).map((e) => [e.id, e.sha256])),
+    // hq is the operator's private board: never pushed to (or pulled from) a hosted mirror.
+    local: new Map(boardEntries(BOARDS).filter((e) => e.id !== 'hq').map((e) => [e.id, e.sha256])),
+    remote: new Map(man.boards.filter((e) => BOARD_ID.test(e.id) && e.id !== 'hq').map((e) => [e.id, e.sha256])),
     name: (id) => id,
     readLocal: (id) => readFileSync(join(BOARDS, `${id}.json`), 'utf8'),
     writeLocal: (id, t) => atomicWrite(join(BOARDS, `${id}.json`), t),

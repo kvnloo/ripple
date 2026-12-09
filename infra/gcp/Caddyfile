@@ -29,14 +29,31 @@
 			flush_interval -1
 		}
 	}
+	@roomEvents path_regexp roomEvents ^/api/room/[^/]+/events$
+	handle @roomEvents {
+		reverse_proxy ripple:43290 {
+			flush_interval -1
+		}
+	}
 
 	handle {
 		encode zstd gzip
 		reverse_proxy ripple:43290
 	}
 
+	# EventSource cannot send headers, so room links carry the token in the query: never write it to the log.
 	log {
 		output stdout
-		format console
+		format filter {
+			wrap console
+			fields {
+				request>uri query {
+					replace t REDACTED
+					replace token REDACTED
+				}
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+			}
+		}
 	}
 }

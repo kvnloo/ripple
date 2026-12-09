@@ -38,7 +38,7 @@ type Obj = Record<string, unknown>;
 export interface Checks { passed: number; total: number; items?: { name: string; ok: boolean; evidence?: string }[] }
 export interface Peer {
   peerId: string; name: string; role: 'human' | 'agent'; color: string;
-  cursor: { x: number; y: number } | null; layer?: string; focusedNodeId?: string | null; presenting?: boolean; seen: number;
+  cursor: { x: number; y: number } | null; layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number; presenting?: boolean; seen: number;
 }
 export interface Ghost {
   id: string; state: 'ghost' | 'live'; kind: Kind; title: string; body?: string; url?: string; html?: string;
@@ -298,7 +298,7 @@ export class RoomHub {
   // ---------- presence ----------
   presence(board: string, raw: unknown): Ok<{ peers: number }> {
     if (!isObj(raw)) return err('body must be a JSON object');
-    const bad = only(raw, ['peerId', 'name', 'role', 'color', 'cursor', 'layer', 'focusedNodeId', 'presenting', 'leave']);
+    const bad = only(raw, ['peerId', 'name', 'role', 'color', 'cursor', 'layer', 'focusedNodeId', 'lens', 'zoom', 'presenting', 'leave']);
     if (bad) return err(bad);
     const peerId = typeof raw.peerId === 'string' && ID.test(raw.peerId) ? raw.peerId : null;
     if (!peerId) return err('peerId must match [A-Za-z0-9_:.-]{1,64}');
@@ -321,7 +321,11 @@ export class RoomHub {
     }
     if (raw.presenting !== undefined && typeof raw.presenting !== 'boolean') return err('presenting must be a boolean');
     if (raw.focusedNodeId !== undefined && raw.focusedNodeId !== null && !str(raw.focusedNodeId, 120)) return err('focusedNodeId must be a string or null');
+    if (raw.lens !== undefined && !(typeof raw.lens === 'string' && /^[a-z]{1,20}$/.test(raw.lens))) return err('lens must be a short lowercase word');
+    if (raw.zoom !== undefined && !(Number.isInteger(raw.zoom) && (raw.zoom as number) >= 0 && (raw.zoom as number) <= 2)) return err('zoom must be 0, 1 or 2');
     const prev = r.peers.get(peerId);
+    const lens = (raw.lens as string | undefined) ?? prev?.lens;
+    const zoom = (raw.zoom as number | undefined) ?? prev?.zoom;
     const p: Peer = {
       peerId,
       name: str(raw.name, 40) ?? prev?.name ?? 'Guest',
@@ -330,6 +334,8 @@ export class RoomHub {
       cursor: cursor !== undefined ? cursor : (prev?.cursor ?? null),
       ...(str(raw.layer, 40) ?? prev?.layer ? { layer: str(raw.layer, 40) ?? prev?.layer } : {}),
       ...(raw.focusedNodeId !== undefined ? { focusedNodeId: str(raw.focusedNodeId, 120) ?? null } : prev?.focusedNodeId !== undefined ? { focusedNodeId: prev.focusedNodeId } : {}),
+      ...(lens !== undefined ? { lens } : {}),
+      ...(zoom !== undefined ? { zoom } : {}),
       presenting: raw.presenting !== undefined ? (raw.presenting as boolean) : (prev?.presenting ?? false),
       seen: this.now(),
     };
@@ -339,7 +345,7 @@ export class RoomHub {
     if (!p.presenting && r.board.presenterPeerId === peerId) { r.board.presenterPeerId = null; presenterChanged = true; }
     // A cursor-only move is the hot path: a small `cursor` frame, not the full roster (and never kept for replay).
     const cursorOnly = !!prev && !presenterChanged && prev.name === p.name && prev.role === p.role && prev.color === p.color && prev.layer === p.layer
-      && prev.focusedNodeId === p.focusedNodeId && prev.presenting === p.presenting;
+      && prev.focusedNodeId === p.focusedNodeId && prev.lens === p.lens && prev.zoom === p.zoom && prev.presenting === p.presenting;
     if (cursorOnly) {
       if (cursor !== undefined && JSON.stringify(prev!.cursor) !== JSON.stringify(cursor)) this.frame(r, 'cursor', { peerId, cursor }, false);
     } else this.frame(r, 'presence', { peers: this.peers(r), presenterPeerId: r.board.presenterPeerId }, false);

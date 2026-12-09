@@ -17,7 +17,7 @@ import { servedByReview } from "../ripple/served";
 
 export type Peer = {
   peerId: string; name: string; role: "human" | "agent"; color: string;
-  cursor: { x: number; y: number } | null; layer?: string; focusedNodeId?: string | null; presenting?: boolean; seen: number;
+  cursor: { x: number; y: number } | null; layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number; presenting?: boolean; seen: number;
 };
 export type Checks = { passed: number; total: number; items?: { label: string; ok: boolean }[] };
 export type Ghost = {
@@ -211,11 +211,12 @@ export class RoomClient {
     return this.post("presence", { peerId, name, color, role: "human", ...this.here });
   }
 
-  private here: { layer?: string; focusedNodeId?: string | null } = {};
-  /** Where this human is looking (layer, focused node). Shared through presence so others can Follow. */
-  where(w: { layer?: string; focusedNodeId?: string | null }): void {
+  private here: { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number } = {};
+  /** Where this human is looking (layer, lens, zoom depth, focused node). Shared through presence so others can Follow. */
+  where(w: { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number }): void {
     const next = { ...this.here, ...w };
-    if (next.layer === this.here.layer && next.focusedNodeId === this.here.focusedNodeId) return;
+    const h = this.here;
+    if (next.layer === h.layer && next.focusedNodeId === h.focusedNodeId && next.lens === h.lens && next.zoom === h.zoom) return;
     this.here = next;
     if (this.s.enabled && !this.stopped) void this.heartbeat();
   }

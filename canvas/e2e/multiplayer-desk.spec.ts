@@ -174,3 +174,48 @@ for (const vp of VIEWPORTS) {
     }
   });
 }
+
+for (const vp of VIEWPORTS) {
+  test(`physics v2 follow @${vp.width}: B follows A through lens + zoom without being forced onto the Atlas`, async ({ browser }) => {
+    const srv = await startServer();
+    const ctxs: BrowserContext[] = [];
+    try {
+      const A = await openDesk(browser, srv.base, vp, "Ada Lovelace"); ctxs.push(A.ctx);
+      const B = await openDesk(browser, srv.base, vp, "Bea Bot"); ctxs.push(B.ctx);
+      const mode = (p: Page) => p.getByTestId("pcc");
+      // both start on Z0 Now: one primary action, four vital strips, five dock items
+      for (const p of [A.page, B.page]) {
+        await expect(mode(p)).toHaveAttribute("data-zoom", "0");
+        await expect(p.getByTestId("now-action")).toHaveCount(1);
+        await expect(p.getByTestId("gauge")).toHaveCount(4);
+        await expect(p.getByRole("tab")).toHaveCount(5);
+      }
+      await expect(B.page.getByTestId("room-peer")).toContainText("Ada Lovelace");
+      await B.page.getByTestId("room-follow").click();
+      // A opens the Money lens, then its evidence sheet (Z2): B lands on Money, not on the Atlas, with the sheet open
+      await A.page.getByRole("tab", { name: "Money" }).click();
+      await expect(mode(B.page)).toHaveAttribute("data-lens", "money");
+      await expect(mode(B.page)).toHaveAttribute("data-zoom", "1");
+      await A.page.getByTestId("evidence-toggle").click();
+      await expect(mode(B.page)).toHaveAttribute("data-zoom", "2");
+      await expect(B.page.getByTestId("evidence")).toBeVisible();
+      await expect(B.page.getByTestId("prov").first()).toBeVisible();
+      await expect(B.page.getByTestId("live-burn")).toBeVisible();
+      // A goes to Compete, then back to Now: B mirrors both
+      await A.page.getByRole("tab", { name: "Compete" }).click();
+      await expect(mode(B.page)).toHaveAttribute("data-lens", "compete");
+      await A.page.getByRole("button", { name: "Back to Now" }).click();
+      await expect(mode(B.page)).toHaveAttribute("data-lens", "now");
+      await expect(mode(B.page)).toHaveAttribute("data-zoom", "0");
+      await shot2(A.page, `v2-now-${vp.width}`);
+      await expect.poll(() => A.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      expect(A.errors, srv.log()).toEqual([]);
+      expect(B.errors, srv.log()).toEqual([]);
+    } finally {
+      await Promise.all(ctxs.map((c) => c.close()));
+      srv.proc.kill();
+    }
+  });
+}
+
+const shot2 = (page: Page, n: string) => { const d = join(import.meta.dirname, "..", ".dream-loop", "physics"); mkdirSync(d, { recursive: true }); return page.screenshot({ path: join(d, `${n}.png`) }); };

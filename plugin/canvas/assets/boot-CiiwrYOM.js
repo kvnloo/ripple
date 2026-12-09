@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CpEY1qQB.js","assets/protocol-CxI9IX4R.js","assets/index-top07h9c.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-CxRj0NVs.js","assets/PhysicsControlCenter-Cdz9QcMl.css","assets/Stage-DmRfpnPs.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-ai8CpgxR.js","assets/protocol-CxI9IX4R.js","assets/index-CY1qxdtK.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-B7FErnE6.js","assets/PhysicsControlCenter-ChNALjsu.css","assets/Stage-BF5prVFb.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-top07h9c.js";
+import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-CY1qxdtK.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CpEY1qQB.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-ai8CpgxR.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -20759,13 +20759,14 @@ var RoomClient = class {
 		});
 	}
 	here = {};
-	/** Where this human is looking (layer, focused node). Shared through presence so others can Follow. */
+	/** Where this human is looking (layer, lens, zoom depth, focused node). Shared through presence so others can Follow. */
 	where(w) {
 		const next = {
 			...this.here,
 			...w
 		};
-		if (next.layer === this.here.layer && next.focusedNodeId === this.here.focusedNodeId) return;
+		const h = this.here;
+		if (next.layer === h.layer && next.focusedNodeId === h.focusedNodeId && next.lens === h.lens && next.zoom === h.zoom) return;
 		this.here = next;
 		if (this.s.enabled && !this.stopped) this.heartbeat();
 	}
@@ -21040,12 +21041,14 @@ function useFollow(state, apply) {
 			last.current = "";
 			return;
 		}
-		const key = `${target.layer ?? ""}|${target.focusedNodeId ?? ""}`;
+		const key = `${target.layer ?? ""}|${target.focusedNodeId ?? ""}|${target.lens ?? ""}|${target.zoom ?? ""}`;
 		if (key === last.current) return;
 		last.current = key;
 		apply({
 			layer: target.layer,
-			focusedNodeId: target.focusedNodeId ?? null
+			focusedNodeId: target.focusedNodeId ?? null,
+			lens: target.lens,
+			zoom: target.zoom
 		});
 	}, [target, apply]);
 	return [following, setFollowing];
@@ -22977,7 +22980,7 @@ async function mountDesk(root) {
 	const q = new URLSearchParams(location.search);
 	if (q.get("board") === "physics") {
 		const { PhysicsControlCenter } = await __vitePreload(async () => {
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-CxRj0NVs.js");
+			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-B7FErnE6.js");
 			return { PhysicsControlCenter };
 		}, __vite__mapDeps([4,1,2,3,5]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhysicsControlCenter, { test: q.has("test") }));
@@ -22987,7 +22990,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-DmRfpnPs.js");
+			const { AttentionStage } = await import("./Stage-BF5prVFb.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([6,1,7]));
 		const theme = pickTheme(board.id);

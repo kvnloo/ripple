@@ -70,17 +70,17 @@ function PeerPill({ p, following, onFollow }: { p: Peer; following: boolean; onF
 }
 
 /** Mirror a followed peer's layer and focused node into this view. Stops if they leave. */
-export function useFollow(state: RoomState, apply: (w: { layer?: string; focusedNodeId?: string | null }) => void) {
+export function useFollow(state: RoomState, apply: (w: { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number }) => void) {
   const [following, setFollowing] = useState<string | null>(null);
   const target = following ? state.peers.find((p) => p.peerId === following) : undefined;
   const last = useRef("");
   useEffect(() => { if (following && !target) setFollowing(null); }, [following, target]);
   useEffect(() => {
     if (!target) { last.current = ""; return; }
-    const key = `${target.layer ?? ""}|${target.focusedNodeId ?? ""}`;
+    const key = `${target.layer ?? ""}|${target.focusedNodeId ?? ""}|${target.lens ?? ""}|${target.zoom ?? ""}`;
     if (key === last.current) return;
     last.current = key;
-    apply({ layer: target.layer, focusedNodeId: target.focusedNodeId ?? null });
+    apply({ layer: target.layer, focusedNodeId: target.focusedNodeId ?? null, lens: target.lens, zoom: target.zoom });
   }, [target, apply]);
   return [following, setFollowing] as const;
 }

@@ -1,6 +1,6 @@
 import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-top07h9c.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-C-6I_Pvt.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-CY1qxdtK.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-CiiwrYOM.js";
 // node_modules/atlas-engine/src/core/layout.js
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var TAU$2 = Math.PI * 2;
@@ -3295,37 +3295,6 @@ function drawerFacts(item, all, links) {
 		...src
 	];
 }
-var LABEL = {
-	squares: "Squares in Squares",
-	vqcc: "VQCC invsqrt configs",
-	tao6: "Tao #6 autocorrelation",
-	cairn: "Cairn AutoKernel",
-	tao3: "Tao #3"
-};
-function gauges(t) {
-	return t.distance_to_target.map((d) => {
-		if (d.climb === "cairn" && typeof d.current === "object") {
-			const best = Math.max(...Object.values(d.current));
-			return {
-				id: d.climb,
-				label: LABEL.cairn,
-				pct: null,
-				text: `${best.toFixed(1)}×`,
-				sub: `best bit-exact speedup · ${Object.keys(d.current).length} kernels · no committed target`
-			};
-		}
-		const cur = d.current;
-		const beat = d.target != null && d.pct_to_target == null && cur > d.target;
-		return {
-			id: d.climb,
-			label: LABEL[d.climb] ?? d.climb,
-			pct: d.pct_to_target,
-			text: d.pct_to_target != null ? `${d.pct_to_target.toFixed(0)}%` : beat ? `+${((cur - d.target) / d.target * 100).toFixed(0)}%` : String(cur),
-			sub: `${cur}${d.target != null ? ` of ${d.target}` : ""} · ${d.unit ?? d.metric}`,
-			beat
-		};
-	});
-}
 var CLIMBS = [
 	[/\bvqcc\b|\bthc\b|\bconvergence\b/, "vqcc"],
 	[/\bsquares?\b/, "squares"],
@@ -3403,6 +3372,281 @@ function nextView(v, i) {
 		case "clear": return DEFAULT_VIEW;
 		default: return v;
 	}
+}
+var LENSES = [
+	["money", "Money"],
+	["climb", "Climb"],
+	["compete", "Compete"],
+	["atlas", "Atlas"],
+	["decisions", "Decisions"]
+];
+var lensOfTab = (t) => t === "charts" ? "climb" : t === "control" ? "decisions" : "atlas";
+var isLens = (v) => LENSES.some(([k]) => k === v);
+var asZoom = (v) => v === 0 || v === 1 || v === 2 ? v : null;
+/** Which chart ids belong to which lens (Z2 opens a chart from its row; existing chart-* testids are kept). */
+var LENS_CHARTS = {
+	money: ["burn"],
+	climb: [
+		"vqcc",
+		"squares",
+		"cairn"
+	],
+	compete: ["ple"]
+};
+var lensOfChart = (id) => id === "burn" ? "money" : id === "ple" ? "compete" : "climb";
+var liveOf = (s) => {
+	const l = s.live;
+	return l && typeof l === "object" ? l : null;
+};
+var words = (s, n) => {
+	const w = s.trim().split(/\s+/);
+	return w.length <= n ? s.trim() : `${w.slice(0, n - 1).join(" ")}…`;
+};
+/** Z0 action: the publisher's `live.now` when present, else the first blocked decision (then the first with an action). */
+function nowCard(s) {
+	const l = liveOf(s)?.now;
+	if (l?.sentence && l.verb) return {
+		sentence: words(l.sentence, 18),
+		verb: words(l.verb, 4),
+		owner: l.owner ?? "Kevin",
+		decisionId: l.decision_id ?? null,
+		kind: s.decisions.find((d) => d.id === l.decision_id)?.actions[0]?.kind ?? null,
+		prov: "projected"
+	};
+	const d = s.decisions.find((x) => /block/i.test(x.status) && x.actions.length) ?? s.decisions.find((x) => x.actions.length);
+	if (!d) return null;
+	const kind = d.actions[0].kind;
+	return {
+		sentence: words(d.title, 18),
+		verb: words(kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), 4),
+		owner: d.owner ?? "Kevin",
+		decisionId: d.id,
+		kind,
+		prov: "unknown"
+	};
+}
+/** Four vital strips. Every one renders from real fields; what the snapshot cannot say is a hollow mark and the word "unknown". */
+function vitals(s) {
+	const live = liveOf(s), roi = s.telemetry.live_roi ?? [], th = live?.ple?.threshold ?? .9;
+	const hr = roi.at(-1)?.total_burn_hr, run = live?.cost?.runway;
+	const runway = run?.live_usd_hr?.v != null && run.target_daily_pace_usd?.v != null ? (() => {
+		const pace = run.live_usd_hr.v * 24 / run.target_daily_pace_usd.v;
+		return {
+			id: "runway",
+			label: "Runway",
+			lens: "money",
+			big: `${Math.round(pace * 100)}%`,
+			sub: `of linear pace${run.days_to_freeze?.v != null ? ` · ${Math.round(run.days_to_freeze.v)}d to freeze` : ""}`,
+			tone: pace < .9 ? "warn" : "ok",
+			marks: [],
+			line: roi.map((r) => r.total_burn_hr)
+		};
+	})() : {
+		id: "runway",
+		label: "Runway",
+		lens: "money",
+		big: hr != null ? `$${hr.toFixed(0)}/hr` : "unknown",
+		sub: hr != null ? "live burn · credit balance unknown" : "no live burn published",
+		tone: hr != null ? "ok" : "warn",
+		marks: [],
+		line: roi.map((r) => r.total_burn_hr)
+	};
+	const pts = s.telemetry.climbs.ple?.points ?? [], tasks = live?.ple?.tasks;
+	const dots = tasks ? tasks.map((t) => t.current == null ? {
+		v: null,
+		mark: "hollow",
+		tone: "warn"
+	} : {
+		v: t.current,
+		mark: "solid",
+		tone: t.current >= th ? "ok" : "bad"
+	}) : pts.map((p) => ({
+		v: p.score,
+		mark: "solid",
+		tone: p.score >= th ? "ok" : "bad"
+	}));
+	const hit = dots.filter((d) => d.v != null && d.v >= th).length;
+	const quality = {
+		id: "quality",
+		label: "Quality",
+		lens: "climb",
+		big: dots.length ? `${hit}/${dots.length}` : "unknown",
+		sub: dots.length ? `${tasks ? "tasks" : "model runs"} ≥ ${th.toFixed(2)}` : "no scored tasks published",
+		tone: dots.length && hit === dots.length ? "ok" : "bad",
+		marks: dots
+	};
+	const solved = (tasks ?? []).filter((t) => t.solver);
+	const zero = tasks ? {
+		id: "zero",
+		label: "Zero-LLM",
+		lens: "climb",
+		big: String(solved.length),
+		sub: solved.length ? `solvers · ${solved[0].solver.s}s / $${solved[0].solver.usd.toFixed(2)}` : "no deterministic solver yet",
+		tone: solved.length ? "ok" : "warn",
+		marks: tasks.map((t) => t.solver ? {
+			v: 1,
+			mark: "solid",
+			tone: "ok"
+		} : {
+			v: null,
+			mark: "hollow",
+			tone: "warn"
+		})
+	} : {
+		id: "zero",
+		label: "Zero-LLM",
+		lens: "climb",
+		big: "unknown",
+		sub: "no solver data published",
+		tone: "warn",
+		marks: [
+			0,
+			1,
+			2,
+			3
+		].map(() => ({
+			v: null,
+			mark: "hollow",
+			tone: "warn"
+		}))
+	};
+	const lb = live?.ple?.leaderboard;
+	return [
+		runway,
+		quality,
+		zero,
+		lb?.leader?.v != null ? {
+			id: "compete",
+			label: "Compete",
+			lens: "compete",
+			big: lb.ours?.v != null ? lb.ours.v.toFixed(3) : `${lb.subs?.v ?? 0} subs`,
+			sub: `ours vs #1 ${lb.leader.v.toFixed(3)}`,
+			tone: "target",
+			marks: [{
+				v: lb.ours?.v ?? null,
+				mark: lb.ours?.v != null ? "solid" : "hollow",
+				tone: "ok"
+			}, {
+				v: lb.leader.v,
+				mark: "solid",
+				tone: "target"
+			}]
+		} : {
+			id: "compete",
+			label: "Compete",
+			lens: "compete",
+			big: "unknown",
+			sub: "leaderboard not published",
+			tone: "warn",
+			marks: [{
+				v: null,
+				mark: "hollow",
+				tone: "warn"
+			}, {
+				v: null,
+				mark: "hollow",
+				tone: "target"
+			}]
+		}
+	];
+}
+/** Z2 rows: every figure carries its provenance tag, timestamp and origin. Tags live only here, never on Z0/Z1. */
+function evidenceFor(lens, s) {
+	const t = s.telemetry, live = liveOf(s), asOf = live?.as_of ?? t.live_roi?.at(-1)?.ts_utc;
+	const unk = (label, src) => ({
+		label,
+		value: "unknown",
+		prov: "unknown",
+		src
+	});
+	if (lens === "money") {
+		const r = t.live_roi?.at(-1), b = t.burn, run = live?.cost?.runway;
+		return [
+			r ? {
+				label: "Live burn",
+				value: `$${r.total_burn_hr.toFixed(2)}/hr`,
+				prov: "measured",
+				as_of: r.ts_utc,
+				src: "hourly_roi_history.jsonl"
+			} : unk("Live burn", "hourly_roi_history.jsonl"),
+			r ? {
+				label: ">200k cliff surcharge",
+				value: `${r.over_200k_total} calls · $${r.cliff_extra_usd_total.toFixed(2)}`,
+				prov: "measured",
+				as_of: r.ts_utc,
+				src: "hourly_roi_history.jsonl"
+			} : unk(">200k cliff surcharge", "hourly_roi_history.jsonl"),
+			run?.credit_remaining_usd?.v != null ? {
+				label: "Credit remaining",
+				value: `$${run.credit_remaining_usd.v.toLocaleString()}`,
+				prov: run.credit_remaining_usd.prov,
+				as_of: asOf,
+				src: run.credit_remaining_usd.src ?? "live.cost.runway"
+			} : unk("Credit remaining", "not in snapshot"),
+			{
+				label: "Stage-1 spent",
+				value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} cap`,
+				prov: "measured",
+				src: b.src?.[0] ?? "telemetry.burn"
+			},
+			{
+				label: "Stage-1 allocation",
+				value: `${b.allocations.length} planned lanes`,
+				prov: "estimated",
+				src: b.src?.[0] ?? "telemetry.burn"
+			}
+		];
+	}
+	if (lens === "climb") {
+		const rows = t.distance_to_target.map((d) => ({
+			label: d.climb,
+			value: typeof d.current === "number" ? `${d.current}${d.target != null ? ` of ${d.target}` : ""} ${d.unit ?? ""}`.trim() : `${Object.keys(d.current).length} kernels`,
+			prov: "measured",
+			src: d.src ?? "telemetry.distance_to_target"
+		}));
+		for (const x of live?.ple?.tasks ?? []) rows.push({
+			label: x.id,
+			value: x.current == null ? "unknown" : x.current.toFixed(2),
+			prov: x.current == null ? "unknown" : "measured",
+			as_of: asOf,
+			src: "live.ple.tasks"
+		});
+		return rows;
+	}
+	if (lens === "compete") {
+		const rows = (t.climbs.ple?.points ?? []).map((p) => ({
+			label: `${p.model}${p.conditional_audit ? " + audit" : ""}`,
+			value: `${p.score.toFixed(2)} @ $${p.usd_per_task}/task`,
+			prov: "measured",
+			src: t.climbs.ple.src ?? "telemetry.climbs.ple"
+		}));
+		const lb = live?.ple?.leaderboard;
+		rows.push(lb?.leader?.v != null ? {
+			label: "Leaderboard #1",
+			value: lb.leader.v.toFixed(3),
+			prov: lb.leader.prov,
+			as_of: asOf,
+			src: lb.leader.src ?? "live.ple.leaderboard"
+		} : unk("Leaderboard #1", "not in snapshot"));
+		return rows;
+	}
+	if (lens === "decisions") return s.decisions.map((d) => ({
+		label: d.id.replace("dec:", ""),
+		value: d.status,
+		prov: "measured",
+		src: d.src ?? "decisions"
+	}));
+	return [{
+		label: "Atlas nodes",
+		value: String(s.atlas.items.length),
+		prov: "measured",
+		src: "atlas.items"
+	}, {
+		label: "Cross-links",
+		value: String(s.atlas.links.length),
+		prov: "measured",
+		src: "atlas.links"
+	}];
 }
 // src/desk/physics/atlas-helpers.ts
 /** Engine node ids under a hub (lane / layer / group), leaves only. */
@@ -3533,17 +3777,24 @@ var M = {
 	t: 14,
 	b: 38
 };
+/** Living Night: hue = state only (teal measured, coral cliff/waste, amber caution, gold target). Categorical series get an ivory lightness ramp, never a hue. */
+var TONE = {
+	ok: "#6fb8ad",
+	bad: "#d8786b",
+	warn: "#d9a441",
+	target: "#d7b986"
+};
 var COLORS = [
-	"#5fd3dc",
-	"#ffbf4d",
-	"#ff86b8",
-	"#9be36b",
-	"#b79cff",
-	"#ff6b5f"
+	"#ece8df",
+	"#c4bfb2",
+	"#9d988c",
+	"#7a766c",
+	"#dcd6c8",
+	"#b0ab9f"
 ];
 var INK = "#ece8df";
-var MUTE = "#8f8a80";
-var LINE = "#252c2e";
+var MUTE = "#8d887c";
+var LINE = "#2a2923";
 var lin = (d0, d1, r0, r1) => (v) => r0 + (v - d0) / (d1 - d0 || 1) * (r1 - r0);
 var lg = (d0, d1, r0, r1) => (v) => r0 + (Math.log(v) - Math.log(d0)) / (Math.log(d1) - Math.log(d0) || 1) * (r1 - r0);
 var ext = (xs, pad = .08) => {
@@ -3717,14 +3968,14 @@ function SquaresChart({ t }) {
 				yt: ticks(y0, y1),
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
 					fill: "none",
-					stroke: "#5fd3dc",
+					stroke: "#6fb8ad",
 					strokeWidth: "2",
 					points: s.map((p) => `${xs(p.n)},${ysL(p.L)}`).join(" ")
 				}), s.map((p) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 					cx: xs(p.n),
 					cy: ysL(p.L),
 					r: "2.6",
-					fill: p.iv_valid === false ? "#ff6b5f" : "#5fd3dc"
+					fill: p.iv_valid === false ? "#d8786b" : "#6fb8ad"
 				}, p.n))]
 			})] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("figure", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("figcaption", { children: "Excess term: achieved vs trivial · shaded = gap won" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Frame, {
@@ -3737,7 +3988,7 @@ function SquaresChart({ t }) {
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
 						points: area,
-						fill: "#9be36b",
+						fill: "#6fb8ad",
 						fillOpacity: ".18"
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
@@ -3748,16 +3999,16 @@ function SquaresChart({ t }) {
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
 						fill: "none",
-						stroke: "#9be36b",
+						stroke: "#6fb8ad",
 						strokeWidth: "2",
 						points: s.map((p) => `${xs(p.n)},${ysE(p.kaggle_term)}`).join(" ")
 					})
 				]
 			})] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: [
-				["#5fd3dc", "L(n)"],
-				["#8f8a80", "trivial baseline"],
-				["#9be36b", "achieved"]
+				["#6fb8ad", "L(n)"],
+				["#8d887c", "trivial baseline"],
+				["#6fb8ad", "achieved"]
 			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: [
 				q.n_improved_over_trivial,
@@ -3830,7 +4081,7 @@ function PleChart({ t }) {
 				})] }, i);
 			})
 		}),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: models.map((m, i) => [COLORS[i % COLORS.length], SHORT[m] ?? m]).concat([["#8f8a80", "ring = full audit · square = conditional audit"]]) }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: models.map((m, i) => [COLORS[i % COLORS.length], SHORT[m] ?? m]).concat([["#8d887c", "ring = full audit · square = conditional audit"]]) }),
 		missing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Note, { children: "Gemma-4-26B has no run in the committed receipts, so it is not plotted. K7 is the first real-model run." })
 	] });
 }
@@ -3875,7 +4126,7 @@ function CairnChart({ t }) {
 				strokeWidth: "1.8"
 			}, j))] }, tg);
 		})]
-	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: targets.map((tg, i) => [COLORS[i % COLORS.length], tg]).concat([["#8f8a80", "filled = passed gate · hollow = failed · line = best bit-exact"]]) })] });
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: targets.map((tg, i) => [COLORS[i % COLORS.length], tg]).concat([["#8d887c", "filled = passed gate · hollow = failed · line = best bit-exact"]]) })] });
 }
 /** Live total $/hr from the hourly publisher; cliff (>200k) breaches are rings on the points. Unknown runway stays hollow text, not a line. */
 function LiveBurn({ rows }) {
@@ -3894,23 +4145,23 @@ function LiveBurn({ rows }) {
 			yt: ticks(y0, y1, 4),
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
 				fill: "none",
-				stroke: COLORS[1],
+				stroke: TONE.ok,
 				strokeWidth: "2.4",
 				points: rows.map((r, i) => `${xs(i)},${ys(r.total_burn_hr)}`).join(" ")
 			}), rows.map((r, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 				cx: xs(i),
 				cy: ys(r.total_burn_hr),
 				r: "4.5",
-				fill: COLORS[1]
+				fill: TONE.ok
 			}), i > 0 && r.over_200k_total > rows[i - 1].over_200k_total && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 				cx: xs(i),
 				cy: ys(r.total_burn_hr),
 				r: "9",
 				fill: "none",
-				stroke: COLORS[5],
+				stroke: TONE.bad,
 				strokeWidth: "2"
 			})] }, i))]
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: [[COLORS[1], `now $${last.total_burn_hr.toFixed(2)}/hr · cum $${last.est_cum_spend_usd.toFixed(0)}`], [COLORS[5], `ring = new >200k cliff calls (${last.over_200k_total} total, +$${last.cliff_extra_usd_total.toFixed(2)} surcharge)`]] })]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: [[TONE.ok, `now $${last.total_burn_hr.toFixed(2)}/hr · cum $${last.est_cum_spend_usd.toFixed(0)}`], [TONE.bad, `ring = new >200k cliff calls (${last.over_200k_total} total, +$${last.cliff_extra_usd_total.toFixed(2)} surcharge)`]] })]
 	});
 }
 function BurnChart({ t }) {
@@ -3944,7 +4195,7 @@ function BurnChart({ t }) {
 						height: "34",
 						fill: COLORS[i % COLORS.length],
 						fillOpacity: ".85",
-						stroke: "#0d1112"
+						stroke: "#0c0c0a"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("title", { children: [
 						a.problem,
 						" $",
@@ -3971,7 +4222,7 @@ function BurnChart({ t }) {
 					y: "94",
 					width: Math.max(2, X(b.spent_usd) - M.l),
 					height: "10",
-					fill: "#ff6b5f"
+					fill: "#d8786b"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
 					x: M.l + Math.max(2, X(b.spent_usd) - M.l) + 8,
@@ -3992,113 +4243,109 @@ function BurnChart({ t }) {
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Note, { children: "Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; the credit balance and freeze date are not in the snapshot, so no runway is drawn." })
 	] });
 }
-function Gauge({ label, pct, text, sub, beat }) {
-	const R = 44, C = 2 * Math.PI * R, k = pct == null ? beat ? 1 : 0 : Math.max(0, Math.min(1, pct / 100));
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-		className: "pcc-gauge",
-		"data-testid": "gauge",
-		children: [
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-				viewBox: "0 0 110 110",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-						cx: "55",
-						cy: "55",
-						r: R,
-						fill: "none",
-						stroke: LINE,
-						strokeWidth: "9"
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-						cx: "55",
-						cy: "55",
-						r: R,
-						fill: "none",
-						stroke: beat ? "#9be36b" : "#5fd3dc",
-						strokeWidth: "9",
-						strokeLinecap: "round",
-						strokeDasharray: `${k * C} ${C}`,
-						transform: "rotate(-90 55 55)",
-						opacity: pct == null && !beat ? .25 : 1
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
-						x: "55",
-						y: "61",
-						textAnchor: "middle",
-						fill: INK,
-						fontSize: "19",
-						fontWeight: "600",
-						children: text
-					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: label }),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: sub })
-		]
-	});
-}
 // src/desk/physics/PhysicsControlCenter.tsx
 var LAYERS = [
 	["crm", "CRM"],
 	["project", "Project Architecture"],
 	["all", "All"]
 ];
-var TABS = [
-	["atlas", "Atlas"],
-	["charts", "Hill climbs"],
-	["control", "Decisions"]
-];
-var CHARTS = [
-	{
-		id: "vqcc",
+var CHARTS = {
+	vqcc: {
 		title: "VQCC convergence",
 		sub: "λ_THC and Frobenius error against rank M, with the resource frontier",
 		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VqccChart, { t: s.telemetry })
 	},
-	{
-		id: "squares",
+	squares: {
 		title: "Squares in Squares",
 		sub: "L(n) and the gap to the trivial packing",
 		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SquaresChart, { t: s.telemetry })
 	},
-	{
-		id: "ple",
+	ple: {
 		title: "PLE model Pareto",
 		sub: "accuracy against dollars per task",
 		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PleChart, { t: s.telemetry })
 	},
-	{
-		id: "cairn",
+	cairn: {
 		title: "Cairn AutoKernel waves",
 		sub: "speedup per kernel, wave by wave",
 		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CairnChart, { t: s.telemetry })
 	},
-	{
-		id: "burn",
+	burn: {
 		title: "Compute burn and runway",
 		sub: "Stage-1 allocation against the cap",
 		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BurnChart, { t: s.telemetry })
 	}
-];
+};
+var LENS_TITLE = {
+	money: "Money",
+	climb: "Climb",
+	compete: "Compete",
+	atlas: "Atlas",
+	decisions: "Decisions"
+};
+function VitalStrip({ v, onOpen }) {
+	const line = v.line && v.line.length > 1 ? v.line : null;
+	const lo = line ? Math.min(...line) : 0, hi = line ? Math.max(...line) : 1;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+		className: `pcc-vital t-${v.tone}`,
+		"data-testid": "gauge",
+		"data-vital": v.id,
+		onClick: onOpen,
+		"aria-label": `${v.label}: ${v.big}. ${v.sub}. Open ${LENS_TITLE[v.lens]}`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "pcc-vl",
+				children: v.label
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: v.big }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: v.sub }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+				viewBox: "0 0 120 22",
+				"aria-hidden": "true",
+				preserveAspectRatio: "none",
+				children: [line && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
+					fill: "none",
+					strokeWidth: "1.6",
+					points: line.map((y, i) => `${i / (line.length - 1) * 118 + 1},${20 - (y - lo) / (hi - lo || 1) * 17}`).join(" ")
+				}), !line && v.marks.map((m, i) => {
+					const x = 8 + i * (104 / Math.max(1, v.marks.length - 1 || 1)) * (v.marks.length > 1 ? 1 : 0);
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+						cx: v.marks.length > 1 ? x : 60,
+						cy: "11",
+						r: "5",
+						className: `m-${m.mark} t-${m.tone}`
+					}, i);
+				})]
+			})
+		]
+	});
+}
 function PhysicsControlCenter({ test = false }) {
 	const [snap, setSnap] = (0, import_react.useState)(null);
 	const [err, setErr] = (0, import_react.useState)(null);
 	const [view, setView] = (0, import_react.useState)(DEFAULT_VIEW);
-	const [tab, setTab] = (0, import_react.useState)("atlas");
+	const [lens, setLens] = (0, import_react.useState)(null);
+	const [ev, setEv] = (0, import_react.useState)(false);
 	const [sel, setSel] = (0, import_react.useState)(null);
 	const [chartFocus, setChartFocus] = (0, import_react.useState)(null);
 	const [toast, setToast] = (0, import_react.useState)("");
 	const [said, setSaid] = (0, import_react.useState)("");
 	const atlas = (0, import_react.useRef)(null);
+	const tab = lens === null ? "now" : lens === "atlas" ? "atlas" : lens === "decisions" ? "control" : "charts";
+	const zoom = lens === null ? 0 : ev || lens === "atlas" && !!sel ? 2 : 1;
 	const state = (0, import_react.useRef)({
 		view,
 		tab,
+		lens,
+		zoom,
 		sel,
 		snap
 	});
 	state.current = {
 		view,
 		tab,
+		lens,
+		zoom,
 		sel,
 		snap
 	};
@@ -4125,20 +4372,30 @@ function PhysicsControlCenter({ test = false }) {
 	const lanes = (0, import_react.useMemo)(() => lanesOf(all), [all]);
 	const names = (0, import_react.useMemo)(() => laneNames(all), [all]);
 	const stages = (0, import_react.useMemo)(() => stagesOf(all), [all]);
+	const now = (0, import_react.useMemo)(() => snap ? nowCard(snap) : null, [snap]);
+	const vs = (0, import_react.useMemo)(() => snap ? vitals(snap) : [], [snap]);
 	const tone = (m) => {
 		setToast(m);
 		window.setTimeout(() => setToast((t) => t === m ? "" : t), 3200);
 	};
+	const go = (0, import_react.useCallback)((l) => {
+		setLens(l);
+		setEv(false);
+	}, []);
 	(0, import_react.useEffect)(() => {
 		if (sel && !shown.some((i) => i.id === sel)) setSel(null);
 	}, [shown, sel]);
 	(0, import_react.useEffect)(() => {
 		const k = (e) => {
-			if (e.key === "Escape") setSel(null);
+			if (e.key !== "Escape") return;
+			const s = state.current;
+			if (s.sel) setSel(null);
+			else if (ev) setEv(false);
+			else if (s.lens) setLens(null);
 		};
 		window.addEventListener("keydown", k);
 		return () => window.removeEventListener("keydown", k);
-	}, []);
+	}, [ev]);
 	const apply = (0, import_react.useCallback)((i) => {
 		const { snap: s, view: v } = state.current;
 		const items = s?.atlas.items ?? [];
@@ -4147,42 +4404,44 @@ function PhysicsControlCenter({ test = false }) {
 			case "layer":
 				setView(nextView(v, i));
 				setSel(null);
-				setTab("atlas");
+				go("atlas");
 				return i.layer === "all" ? "Showing every layer." : `Switched to the ${i.layer === "crm" ? "CRM" : "project"} layer.`;
 			case "lane":
 				setView(nextView(v, i));
-				setTab("atlas");
+				go("atlas");
 				return `Showing Lane ${i.lane}.`;
 			case "facet":
 				setView(nextView(v, i));
-				setTab("atlas");
+				go("atlas");
 				return "Showing bottlenecks only.";
 			case "clear":
 				setView(DEFAULT_VIEW);
 				setSel(null);
 				return "Back to the full atlas.";
 			case "tab":
-				setTab(i.tab);
+				go(lensOfTab(i.tab));
 				return i.tab === "charts" ? "Showing the hill-climb graphs." : i.tab === "control" ? "Showing decisions and how close we are." : "Showing the atlas.";
 			case "focus": {
 				const node = climbNode(i.id, items);
-				if (state.current.tab === "charts") {
-					setChartFocus(i.chart ?? i.id);
+				const chart = i.chart ?? i.id;
+				if (state.current.lens && state.current.lens !== "atlas" && state.current.lens !== "decisions" && CHARTS[chart]) {
+					go(lensOfChart(chart));
+					setChartFocus(chart);
 					return `Focused ${i.id.toUpperCase()}.`;
 				}
 				if (node) {
 					setView(DEFAULT_VIEW);
-					setTab("atlas");
+					go("atlas");
 					setSel(node);
-					setChartFocus(i.chart ?? i.id);
+					setChartFocus(chart);
 					return `Focused ${i.id.toUpperCase()}.`;
 				}
-				setTab("charts");
-				setChartFocus(i.chart ?? i.id);
+				go(CHARTS[chart] ? lensOfChart(chart) : "climb");
+				setChartFocus(chart);
 				return `Showing ${i.id.toUpperCase()}.`;
 			}
 		}
-	}, []);
+	}, [go]);
 	const runVoice = (0, import_react.useCallback)((c) => {
 		const i = intentOf(c);
 		if (!i) return {
@@ -4220,20 +4479,24 @@ function PhysicsControlCenter({ test = false }) {
 		};
 	}, [runVoice, shown.length]);
 	(0, import_react.useEffect)(() => {
-		if (chartFocus && tab === "charts") document.getElementById(`pcc-${chartFocus}`)?.scrollIntoView({
+		if (chartFocus && lens && lens !== "atlas") document.getElementById(`pcc-${chartFocus}`)?.scrollIntoView({
 			block: "start",
 			behavior: "smooth"
 		});
-	}, [chartFocus, tab]);
+	}, [chartFocus, lens]);
 	(0, import_react.useEffect)(() => {
 		room.where({
 			layer: view.layer,
-			focusedNodeId: sel
+			focusedNodeId: sel,
+			lens: lens ?? "now",
+			zoom
 		});
 	}, [
 		room,
 		view.layer,
-		sel
+		sel,
+		lens,
+		zoom
 	]);
 	const follow = (0, import_react.useCallback)((w) => {
 		const layer = LAYERS.some(([k]) => k === w.layer) ? w.layer : null;
@@ -4241,7 +4504,14 @@ function PhysicsControlCenter({ test = false }) {
 			...DEFAULT_VIEW,
 			layer
 		});
-		setTab("atlas");
+		const z = asZoom(w.zoom);
+		if (w.lens === "now" || w.lens === void 0 && z === 0) {
+			setLens(null);
+			setEv(false);
+		} else {
+			setLens(isLens(w.lens) ? w.lens : "atlas");
+			setEv(z === 2 && w.lens !== "atlas");
+		}
 		setSel(w.focusedNodeId ?? null);
 	}, []);
 	const [following, setFollowing] = useFollow(rs, follow);
@@ -4275,13 +4545,16 @@ function PhysicsControlCenter({ test = false }) {
 		className: "pcc pcc-empty",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { children: "Physics Control Center" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: "Loading snapshot…" })]
 	});
-	const gs = gauges(snap.telemetry);
 	const blocked = snap.decisions.filter((d) => /block/i.test(d.status));
+	const nowDec = now?.decisionId ? snap.decisions.find((d) => d.id === now.decisionId) ?? null : null;
+	const charts = lens === "money" || lens === "climb" || lens === "compete" ? LENS_CHARTS[lens] : [];
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "pcc",
 		"data-testid": "pcc",
 		"data-layer": view.layer,
 		"data-tab": tab,
+		"data-lens": lens ?? "now",
+		"data-zoom": zoom,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
 				className: "pcc-top",
@@ -4296,18 +4569,6 @@ function PhysicsControlCenter({ test = false }) {
 							blocked.length,
 							" blocked"
 						] })]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
-						className: "pcc-tabs",
-						role: "tablist",
-						"aria-label": "Views",
-						children: TABS.map(([k, l]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							role: "tab",
-							"aria-selected": tab === k,
-							className: tab === k ? "on" : "",
-							onClick: () => setTab(k),
-							children: l
-						}, k))
 					}),
 					rs.enabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceBar, {
 						room,
@@ -4324,183 +4585,287 @@ function PhysicsControlCenter({ test = false }) {
 					})
 				]
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
-				className: "pcc-gauges",
-				"aria-label": "How close are we",
-				children: gs.map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Gauge, { ...g }, g.id))
-			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoomStrip, {
 				room,
 				state: rs
 			}),
-			tab === "atlas" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
-				className: "pcc-atlas",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "pcc-filters",
-					role: "group",
-					"aria-label": "Data layer",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "pcc-seg",
-							role: "radiogroup",
-							"aria-label": "Data layer",
-							children: LAYERS.map(([k, l]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								role: "radio",
-								"aria-checked": view.layer === k,
-								className: view.layer === k ? "on" : "",
-								onClick: () => {
-									setView({
-										...DEFAULT_VIEW,
-										layer: k
-									});
-									setSel(null);
-								},
-								children: l
-							}, k))
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pcc-chips",
-							"aria-label": "Lane",
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
+				className: "pcc-main",
+				children: [
+					lens === null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: "pcc-now",
+						"aria-label": "Now",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "pcc-nowcard",
+							"data-testid": "now-card",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									className: view.lane === "all" ? "on" : "",
-									onClick: () => setView({
-										...view,
-										lane: "all"
-									}),
-									children: "All lanes"
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", {
+									className: "pcc-eyebrow",
+									children: ["Needs you now", now ? ` · ${now.owner}` : ""]
 								}),
-								lanes.map((l) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									title: names[l],
-									className: view.lane === l ? "on" : "",
-									onClick: () => setView({
-										...view,
-										lane: view.lane === l ? "all" : l
-									}),
-									children: ["Lane ", l]
-								}, l)),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									className: `warn${view.facet === "bottlenecks" ? " on" : ""}`,
-									onClick: () => setView({
-										...view,
-										facet: view.facet === "bottlenecks" ? "all" : "bottlenecks"
-									}),
-									children: "Bottlenecks"
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { children: now ? now.sentence : "Nothing is waiting on you." }),
+								now && nowDec && now.kind ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									className: "pcc-primary",
+									"data-testid": "now-action",
+									onClick: () => void pick(nowDec, now.kind),
+									children: now.verb
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									className: "pcc-primary",
+									"data-testid": "now-action",
+									onClick: () => go("decisions"),
+									children: now ? "Open decisions" : "Review decisions"
+								}),
+								nowDec && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", {
+									className: "pcc-nowfoot",
+									children: "Records your pick; nothing runs until the owner approves."
 								})
 							]
-						}),
-						view.layer !== "project" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pcc-chips",
-							"aria-label": "CRM stage",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Stage" }),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									className: view.stage === "all" ? "on" : "",
-									onClick: () => setView({
-										...view,
-										stage: "all"
-									}),
-									children: "Any"
-								}),
-								stages.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									className: view.stage === s ? "on" : "",
-									onClick: () => setView({
-										...view,
-										stage: view.stage === s ? "all" : s,
-										layer: view.layer === "all" ? "crm" : view.layer
-									}),
-									children: s
-								}, s))
-							]
-						})
-					]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: `pcc-stage${item ? " has-sel" : ""}`,
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AtlasPane, {
-							input,
-							links,
-							selected: sel,
-							onSelect: setSel,
-							onReady: (a) => {
-								atlas.current = a;
-							}
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "pcc-count",
-							children: [
-								shown.length,
-								" nodes",
-								view.layer !== "all" ? ` · ${view.layer === "crm" ? "CRM" : "Project"}` : ""
-							]
-						}),
-						item ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Drawer, {
-							item,
-							snap,
-							onClose: () => setSel(null),
-							onGo: setSel
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "pcc-hint",
-							children: "Tap a node to zoom in on it and its neighbours. Esc or tap empty space to return."
-						})
-					]
-				})]
-			}),
-			tab === "charts" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
-				className: "pcc-charts",
-				"aria-label": "Hill climbs",
-				children: CHARTS.map((c) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
-					id: `pcc-${c.id}`,
-					className: `pcc-card${chartFocus === c.id ? " focus" : ""}`,
-					"data-testid": `chart-${c.id}`,
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: c.title }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: c.sub }),
-						c.el(snap)
-					]
-				}, c.id))
-			}),
-			tab === "control" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
-				className: "pcc-deck",
-				"aria-label": "Decision deck",
-				children: snap.decisions.map((d) => {
-					const live = rs.decisions[d.id];
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
-						className: `pcc-dec${/block/i.test(d.status) ? " bad" : ""}`,
-						"data-testid": "decision",
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "pcc-vitals",
+							"aria-label": "Vital signs",
+							children: vs.map((v) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VitalStrip, {
+								v,
+								onOpen: () => go(v.lens)
+							}, v.id))
+						})]
+					}),
+					lens !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "pcc-lenshead",
 						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "pcc-badge",
-								children: d.status
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [
-								d.id.replace("dec:", ""),
-								" · ",
-								d.owner ?? "Kevin"
-							] })] }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: d.title }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: d.why }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "pcc-acts",
-								children: d.actions.map((a) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									"aria-pressed": live?.pick === a.kind,
-									className: live?.pick === a.kind ? "on" : "",
-									onClick: () => void pick(d, a.kind),
-									children: a.kind.replace(/_/g, " ")
-								}, a.kind))
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								className: "pcc-back",
+								onClick: () => go(null),
+								"aria-label": "Back to Now",
+								children: "← Now"
 							}),
-							live && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", {
-								className: "pcc-pick",
-								"data-testid": "decision-pick",
-								children: [
-									"Picked ",
-									live.pick.replace(/_/g, " "),
-									" · ",
-									live.by
-								]
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: LENS_TITLE[lens] }),
+							lens !== "atlas" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								className: `pcc-evbtn${ev ? " on" : ""}`,
+								"aria-pressed": ev,
+								"data-testid": "evidence-toggle",
+								onClick: () => setEv((x) => !x),
+								children: "Evidence"
 							})
 						]
-					}, d.id);
-				})
+					}),
+					lens === "atlas" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+						className: "pcc-atlas",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "pcc-filters",
+							role: "group",
+							"aria-label": "Data layer",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "pcc-seg",
+									role: "radiogroup",
+									"aria-label": "Data layer",
+									children: LAYERS.map(([k, l]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										role: "radio",
+										"aria-checked": view.layer === k,
+										className: view.layer === k ? "on" : "",
+										onClick: () => {
+											setView({
+												...DEFAULT_VIEW,
+												layer: k
+											});
+											setSel(null);
+										},
+										children: l
+									}, k))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pcc-chips",
+									"aria-label": "Lane",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											className: view.lane === "all" ? "on" : "",
+											onClick: () => setView({
+												...view,
+												lane: "all"
+											}),
+											children: "All lanes"
+										}),
+										lanes.map((l) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											title: names[l],
+											className: view.lane === l ? "on" : "",
+											onClick: () => setView({
+												...view,
+												lane: view.lane === l ? "all" : l
+											}),
+											children: ["Lane ", l]
+										}, l)),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											className: `warn${view.facet === "bottlenecks" ? " on" : ""}`,
+											onClick: () => setView({
+												...view,
+												facet: view.facet === "bottlenecks" ? "all" : "bottlenecks"
+											}),
+											children: "Bottlenecks"
+										})
+									]
+								}),
+								view.layer !== "project" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pcc-chips",
+									"aria-label": "CRM stage",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Stage" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											className: view.stage === "all" ? "on" : "",
+											onClick: () => setView({
+												...view,
+												stage: "all"
+											}),
+											children: "Any"
+										}),
+										stages.map((s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											className: view.stage === s ? "on" : "",
+											onClick: () => setView({
+												...view,
+												stage: view.stage === s ? "all" : s,
+												layer: view.layer === "all" ? "crm" : view.layer
+											}),
+											children: s
+										}, s))
+									]
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: `pcc-stage${item ? " has-sel" : ""}`,
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AtlasPane, {
+									input,
+									links,
+									selected: sel,
+									onSelect: setSel,
+									onReady: (a) => {
+										atlas.current = a;
+									}
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "pcc-count",
+									children: [
+										shown.length,
+										" nodes",
+										view.layer !== "all" ? ` · ${view.layer === "crm" ? "CRM" : "Project"}` : ""
+									]
+								}),
+								item ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Drawer, {
+									item,
+									snap,
+									onClose: () => setSel(null),
+									onGo: setSel
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "pcc-hint",
+									children: "Tap a node to zoom in on it and its neighbours. Esc or tap empty space to return."
+								})
+							]
+						})]
+					}),
+					charts.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+						className: "pcc-charts",
+						"aria-label": LENS_TITLE[lens],
+						children: charts.map((id) => {
+							const c = CHARTS[id];
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+								id: `pcc-${id}`,
+								className: `pcc-card${chartFocus === id ? " focus" : ""}`,
+								"data-testid": `chart-${id}`,
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: c.title }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: c.sub }),
+									c.el(snap)
+								]
+							}, id);
+						})
+					}),
+					lens === "decisions" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+						className: "pcc-deck",
+						"aria-label": "Decision deck",
+						children: snap.decisions.map((d) => {
+							const live = rs.decisions[d.id];
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+								className: `pcc-dec${/block/i.test(d.status) ? " bad" : ""}`,
+								"data-testid": "decision",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "pcc-badge",
+										children: d.status
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [
+										d.id.replace("dec:", ""),
+										" · ",
+										d.owner ?? "Kevin"
+									] })] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: d.title }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: d.why }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "pcc-acts",
+										children: d.actions.map((a) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											"aria-pressed": live?.pick === a.kind,
+											className: live?.pick === a.kind ? "on" : "",
+											onClick: () => void pick(d, a.kind),
+											children: a.kind.replace(/_/g, " ")
+										}, a.kind))
+									}),
+									live && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", {
+										className: "pcc-pick",
+										"data-testid": "decision-pick",
+										children: [
+											"Picked ",
+											live.pick.replace(/_/g, " "),
+											" · ",
+											live.by
+										]
+									})
+								]
+							}, d.id);
+						})
+					}),
+					lens !== null && ev && lens !== "atlas" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("aside", {
+						className: "pcc-evidence",
+						"data-testid": "evidence",
+						"aria-label": `${LENS_TITLE[lens]} evidence`,
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								className: "pcc-x",
+								onClick: () => setEv(false),
+								"aria-label": "Close evidence",
+								children: "×"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", {
+								className: "pcc-kind",
+								children: ["Evidence · ", LENS_TITLE[lens]]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { children: evidenceFor(lens, snap).map((r, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+								"data-prov": r.prov,
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "pcc-el",
+										children: r.label
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: r.value }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: `pcc-prov p-${r.prov}`,
+										"data-testid": "prov",
+										children: r.prov
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [r.as_of ? `${r.as_of} · ` : "", r.src] })
+								]
+							}, i)) })
+						]
+					})
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
+				className: "pcc-dock",
+				role: "tablist",
+				"aria-label": "Lenses",
+				children: LENSES.map(([k, l]) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					role: "tab",
+					"aria-selected": lens === k,
+					className: lens === k ? "on" : "",
+					onClick: () => go(k),
+					children: l
+				}, k))
 			}),
 			toast && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "pcc-toast",

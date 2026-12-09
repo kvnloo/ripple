@@ -71,7 +71,7 @@ async function noOverlap(page: Page, ids: string[]) {
   const boxes = (await Promise.all(ids.map(async (id) => {
     const l = page.getByTestId(id).first();
     return (await l.isVisible()) ? { id, b: (await l.boundingBox())! } : null;
-  }))).filter((x): x is { id: string; b: NonNullable<Awaited<ReturnType<Page["locator"]>["boundingBox"]>> } => !!x);
+  }))).filter((x): x is { id: string; b: { x: number; y: number; width: number; height: number } } => !!x);
   const vp = page.viewportSize()!;
   for (const { id, b } of boxes) {
     expect(b.x, `${id} left edge`).toBeGreaterThanOrEqual(-1);

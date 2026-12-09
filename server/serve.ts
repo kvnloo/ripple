@@ -305,6 +305,7 @@ async function handle(req: Request): Promise<Response> {
   if (path === '/' && (size === 'dock' || size === 'canvas' || size === 'desk')) return serveCanvasShell();
   if (path === '/' || path === '/index.html') return serveFile(join(ROOT, 'web'), 'index.html');
   if (path.startsWith('/assets/')) return serveFile(join(CANVAS, 'assets'), path.slice(8));
+  if (path === '/atlas-lens.html') return serveFile(CANVAS, 'atlas-lens.html'); // the Physics atlas lens frame (radial-atlas owns its own html/body)
   if (path.startsWith('/dist/')) return serveFile(join(ROOT, 'web', 'dist'), path.slice(6));
   if (path === '/favicon.ico') return new Response(null, { status: 204 });
   if (path === '/style.css') return serveFile(join(ROOT, 'web'), 'style.css');

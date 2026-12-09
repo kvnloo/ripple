@@ -601,7 +601,8 @@ function readKanban(hermesHome: string, nowMs: number): HqSnapshot['kanban'] {
         const ts = r.last_heartbeat_at ?? r.started_at ?? r.created_at;
         const reason = clip(r.last_failure_error || latestComment || r.block_kind || '', 150);
         const bk = String(r.block_kind ?? '');
-        const ownerAction = isOwnerAction(r.status, bk, r.title, reason);
+        const ageMin = ageMinutes(ts, nowMs);
+        const ownerAction = isOwnerAction(r.status, bk, r.title, reason, ageMin);
         const card: HqKanbanCard = {
           id: r.id,
           board: b.slug,
@@ -610,7 +611,7 @@ function readKanban(hermesHome: string, nowMs: number): HqSnapshot['kanban'] {
           assignee: r.assignee ?? 'unassigned',
           priority: Number(r.priority ?? 0),
           updatedAt: toIso(ts),
-          ageMin: ageMinutes(ts, nowMs),
+          ageMin,
           stream: classifyStream(`${b.slug} ${r.assignee ?? ''} ${r.title}`),
           blockKind: bk,
           reason,
@@ -851,12 +852,34 @@ function pickDecidedAction(prs: HqPr[], blocked: HqKanbanCard[], hermes: HqHerme
 }
 
 /** Reasons that mention Kevin/merge/approval but are NOT waiting on his decision (CI, contracts, already approved, never sent). */
-const NOT_OWNER_WAIT = /PR acceptance missing|unmatched_triage|Not sent to Kevin|\bKevin APPROVED\b|\bapproved by Kevin\b|\b(CI|checks?|contract)\b.*\b(red|fail|failing|missing|pending)\b/i;
+const NOT_OWNER_WAIT = /PR acceptance (missing|failure)|unmatched_triage|Not sent to Kevin|\bKevin APPROVED\b|\bapproved by Kevin\b|\b(CI|checks?|contract)\b.*\b(red|fail|failing|missing|pending)\b/i;
 
-/** True only when a blocked card is genuinely waiting on Kevin's decision. */
-export function isOwnerAction(status: string, blockKind: string, title: string, reason: string): boolean {
+/**
+ * Log dumps / bookkeeping that only *mention* Kevin: stale pauses, worker exits, locks, disk floors, already-answered asks,
+ * finished-item reports. Found empirically across the live Hermes boards (35 false "needs you" cards on 2026-12-08).
+ */
+const NOT_A_DECISION = new RegExp(
+  [
+    'BLOCKED: Paused', 'Paused:.*stop all tasks',
+    "(don'?t|do not|no need to) (need to )?ask Kevin", 'no decision (is )?needed',
+    'stale_lock', 'rate-limited', 'quota wall', 'owner admission', 'Disk floor',
+    "resurfaced to Kevin'?s Telegram", 'KEVIN \\(via [^)]*\\)',
+    'ITEM \\d+ DONE', '^\\W*(Review|Result|Claim):', 'Correction from tek',
+    'pid \\d+ exited', 'drain-safe restart', 'Reassigned \\S+ -> \\S+', '\\bStep \\d+ done\\b', 'Run \\d{4}-\\d\\d-\\d\\d',
+    'Kevin follow-up', 'Follow-up on the PR', 'Comment thread copied from',
+  ].join('|'),
+  'i',
+);
+
+/** A blocked card older than this is a leftover, not a live ask: it never claims the owner's attention. */
+export const STALE_OWNER_MIN = 48 * 60;
+
+/** True only when a blocked card is genuinely waiting on Kevin's *current* decision. */
+export function isOwnerAction(status: string, blockKind: string, title: string, reason: string, ageMin = 0): boolean {
   if (status !== 'blocked') return false;
+  if (ageMin > STALE_OWNER_MIN) return false;
   if (NOT_OWNER_WAIT.test(`${blockKind} ${reason}`)) return false;
+  if (NOT_A_DECISION.test(reason.trim())) return false;
   return /needs_input|approval|human|owner/i.test(blockKind) || /\b(kevin|approval|sudo|login|ok to|confirm|merge|grant)\b/i.test(`${title} ${reason}`);
 }
 

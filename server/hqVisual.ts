@@ -76,10 +76,10 @@ export function prVisualFor(url: string): HqPrVisual | undefined {
   return prVisual.get(url);
 }
 
-/** Refresh diff/CI for up to 24 PRs in one GraphQL round trip (aliases). */
+/** Refresh diff/CI for up to 60 PRs in one GraphQL round trip (aliases). */
 export function refreshPrVisualAsync(prs: { repo: string; number: number; url: string }[], maxAgeMs = 120_000): void {
   if (prVisualBusy || prs.length === 0 || Date.now() - prVisualAt < maxAgeMs) return;
-  const list = prs.filter((p) => /^[\w.-]+\/[\w.-]+$/.test(p.repo) && Number.isInteger(p.number)).slice(0, 24);
+  const list = prs.filter((p) => /^[\w.-]+\/[\w.-]+$/.test(p.repo) && Number.isInteger(p.number)).slice(0, 60);
   if (list.length === 0) return;
   prVisualBusy = true;
   const body = list.map((p, i) => {

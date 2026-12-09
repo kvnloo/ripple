@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-D0LZmSQ0.js","assets/protocol-CxI9IX4R.js","assets/index-BH2vAfcN.js","assets/index-BR4qiAL9.css","assets/Stage-CL453Tj4.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-C8cr7kQY.js","assets/protocol-CxI9IX4R.js","assets/index-rvwsmj9w.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-BNwwogH4.js","assets/PhysicsControlCenter-N1gUNnLW.css","assets/Stage-CB_rH0vH.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-BH2vAfcN.js";
+import { c as strokePath, l as AppCardNode, n as initToken, o as Sequencer, r as withT, s as parseEnvelope, t as __vitePreload } from "./index-rvwsmj9w.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-D0LZmSQ0.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-C8cr7kQY.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -21858,13 +21858,21 @@ async function mountDesk(root) {
 	installSurfaceSync();
 	initToken();
 	const q = new URLSearchParams(location.search);
+	if (q.get("board") === "physics") {
+		const { PhysicsControlCenter } = await __vitePreload(async () => {
+			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-BNwwogH4.js");
+			return { PhysicsControlCenter };
+		}, __vite__mapDeps([4,1,2,3,5]));
+		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhysicsControlCenter, { test: q.has("test") }));
+		return;
+	}
 	const store = await pickStore();
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-CL453Tj4.js");
+			const { AttentionStage } = await import("./Stage-CB_rH0vH.js");
 			return { AttentionStage };
-		}, __vite__mapDeps([4,1,5]));
+		}, __vite__mapDeps([6,1,7]));
 		const theme = pickTheme(board.id);
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AttentionStage, {
 			boardId: board.id,

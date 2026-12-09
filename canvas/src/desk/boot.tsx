@@ -15,6 +15,11 @@ export async function mountDesk(root: HTMLElement) {
   installSurfaceSync(); // before initToken, which drops the whole #hash (incl. #z0token=)
   initToken();
   const q = new URLSearchParams(location.search);
+  if (q.get("board") === "physics") { // a data board: the snapshot is served by GET /api/desk/physics-snapshot, not a window layout
+    const { PhysicsControlCenter } = await import("./physics/PhysicsControlCenter");
+    createRoot(root).render(<PhysicsControlCenter test={q.has("test")} />);
+    return;
+  }
   const store = await pickStore();
   const board = await openBoard(store, q.get("board") ?? "pretotypes");
   if (isHqBoard(board) && q.get("view") !== "windows") {

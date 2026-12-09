@@ -36,6 +36,10 @@ export interface AttentionItem {
 export const TIER_LABEL: Record<Tier, string> = { 1: "Needs you", 2: "Failed", 3: "Fresh", 4: "Live", 5: "Quiet" };
 
 const FRESH_PR_MIN = 24 * 60;
+/** A blocked card older than this is a leftover log dump, never "needs you" (mirrors server STALE_OWNER_MIN). */
+export const STALE_OWNER_MIN = 48 * 60;
+/** An errored-but-not-owner blocked card stops counting as "just failed" after a day. */
+export const STALE_FAILED_MIN = 24 * 60;
 const FRESH_ARTIFACT_MIN = 90;
 const FRESH_DONE_MIN = 45;
 
@@ -59,10 +63,11 @@ export function rank(snap: HqSnapshot | null): AttentionItem[] {
   const decided = snap.decidedAction;
 
   for (const c of snap.kanban.blocked) {
-    const errored = !c.ownerAction && /transient|capability|error|fail/i.test(`${c.blockKind} ${c.reason}`);
-    if (!c.ownerAction && !errored) continue;
+    const owner = c.ownerAction && c.ageMin <= STALE_OWNER_MIN;
+    const errored = !c.ownerAction && c.ageMin <= STALE_FAILED_MIN && /transient|capability|error|fail/i.test(`${c.blockKind} ${c.reason}`);
+    if (!owner && !errored) continue;
     out.push(mk({
-      id: `card:${c.id}`, kind: "decision", tier: c.ownerAction ? 1 : 2, title: c.title, why: c.reason || (c.ownerAction ? "waiting on you" : c.blockKind),
+      id: `card:${c.id}`, kind: "decision", tier: owner ? 1 : 2, title: c.title, why: c.reason || (owner ? "waiting on you" : c.blockKind),
       stream: c.stream, ageMin: c.ageMin, card: c,
     }, decided.taskId === c.id ? 500 : Math.min(400, c.priority * 10)));
   }

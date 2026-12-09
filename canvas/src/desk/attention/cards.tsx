@@ -41,6 +41,7 @@ function Body({ item, size }: { item: AttentionItem; size: CardSize }) {
   if (item.pr) return <PrViz item={item} size={size} />;
   if (item.artifact) return <ArtifactViz item={item} />;
   if ((item.thread?.pulse || item.card?.pulse) && item.kind === "agent") return <AgentViz item={item} size={size} />;
+  if (item.card) return <TaskViz item={item} size={size} />;
   return <PortalViz item={item} size={size} />;
 }
 
@@ -118,6 +119,28 @@ function AgentViz({ item, size }: { item: AttentionItem; size: CardSize }) {
         ))}
       </ol>
       {size !== "chip" && who && <span className="at-who">{who}</span>}
+    </div>
+  );
+}
+
+/** Kanban task (decision or worker without a pulse yet): a real fact sheet, never a bare glyph in a black box. */
+function TaskViz({ item, size }: { item: AttentionItem; size: CardSize }) {
+  const c = item.card!;
+  const state = c.status === "blocked" ? (c.ownerAction ? "needs you" : "blocked") : c.status;
+  const reason = c.reason || (c.status === "blocked" ? c.blockKind : "");
+  return (
+    <div className={`at-viz at-task s-${c.ownerAction ? "owner" : c.status}`}>
+      <div className="at-task-head">
+        <code className="at-task-id">{c.id}</code>
+        <span className="at-task-state">{state}</span>
+        {c.blockKind && size !== "chip" && <span className="at-task-kind">{c.blockKind}</span>}
+      </div>
+      {size !== "chip" && reason && <p className="at-task-reason">{reason}</p>}
+      <div className="at-task-foot">
+        <span>{c.board}</span>
+        <span>{c.assignee}</span>
+        {c.priority > 0 && <span>P{c.priority}</span>}
+      </div>
     </div>
   );
 }

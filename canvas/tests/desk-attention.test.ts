@@ -26,6 +26,31 @@ const card = (id: string, over: Record<string, unknown> = {}) => ({
 });
 
 describe("attention ranking", () => {
+  it("stale blocked cards never flood the top; live PRs, agents and artifacts surface above them", () => {
+    const stale = Array.from({ length: 35 }, (_, i) => card(`t_stale${String(i).padStart(2, "0")}`, { status: "blocked", ownerAction: true, ageMin: 3000 + i * 60, reason: "Paused: stop all tasks" }));
+    const staleErr = Array.from({ length: 10 }, (_, i) => card(`t_err${String(i).padStart(3, "0")}`, { status: "blocked", blockKind: "transient_error", ageMin: 2000 + i, reason: "rate-limited" }));
+    const live = card("t_live01", { status: "running", ageMin: 2, pulse: { pulse: "editing hq.ts", milestones: [{ label: "plan", done: true }, { label: "edit", done: false }] } });
+    const r = rank(snap({
+      prs: [pr(7, { ageMin: 10, visual: { additions: 20, deletions: 4, changedFiles: 1, files: [{ path: "a/b.ts", additions: 20, deletions: 4 }], ci: "pass", reviewDecision: "", mergeable: "" } })],
+      kanban: { running: [live], blocked: [...stale, ...staleErr], boards: [] },
+      artifacts: [{ id: "artifact:a", kind: "render", title: "shot", source: "x.png", thumb: "data:", w: 10, h: 10, ageMin: 5, updatedAt: "" }],
+    } as never));
+    expect(r.some((i) => i.id.startsWith("card:t_stale") || i.id.startsWith("card:t_err"))).toBe(false);
+    expect(r.map((i) => i.id)).toEqual(expect.arrayContaining(["pr:kvnloo/ripple#7", "card:t_live01", "artifact:a"]));
+    expect(r.every((i) => i.tier !== 1)).toBe(true);
+  });
+
+  it("a genuinely current owner decision still ranks first; a day-old errored card drops out of tier 2", () => {
+    const r = rank(snap({
+      kanban: { running: [], boards: [], blocked: [
+        card("t_now001", { status: "blocked", ownerAction: true, ageMin: 30, reason: "approve deploy" }),
+        card("t_err_new", { status: "blocked", blockKind: "capability", ageMin: 120, reason: "tool error" }),
+        card("t_err_old", { status: "blocked", blockKind: "capability", ageMin: 25 * 60, reason: "tool error" }),
+      ] },
+    } as never));
+    expect(r.map((i) => [i.id, i.tier])).toEqual([["card:t_now001", 1], ["card:t_err_new", 2]]);
+  });
+
   it("orders the five tiers: needs-you > failed > fresh > live > quiet", () => {
     const s = snap({
       prs: [

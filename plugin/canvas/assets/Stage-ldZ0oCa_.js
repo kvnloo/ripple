@@ -1,5 +1,5 @@
 import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { n as prRef, t as connectStageVoice } from "./boot-BfS1e7Vo.js";
+import { n as prRef, t as connectStageVoice } from "./boot-Dm1P-eXr.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();
@@ -180,14 +180,15 @@ function rank(snap) {
 	const out = [];
 	const decided = snap.decidedAction;
 	for (const c of snap.kanban.blocked) {
-		const errored = !c.ownerAction && /transient|capability|error|fail/i.test(`${c.blockKind} ${c.reason}`);
-		if (!c.ownerAction && !errored) continue;
+		const owner = c.ownerAction && c.ageMin <= 2880;
+		const errored = !c.ownerAction && c.ageMin <= 1440 && /transient|capability|error|fail/i.test(`${c.blockKind} ${c.reason}`);
+		if (!owner && !errored) continue;
 		out.push(mk({
 			id: `card:${c.id}`,
 			kind: "decision",
-			tier: c.ownerAction ? 1 : 2,
+			tier: owner ? 1 : 2,
 			title: c.title,
-			why: c.reason || (c.ownerAction ? "waiting on you" : c.blockKind),
+			why: c.reason || (owner ? "waiting on you" : c.blockKind),
 			stream: c.stream,
 			ageMin: c.ageMin,
 			card: c
@@ -460,6 +461,10 @@ function Body({ item, size }) {
 		item,
 		size
 	});
+	if (item.card) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TaskViz, {
+		item,
+		size
+	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PortalViz, {
 		item,
 		size
@@ -629,6 +634,46 @@ function AgentViz({ item, size }) {
 			size !== "chip" && who && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 				className: "at-who",
 				children: who
+			})
+		]
+	});
+}
+/** Kanban task (decision or worker without a pulse yet): a real fact sheet, never a bare glyph in a black box. */
+function TaskViz({ item, size }) {
+	const c = item.card;
+	const state = c.status === "blocked" ? c.ownerAction ? "needs you" : "blocked" : c.status;
+	const reason = c.reason || (c.status === "blocked" ? c.blockKind : "");
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: `at-viz at-task s-${c.ownerAction ? "owner" : c.status}`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "at-task-head",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+						className: "at-task-id",
+						children: c.id
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "at-task-state",
+						children: state
+					}),
+					c.blockKind && size !== "chip" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "at-task-kind",
+						children: c.blockKind
+					})
+				]
+			}),
+			size !== "chip" && reason && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "at-task-reason",
+				children: reason
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "at-task-foot",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: c.board }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: c.assignee }),
+					c.priority > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["P", c.priority] })
+				]
 			})
 		]
 	});

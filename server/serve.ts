@@ -17,20 +17,28 @@
  * written only with TLS: `--tls-cert/--tls-key` (e.g. from `tailscale cert`), and `--public-host`
  * for the certificate's name. TLS also gives the review page its microphone back.
  *
+ * Public (GCP) mode: `--public-bind --host 0.0.0.0 [--public-origin https://ripple.example.com]` binds every
+ * interface behind a TLS reverse proxy (infra/gcp). It fails closed: the flag is required and RIPPLE_TOKEN must be
+ * set to 32+ lowercase hex chars (no generated token). `GET /healthz` is the only unauthenticated data route; the
+ * mirror routes (`/api/sync/manifest`, `/api/host/claim|beat`, `/api/snapshot`) serve server/sync.ts. See
+ * docs/GCP-HOSTING.md.
+ *
  * Session dir (private, outside git): manifest.json, media/, data/ripple.sqlite,
  * data/events.jsonl (export the agent loop reads), agent-queue.jsonl (notes),
  * cards/*.html (ephemeral-ui exports the agent sends; shown sandboxed, see src/review/cards.ts).
  */
-import { Database } from 'bun:sqlite';
 import { spawn } from 'node:child_process';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { physicsFromBoard } from '../src/review/physics';
 import { CARD_CSP, docTitle, isDocName, LIMITS, withSizeReporter, type CardDoc } from '../src/review/cards';
-import { eventKey, parseEnvelope } from '../src/review/events';
 import { bridgeStatus } from './hermes-bridge';
+import {
+  atomicWrite, beatLease, BOARD_ID, boardEntries, cardEntries, checkBoard, claimLease, leaseLive, MAX_SNAPSHOT,
+  openEventStore, PEER_ID, precondition, readLease, sha256, snapshotMeta, writeSnapshot,
+} from './session-store';
 import { collectHqSnapshot, executeHqAction, readTranscript, type HqConfig } from './hq';
 import { confirmation, enrich, parseCommand, parseState, VoiceHub } from './voice';
 
@@ -52,11 +60,29 @@ const NO_WHISPER = args.includes('--no-whisper');
 const HOST = arg('--host', process.env.RIPPLE_HOST ?? '127.0.0.1')!;
 const LOOPBACK = HOST === '127.0.0.1' || HOST === 'localhost';
 const TAILNET = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(HOST);
-if (!LOOPBACK && !TAILNET) {
-  console.error(`refusing to bind ${HOST}: loopback or a tailnet 100.64/10 address only`);
+/** Public (cloud) mode: an explicit opt-in to bind every interface behind a TLS proxy. Fails closed. */
+const PUBLIC_BIND = args.includes('--public-bind') || process.env.RIPPLE_PUBLIC_BIND === '1';
+const WILDCARD = HOST === '0.0.0.0' || HOST === '::';
+if (WILDCARD) {
+  if (!PUBLIC_BIND) {
+    console.error(`refusing to bind ${HOST}: all interfaces needs --public-bind (or RIPPLE_PUBLIC_BIND=1)`);
+    process.exit(2);
+  }
+  if (!/^[a-f0-9]{32,64}$/.test(process.env.RIPPLE_TOKEN ?? '')) {
+    console.error('--public-bind needs RIPPLE_TOKEN set to 32-64 lowercase hex chars (e.g. `openssl rand -hex 32`)');
+    process.exit(2);
+  }
+} else if (!LOOPBACK && !TAILNET) {
+  console.error(`refusing to bind ${HOST}: loopback or a tailnet 100.64/10 address only (or --public-bind with 0.0.0.0 / ::)`);
   process.exit(2);
 }
-// Review token: tailnet mode only. Fresh per server start unless RIPPLE_TOKEN is set; 0600 on disk.
+/** The https origin a proxy serves this server at (links + the CSRF origin check). */
+const PUBLIC_ORIGIN = (arg('--public-origin', process.env.RIPPLE_PUBLIC_ORIGIN) ?? '').replace(/\/$/, '') || null;
+if (PUBLIC_ORIGIN && !/^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(PUBLIC_ORIGIN)) {
+  console.error(`--public-origin must be https://host[:port]: ${PUBLIC_ORIGIN}`);
+  process.exit(2);
+}
+// Review token: tailnet and public mode. Fresh per server start unless RIPPLE_TOKEN is set; 0600 on disk.
 const TOKEN = LOOPBACK ? '' : (process.env.RIPPLE_TOKEN ?? randomBytes(16).toString('hex'));
 if (TOKEN && !/^[a-f0-9]{16,64}$/.test(TOKEN)) {
   console.error('RIPPLE_TOKEN must be 16-64 lowercase hex chars (Dash stage links require it)');
@@ -72,8 +98,9 @@ if (!!TLS_CERT !== !!TLS_KEY || (TLS_CERT && (!existsSync(TLS_CERT) || !existsSy
 }
 const SCHEME = TLS_CERT ? 'https' : 'http';
 /** Hostname in the links (the certificate's name, e.g. box.tailnet.ts.net); the bind address stays HOST. */
-const PUBLIC_HOST = arg('--public-host', process.env.RIPPLE_PUBLIC_HOST ?? HOST)!;
-if (!/^[\w.-]+$/.test(PUBLIC_HOST) || (PUBLIC_HOST !== HOST && SCHEME !== 'https')) {
+const PUBLIC_HOST = arg('--public-host', process.env.RIPPLE_PUBLIC_HOST ?? (WILDCARD ? (PUBLIC_ORIGIN ? new URL(PUBLIC_ORIGIN).hostname : '127.0.0.1') : HOST))!;
+// Wildcard binds sit behind a TLS proxy: the link host is the proxy's name, not the bind address.
+if (!/^[\w.-]+$/.test(PUBLIC_HOST) || (!WILDCARD && PUBLIC_HOST !== HOST && SCHEME !== 'https')) {
   // Dash's isStageUrl takes http only for loopback / tailnet IPs; a name needs https
   console.error(`--public-host must be a hostname and needs --tls-cert/--tls-key: ${PUBLIC_HOST}`);
   process.exit(2);
@@ -117,8 +144,6 @@ args.forEach((a, i) => {
 });
 const BOARDS = join(DATA, 'boards');
 mkdirSync(BOARDS, { recursive: true });
-const BOARD_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-const MAX_BOARD = 1 << 20;
 
 /** Static file with Range support (video seeks) and a long cache: tiles never change under a name. */
 async function serveAsset(req: Request, base: string, rel: string): Promise<Response> {
@@ -182,16 +207,8 @@ function serveCard(doc: string): Response {
   });
 }
 
-// ---------- store ----------
-const db = new Database(join(DATA, 'ripple.sqlite'));
-db.exec(`PRAGMA journal_mode=WAL;
-CREATE TABLE IF NOT EXISTS events (
-  key TEXT PRIMARY KEY, session_id TEXT, source_device TEXT, generation INTEGER, sequence INTEGER,
-  capture_id TEXT, event_type TEXT, action TEXT, timestamp REAL, body TEXT, received_at REAL);
-CREATE INDEX IF NOT EXISTS ev_order ON events(session_id, generation, sequence);`);
-const insert = db.prepare(
-  'INSERT OR IGNORE INTO events (key, session_id, source_device, generation, sequence, capture_id, event_type, action, timestamp, body, received_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-);
+// ---------- store (server/session-store.ts: one layout for this server and server/sync.ts) ----------
+const events = openEventStore(DATA);
 
 // ---------- transcription worker ----------
 type Pending = { resolve: (v: unknown) => void };
@@ -265,7 +282,10 @@ function guard(req: Request): Response | null {
   if (req.method === 'GET') return null;
   if (req.headers.get('x-ripple') !== '1') return json({ error: 'missing x-ripple header' }, 403);
   const origin = req.headers.get('origin');
-  if (origin && !/^https?:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin) && origin !== `${SCHEME}://${HOST}:${PORT}` && origin !== `${SCHEME}://${PUBLIC_HOST}:${PORT}`) return json({ error: 'origin' }, 403);
+  if (!origin || origin === PUBLIC_ORIGIN) return null;
+  // Public mode: only the proxy's origin. Loopback pages are not this server's pages there.
+  if (WILDCARD) return origin === `${SCHEME}://${PUBLIC_HOST}:${PORT}` ? null : json({ error: 'origin' }, 403);
+  if (!/^https?:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin) && origin !== `${SCHEME}://${HOST}:${PORT}` && origin !== `${SCHEME}://${PUBLIC_HOST}:${PORT}`) return json({ error: 'origin' }, 403);
   return null;
 }
 
@@ -274,6 +294,8 @@ async function handle(req: Request): Promise<Response> {
   const g = guard(req);
   if (g) return g;
   const path = url.pathname;
+  // Liveness for the proxy / Docker HEALTHCHECK / load balancer: no session data, no token.
+  if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) return json({ ok: true });
   const size = url.searchParams.get('mode');
   if (path === '/' && (size === 'dock' || size === 'canvas' || size === 'desk')) return serveCanvasShell();
   if (path === '/' || path === '/index.html') return serveFile(join(ROOT, 'web'), 'index.html');
@@ -299,11 +321,13 @@ async function handle(req: Request): Promise<Response> {
     const [name, ...rest] = (pre === '/pretotypes/' ? `pretotypes/${decodeURIComponent(path.slice(12))}` : decodeURIComponent(path.slice(7))).split('/');
     const base = ASSETS.get(name ?? '');
     const res = base ? await serveAsset(req, base, rest.join('/')) : new Response('not found', { status: 404 });
-    if (TOKEN && !viaCookie && res.ok) res.headers.append('set-cookie', `ripple_tiles=${tilesCookie}; Path=${pre}; HttpOnly; SameSite=Strict${SCHEME === 'https' ? '; Secure' : ''}`);
+    if (TOKEN && !viaCookie && res.ok) res.headers.append('set-cookie', `ripple_tiles=${tilesCookie}; Path=${pre}; HttpOnly; SameSite=Strict${SCHEME === 'https' || PUBLIC_ORIGIN ? '; Secure' : ''}`);
     return res;
   }
   // Everything below reads or writes the session: tailnet mode needs the review token.
   if (!authed(req, url)) return json({ error: 'token' }, 401);
+  // Public mode hosts the Room and its mirror, not the Spatial Desk's machine-local actions (gh, hermes CLI).
+  if (PUBLIC_BIND && WILDCARD && (path.startsWith('/api/hq/') || path === '/api/desk/pr')) return json({ error: 'desk-local: not served in public mode' }, 404);
   if (path === '/manifest.json') return serveFile(SESSION, 'manifest.json');
   if (path.startsWith('/media/')) return serveFile(join(SESSION, 'media'), decodeURIComponent(path.slice(7)));
   if (path === '/api/boards' && req.method === 'GET') {
@@ -317,19 +341,28 @@ async function handle(req: Request): Promise<Response> {
     const id = decodeURIComponent(boardM[1]!);
     if (!BOARD_ID.test(id)) return json({ error: 'board id' }, 400);
     const file = join(BOARDS, `${id}.json`);
-    if (req.method === 'GET') return existsSync(file) ? new Response(Bun.file(file), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ error: 'no such board' }, 404);
+    const current = () => (existsSync(file) ? sha256(readFileSync(file)) : null);
+    if (req.method === 'GET') {
+      if (!existsSync(file)) return json({ error: 'no such board' }, 404);
+      const buf = readFileSync(file);
+      return new Response(buf, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: `"${sha256(buf)}"` } });
+    }
     if (req.method === 'PUT') {
       const text = await req.text();
-      if (text.length > MAX_BOARD) return json({ error: 'board too large' }, 413);
-      let b: { v?: unknown; id?: unknown };
-      try { b = JSON.parse(text); } catch { return json({ error: 'not JSON' }, 400); }
-      if (b.v !== 1 || b.id !== id) return json({ error: 'board v1 with the same id required' }, 400);
-      const tmp = join(BOARDS, `.${id}.${process.pid}.tmp`);
-      writeFileSync(tmp, text);
-      renameSync(tmp, file);
-      return json({ saved: id, bytes: text.length });
+      const bad = checkBoard(id, text);
+      if (bad) return json({ error: bad }, bad === 'board too large' ? 413 : 400);
+      // Optional compare-and-swap (the mirror sync): If-Match <sha256> | *, If-None-Match *.
+      const serverSha256 = current();
+      if (precondition(req, serverSha256)) return json({ conflict: true, serverSha256 }, 409);
+      atomicWrite(file, text);
+      return json({ saved: id, bytes: Buffer.byteLength(text), sha256: sha256(text) });
     }
-    if (req.method === 'DELETE') return (rmSync(file, { force: true }), json({ removed: id }));
+    if (req.method === 'DELETE') {
+      const serverSha256 = current();
+      if (precondition(req, serverSha256)) return json({ conflict: true, serverSha256 }, 409);
+      rmSync(file, { force: true });
+      return json({ removed: id });
+    }
   }
   // Physics Control Center: the snapshot is a plain board, so this read route is public-mode safe (not /api/hq).
   if (path === '/api/desk/physics-snapshot' && req.method === 'GET') {
@@ -340,8 +373,7 @@ async function handle(req: Request): Promise<Response> {
   if (path === '/api/status')
     return json({ whisper: { ready: workerReady, info: workerInfo, disabled: NO_WHISPER }, bridge: bridgeStatus(), session: SESSION, port: PORT, host: HOST, token: !!TOKEN });
   if (path === '/api/events' && req.method === 'GET') {
-    const rows = db.query('SELECT body FROM events ORDER BY generation, sequence, source_device').all() as { body: string }[];
-    return json(rows.map((r) => JSON.parse(r.body)));
+    return json(events.all());
   }
   if (path === '/api/events' && req.method === 'POST') {
     const body = (await req.json().catch(() => null)) as unknown;
@@ -350,17 +382,9 @@ async function handle(req: Request): Promise<Response> {
     let inserted = 0;
     const errors: string[] = [];
     for (const raw of list) {
-      const r = parseEnvelope(raw);
-      if (!r.ok) {
-        errors.push(r.error);
-        continue;
-      }
-      const e = r.event;
-      const res = insert.run(eventKey(e), e.session_id, e.source_device, e.generation, e.sequence, e.capture_id, e.event_type, e.action, e.timestamp, JSON.stringify(e), Date.now());
-      if (res.changes > 0) {
-        inserted++;
-        appendFileSync(join(DATA, 'events.jsonl'), JSON.stringify(e) + '\n');
-      }
+      const r = events.insert(raw);
+      if (!r.ok) errors.push(r.error);
+      else if (r.fresh) inserted++;
     }
     return json({ inserted, duplicates: list.length - inserted - errors.length, errors });
   }
@@ -400,22 +424,83 @@ async function handle(req: Request): Promise<Response> {
     }
     return json({ secret: roomSecret, relay: RELAYS, registered: roomSecret === b.secret });
   }
-  if (path === '/api/cards' && req.method === 'GET') return json(listCards().map((c) => (TOKEN ? { ...c, t: cardToken(c.doc) } : c)));
+  if (path === '/api/cards' && req.method === 'GET') {
+    // `?doc=<name>`: the stored HTML byte for byte (the mirror sync), as inert text. Otherwise the list.
+    const doc = url.searchParams.get('doc');
+    if (doc !== null) {
+      if (!isDocName(doc) || !existsSync(join(CARDS, doc))) return json({ error: 'no such card' }, 404);
+      const buf = readFileSync(join(CARDS, doc));
+      return new Response(buf, {
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': 'sandbox', etag: `"${sha256(buf)}"` },
+      });
+    }
+    return json(listCards().map((c) => (TOKEN ? { ...c, t: cardToken(c.doc) } : c)));
+  }
   if (path === '/api/cards' && req.method === 'POST') {
     // Agent push over loopback (same guard as every write). Writing a file into cards/ works too.
     const b = (await req.json().catch(() => null)) as { doc?: unknown; html?: unknown } | null;
     if (!b || !isDocName(b.doc) || typeof b.html !== 'string') return json({ error: 'doc (name.html) and html required' }, 400);
     if (Buffer.byteLength(b.html) > LIMITS.html) return json({ error: 'html too large' }, 413);
-    const tmp = join(CARDS, `.${b.doc}.${process.pid}.tmp`);
-    writeFileSync(tmp, b.html);
-    renameSync(tmp, join(CARDS, b.doc));
+    const target = join(CARDS, b.doc);
+    const serverSha256 = existsSync(target) ? sha256(readFileSync(target)) : null;
+    if (precondition(req, serverSha256)) return json({ conflict: true, serverSha256 }, 409);
+    atomicWrite(target, b.html);
     return json({ stored: listCards().find((c) => c.doc === b.doc) });
   }
   if (path === '/api/cards' && req.method === 'DELETE') {
     const doc = url.searchParams.get('doc');
     if (!isDocName(doc)) return json({ error: 'doc' }, 400);
-    rmSync(join(CARDS, doc), { force: true });
+    const target = join(CARDS, doc);
+    const serverSha256 = existsSync(target) ? sha256(readFileSync(target)) : null;
+    if (precondition(req, serverSha256)) return json({ conflict: true, serverSha256 }, 409);
+    rmSync(target, { force: true });
     return json({ removed: doc });
+  }
+  // ---------- mirror sync (server/sync.ts) + host lease, see docs/GCP-HOSTING.md ----------
+  if (path === '/api/sync/manifest' && req.method === 'GET') {
+    const l = readLease(DATA);
+    return json({
+      v: 1,
+      boards: boardEntries(BOARDS),
+      cards: cardEntries(CARDS),
+      snapshot: snapshotMeta(DATA),
+      eventCount: events.count(),
+      host: { ...l, live: leaseLive(l) },
+    });
+  }
+  if ((path === '/api/host/claim' || path === '/api/host/beat') && req.method === 'POST') {
+    const b = (await req.json().catch(() => null)) as { peerId?: unknown; epoch?: unknown } | null;
+    if (!b || typeof b.peerId !== 'string' || !PEER_ID.test(b.peerId)) return json({ error: 'peerId ([\\w.:-]{1,128}) required' }, 400);
+    if (path === '/api/host/claim') {
+      const { granted, ...l } = claimLease(DATA, b.peerId);
+      return json({ ...l, granted });
+    }
+    if (!Number.isInteger(b.epoch)) return json({ error: 'epoch (integer) required' }, 400);
+    const { ok, ...l } = beatLease(DATA, b.peerId, b.epoch as number);
+    return ok ? json(l) : json({ error: 'fenced', ...l }, 409);
+  }
+  if (path === '/api/snapshot' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const m = snapshotMeta(DATA);
+    if (!m) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+    const headers = { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', etag: `"${m.sha256}"`, 'x-ripple-epoch': String(m.epoch), 'x-ripple-sha256': m.sha256 };
+    if ((req.headers.get('if-none-match') ?? '').replace(/^W\//, '').replace(/"/g, '') === m.sha256) return new Response(null, { status: 304, headers });
+    return new Response(req.method === 'HEAD' ? null : Bun.file(join(DATA, 'snapshot.bin')), { headers });
+  }
+  if (path === '/api/snapshot' && req.method === 'PUT') {
+    const len = Number(req.headers.get('content-length') ?? 0);
+    if (len > MAX_SNAPSHOT) return json({ error: 'snapshot too large' }, 413);
+    const peerId = url.searchParams.get('peerId') ?? '';
+    const epoch = Number(url.searchParams.get('epoch'));
+    const force = url.searchParams.get('force') === '1';
+    const l = readLease(DATA);
+    // Fencing: the live lease holder at the current epoch writes; `force=1` (the mirror) only while no lease is live.
+    const holder = leaseLive(l) && l.hostPeerId === peerId && l.epoch === epoch;
+    if (!holder && !(force && !leaseLive(l))) return json({ error: force ? 'lease held' : 'fenced', ...l }, 409);
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (buf.length > MAX_SNAPSHOT) return json({ error: 'snapshot too large' }, 413);
+    if (buf.length === 0) return json({ error: 'empty snapshot' }, 400);
+    const m = writeSnapshot(DATA, buf, l.epoch, holder ? peerId : null);
+    return json({ saved: true, ...m });
   }
   // ---------- voice bus (z0live -> desk), see server/voice.ts ----------
   if (path === '/api/desk/voice-events' && req.method === 'GET') {
@@ -511,7 +596,8 @@ if (!server) {
   console.error('no free port');
   process.exit(3);
 }
-const ORIGIN = `${SCHEME}://${PUBLIC_HOST}:${PORT}`;
+const ORIGIN = PUBLIC_ORIGIN ?? `${SCHEME}://${PUBLIC_HOST}:${PORT}`;
+const SECURE = ORIGIN.startsWith('https:');
 writeFileSync(join(SESSION, 'URL.txt'), `${ORIGIN}/\n`);
 if (TOKEN) {
   // What Dash opens: paste the link in a chat reply (Dash shows "Open in stage") or send the deep link.
@@ -520,16 +606,16 @@ if (TOKEN) {
   // The canvas, docked and full size: same server, same token, path `/` so Dash's STAGE_RE matches.
   // Plain http on the tailnet is not a secure context, so the canvas could not open its room there.
   // The spatial desk: one link per saved board (private: the token is the key).
-  if (SCHEME === 'https') {
+  if (SECURE) {
     const boards = readdirSync(BOARDS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
     writeFileSync(join(SESSION, 'DESK-LINKS.txt'), [...new Set(['hq', 'dirt-to-ai', ...boards])].map((b) => `${b}  ${ORIGIN}/?mode=desk&board=${b}#t=${TOKEN}`).join('\n') + '\n', { mode: 0o600 });
   }
   for (const [file, m] of [['DASH-DOCK.txt', 'dock'], ['DASH-CANVAS.txt', 'canvas']] as const) {
     const l = `${ORIGIN}/?mode=${m}#t=${TOKEN}`;
-    if (SCHEME === 'https') writeFileSync(join(SESSION, file), `${l}\ndash://stage?url=${encodeURIComponent(l)}\n`, { mode: 0o600 });
+    if (SECURE) writeFileSync(join(SESSION, file), `${l}\ndash://stage?url=${encodeURIComponent(l)}\n`, { mode: 0o600 });
     else rmSync(join(SESSION, file), { force: true });
   }
-  if (SCHEME !== 'https') console.error('no DASH-DOCK.txt / DASH-CANVAS.txt: the canvas needs https on the tailnet (--tls-cert/--tls-key, e.g. from `tailscale cert`)');
+  if (!SECURE) console.error('no DASH-DOCK.txt / DASH-CANVAS.txt: the canvas needs https on the tailnet (--tls-cert/--tls-key, e.g. from `tailscale cert`)');
 }
 if (!existsSync(join(CANVAS, 'index.html'))) console.error('canvas/dist missing: the dock and canvas links answer 503 until it is built');
-console.log(`ripple review on ${ORIGIN}/  session=${SESSION}  bridge=${bridgeStatus().mode}${TOKEN ? `  token in ${join(SESSION, '.token')}, Dash links in DASH-LINK.txt (review)${SCHEME === 'https' ? ', DASH-DOCK.txt, DASH-CANVAS.txt (canvas)' : ''}` : ''}${RELAYS.length ? `  relay=${RELAYS.join(',')}` : ''}`);
+console.log(`ripple review on ${ORIGIN}/  session=${SESSION}  bridge=${bridgeStatus().mode}${TOKEN ? `  token in ${join(SESSION, '.token')}, Dash links in DASH-LINK.txt (review)${SECURE ? ', DASH-DOCK.txt, DASH-CANVAS.txt (canvas)' : ''}` : ''}${PUBLIC_BIND && WILDCARD ? `  public-bind ${HOST}` : ''}${RELAYS.length ? `  relay=${RELAYS.join(',')}` : ''}`);

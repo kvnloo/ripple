@@ -1,6 +1,6 @@
 import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-_ZnRKEdU.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-lAXUUMkK.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-top07h9c.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-C-6I_Pvt.js";
 // node_modules/atlas-engine/src/core/layout.js
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var TAU$2 = Math.PI * 2;
@@ -3228,7 +3228,11 @@ function drawerFacts(item, all, links) {
 	const nearFacts = (label, xs) => xs.length ? [{
 		label,
 		value: xs.map((x) => x.name).join(" · "),
-		go: xs[0].id
+		go: xs[0].id,
+		gos: xs.map((x) => ({
+			id: x.id,
+			name: x.name
+		}))
 	}] : [];
 	if (item.layer === "crm") {
 		const act = of("activity")[0];
@@ -3400,12 +3404,49 @@ function nextView(v, i) {
 		default: return v;
 	}
 }
+// src/desk/physics/atlas-helpers.ts
+/** Engine node ids under a hub (lane / layer / group), leaves only. */
+var subtreeIds = (n, out = []) => {
+	if (!n.children?.length) out.push(n.id);
+	else n.children.forEach((c) => subtreeIds(c, out));
+	return out;
+};
+/** Free canvas region once a drawer is open: right 380px on desktop, bottom 52% on phones (mirrors physics.css). */
+var freeRegion = (w, h, drawer) => !drawer ? {
+	x: 0,
+	y: 0,
+	w,
+	h
+} : w <= 760 ? {
+	x: 0,
+	y: 0,
+	w,
+	h: Math.round(h * .48)
+} : {
+	x: 0,
+	y: 0,
+	w: Math.max(200, w - 380),
+	h
+};
+/** One colour per relation kind so a thread's meaning is readable before any leaf is tapped (the engine draws threads unlabelled). */
+var RELATION_COLOR = (r) => {
+	return [
+		"#d7b986",
+		"#9fc5b8",
+		"#c98f86",
+		"#a8a3d6",
+		"#d9c27a",
+		"#86b3d1"
+	][[...r].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) % 6];
+};
 // src/desk/physics/AtlasPane.tsx
 var import_jsx_runtime = require_jsx_runtime();
 function AtlasPane({ input, links, selected, onSelect, onReady }) {
 	const cv = (0, import_react.useRef)(null), api = (0, import_react.useRef)(null);
 	const cb = (0, import_react.useRef)({ onSelect });
 	cb.current = { onSelect };
+	const drawer = (0, import_react.useRef)(false);
+	drawer.current = !!selected;
 	const AD = (0, import_react.useRef)({
 		groups: input.groups,
 		levels: [
@@ -3425,13 +3466,15 @@ function AtlasPane({ input, links, selected, onSelect, onReady }) {
 			levels: AD.current.levels,
 			guardLabels: true,
 			leafOrder: leafOrder({ radius: () => null }),
-			region: () => ({
-				x: 0,
-				y: 0,
-				w: canvas.clientWidth,
-				h: canvas.clientHeight
-			}),
-			onTap: (n) => cb.current.onSelect(n && n.level === 4 && n.t ? n.t.id : null)
+			region: () => freeRegion(canvas.clientWidth, canvas.clientHeight, drawer.current),
+			onTap: (n) => {
+				if (n && n.level >= 1 && n.level <= 3 && n.children?.length) {
+					api.current?.setLit(subtreeIds(n));
+					api.current?.flyToIds(subtreeIds(n), 650);
+					return;
+				}
+				cb.current.onSelect(n && n.level === 4 && n.t ? n.t.id : null);
+			}
 		});
 		api.current = A;
 		onReady?.(A);
@@ -3463,7 +3506,9 @@ function AtlasPane({ input, links, selected, onSelect, onReady }) {
 			from: l.from,
 			to: l.to,
 			alpha: .85,
-			w: 1.8
+			w: 1.8,
+			color: RELATION_COLOR(l.relation),
+			relation: l.relation
 		})));
 		A.flyToIds(near, 750);
 	}, [
@@ -3483,7 +3528,7 @@ function AtlasPane({ input, links, selected, onSelect, onReady }) {
 var W = 560;
 var H = 260;
 var M = {
-	l: 52,
+	l: 64,
 	r: 16,
 	t: 14,
 	b: 38
@@ -3560,7 +3605,7 @@ function Frame({ xs, ys, xl, yl, xt, yt, children }) {
 				children: xl
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("text", {
-				transform: `translate(13 ${(M.t + H - M.b) / 2}) rotate(-90)`,
+				transform: `translate(11 ${(M.t + H - M.b) / 2}) rotate(-90)`,
 				textAnchor: "middle",
 				fill: MUTE,
 				fontSize: "13",
@@ -3743,7 +3788,13 @@ function PleChart({ t }) {
 		.02,
 		.05,
 		.1,
-		.2
+		.2,
+		.5,
+		1,
+		2,
+		5,
+		10,
+		20
 	].filter((v) => v >= x0 && v <= x1);
 	const missing = !models.some((m) => /gemma/i.test(m));
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
@@ -3826,6 +3877,42 @@ function CairnChart({ t }) {
 		})]
 	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: targets.map((tg, i) => [COLORS[i % COLORS.length], tg]).concat([["#8f8a80", "filled = passed gate · hollow = failed · line = best bit-exact"]]) })] });
 }
+/** Live total $/hr from the hourly publisher; cliff (>200k) breaches are rings on the points. Unknown runway stays hollow text, not a line. */
+function LiveBurn({ rows }) {
+	if (!rows?.length) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Note, { children: "No live burn rows yet — the hourly publisher has not written any." });
+	const x = rows.map((_, i) => i), y = rows.map((r) => r.total_burn_hr);
+	const [y0, y1] = [0, Math.max(...y) * 1.15], xs = lin(0, Math.max(1, rows.length - 1), M.l, W - M.r), ys = lin(y0, y1, H - M.b, M.t);
+	const last = rows.at(-1);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		"data-testid": "live-burn",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Frame, {
+			xs,
+			ys,
+			xl: `last ${rows.length} hourly reads · latest ${last.ts_utc.slice(11, 16)}Z`,
+			yl: "$/hr",
+			xt: x.length > 8 ? [] : x,
+			yt: ticks(y0, y1, 4),
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polyline", {
+				fill: "none",
+				stroke: COLORS[1],
+				strokeWidth: "2.4",
+				points: rows.map((r, i) => `${xs(i)},${ys(r.total_burn_hr)}`).join(" ")
+			}), rows.map((r, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: xs(i),
+				cy: ys(r.total_burn_hr),
+				r: "4.5",
+				fill: COLORS[1]
+			}), i > 0 && r.over_200k_total > rows[i - 1].over_200k_total && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+				cx: xs(i),
+				cy: ys(r.total_burn_hr),
+				r: "9",
+				fill: "none",
+				stroke: COLORS[5],
+				strokeWidth: "2"
+			})] }, i))]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: [[COLORS[1], `now $${last.total_burn_hr.toFixed(2)}/hr · cum $${last.est_cum_spend_usd.toFixed(0)}`], [COLORS[5], `ring = new >200k cliff calls (${last.over_200k_total} total, +$${last.cliff_extra_usd_total.toFixed(2)} surcharge)`]] })]
+	});
+}
 function BurnChart({ t }) {
 	const b = t.burn, bars = b.allocations.filter((a) => a.usd > 0);
 	const cap = b.budget_usd, X = (v) => M.l + v / cap * (W - M.l - M.r);
@@ -3901,7 +3988,8 @@ function BurnChart({ t }) {
 			]
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: bars.map((a, i) => [COLORS[i % COLORS.length], `${a.problem} $${a.usd.toFixed(0)}`]) }),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Note, { children: "Dollar burn is from the committed Stage-1 receipts. Live $/hr and Boat VM-hours remaining are not in this snapshot, so there is no runway line yet." })
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveBurn, { rows: t.live_roi }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Note, { children: "Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; the credit balance and freeze date are not in the snapshot, so no runway is drawn." })
 	] });
 }
 function Gauge({ label, pct, text, sub, beat }) {
@@ -4465,7 +4553,12 @@ function Drawer({ item, snap, onClose, onGo }) {
 					target: "_blank",
 					rel: "noreferrer",
 					children: f.value
-				}) : f.go ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				}) : f.gos ? f.gos.map((g, k) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [k ? " · " : "", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					className: "link",
+					"data-testid": "neighbour-link",
+					onClick: () => onGo(g.id),
+					children: g.name
+				})] }, g.id)) : f.go ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					className: "link",
 					onClick: () => onGo(f.go),
 					children: f.value

@@ -182,7 +182,7 @@ function Drawer({ item, snap, onClose, onGo }: { item: Item; snap: Snapshot; onC
       <button className="pcc-x" onClick={onClose} aria-label="Close details">×</button>
       <small className="pcc-kind">{item.layer === "crm" ? "CRM" : "Project"} · {item.kind}</small>
       <h2>{item.name}</h2>
-      <dl>{facts.map((f, i) => <div key={i} className={f.tone ?? ""}><dt>{f.label}</dt><dd>{f.href ? <a href={f.href} target="_blank" rel="noreferrer">{f.value}</a> : f.go ? <button className="link" onClick={() => onGo(f.go!)}>{f.value}</button> : f.value}</dd></div>)}</dl>
+      <dl>{facts.map((f, i) => <div key={i} className={f.tone ?? ""}><dt>{f.label}</dt><dd>{f.href ? <a href={f.href} target="_blank" rel="noreferrer">{f.value}</a> : f.gos ? f.gos.map((g, k) => <span key={g.id}>{k ? " · " : ""}<button className="link" data-testid="neighbour-link" onClick={() => onGo(g.id)}>{g.name}</button></span>) : f.go ? <button className="link" onClick={() => onGo(f.go!)}>{f.value}</button> : f.value}</dd></div>)}</dl>
       <small className="pcc-foot">{near} linked node{near === 1 ? "" : "s"} in focus{isBottleneck(item) ? " · bottleneck" : ""}</small>
     </aside>
   );

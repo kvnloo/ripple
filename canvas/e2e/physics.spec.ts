@@ -28,6 +28,29 @@ const canvasInk = (page: Page) => page.getByTestId("atlas-canvas").evaluate((c: 
 });
 
 for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`physics v2 fixes @${vp.width}: live burn, neighbour links, hub drill, drawer-safe focus, y-label clear`, async ({ page }) => {
+    const errs: string[] = [];
+    await page.setViewportSize(vp);
+    await open(page, errs);
+    // live burn is on the burn card, with the real hourly rows
+    await say(page, { verb: "focus_card", target: "show the graphs" });
+    const burn = page.getByTestId("live-burn"); await burn.scrollIntoViewIfNeeded(); await expect(burn).toBeVisible();
+    await expect(burn).toContainText("$144.02/hr"); await expect(burn).toContainText("114 total");
+    // y-axis title never overlaps tick labels
+    const ov = await page.getByTestId("chart-ple").locator("svg").first().evaluate((s) => {
+      const t = [...s.querySelectorAll("text")]; const yl = t.find((x) => x.getAttribute("transform")?.includes("rotate(-90)"))!.getBoundingClientRect();
+      return t.filter((x) => !x.getAttribute("transform") && x.getAttribute("text-anchor") === "end").some((x) => { const r = x.getBoundingClientRect(); return r.left < yl.right && r.right > yl.left && r.top < yl.bottom && r.bottom > yl.top; });
+    });
+    expect(ov).toBe(false);
+    // every neighbour is a separate button
+    await page.getByRole("tab", { name: "Atlas" }).click();
+    await say(page, { verb: "focus_card", target: "VQCC" });
+    await expect(page.getByTestId("drawer")).toBeVisible(); await page.waitForTimeout(1000);
+    const nb = await page.getByTestId("neighbour-link").count(); expect(nb).toBeGreaterThan(0);
+    await shot(page, "v2-focus-drawer-clear");
+    if (nb > 1) { const before = await page.getByTestId("drawer").locator("h2").innerText(); await page.getByTestId("neighbour-link").nth(1).click(); await expect(page.getByTestId("drawer").locator("h2")).not.toHaveText(before); }
+    expect(errs).toEqual([]);
+  });
   test(`physics control center @${vp.width}: layers, focus, graphs, decisions, voice`, async ({ page }) => {
     const errs: string[] = [];
     await page.setViewportSize(vp);

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Telemetry } from "./model";
 
 /** Hand-rolled SVG charts in the atlas's dark type. Every number comes from the snapshot; gaps are named, never filled in. */
-const W = 560, H = 260, M = { l: 52, r: 16, t: 14, b: 38 };
+const W = 560, H = 260, M = { l: 64, r: 16, t: 14, b: 38 };
 const COLORS = ["#5fd3dc", "#ffbf4d", "#ff86b8", "#9be36b", "#b79cff", "#ff6b5f"];
 const INK = "#ece8df", MUTE = "#8f8a80", LINE = "#252c2e";
 
@@ -19,7 +19,7 @@ function Frame({ xs, ys, xl, yl, xt, yt, children }: { xs: Sc; ys: Sc; xl: strin
       {yt.map((v) => <g key={`y${v}`}><line x1={M.l} x2={W - M.r} y1={ys(v)} y2={ys(v)} stroke={LINE} /><text x={M.l - 8} y={ys(v) + 4} textAnchor="end" fill={MUTE} fontSize="12.5">{fmt(v)}</text></g>)}
       {xt.map((v) => <g key={`x${v}`}><line x1={xs(v)} x2={xs(v)} y1={H - M.b} y2={H - M.b + 4} stroke={MUTE} /><text x={xs(v)} y={H - M.b + 17} textAnchor="middle" fill={MUTE} fontSize="12.5">{fmt(v)}</text></g>)}
       <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" fill={MUTE} fontSize="13">{xl}</text>
-      <text transform={`translate(13 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" fill={MUTE} fontSize="13">{yl}</text>
+      <text transform={`translate(11 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" fill={MUTE} fontSize="13">{yl}</text>
       {children}
     </svg>
   );
@@ -92,7 +92,7 @@ export function PleChart({ t }: { t: Telemetry }) {
   const models = [...new Set(p.map((x) => x.model))];
   const [x0, x1] = [Math.min(...p.map((x) => x.usd_per_task)) / 1.6, Math.max(...p.map((x) => x.usd_per_task)) * 1.6];
   const xs = lg(x0, x1, M.l, W - M.r), [y0, y1] = [Math.min(0.9, ...p.map((x) => x.score)) - 0.02, 1.04], ys = lin(y0, y1, H - M.b, M.t);
-  const xt = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].filter((v) => v >= x0 && v <= x1);
+  const xt = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20].filter((v) => v >= x0 && v <= x1);
   const missing = !models.some((m) => /gemma/i.test(m));
   return (
     <div>
@@ -128,6 +128,23 @@ export function CairnChart({ t }: { t: Telemetry }) {
   );
 }
 
+/** Live total $/hr from the hourly publisher; cliff (>200k) breaches are rings on the points. Unknown runway stays hollow text, not a line. */
+function LiveBurn({ rows }: { rows?: NonNullable<Telemetry["live_roi"]> }) {
+  if (!rows?.length) return <Note>No live burn rows yet — the hourly publisher has not written any.</Note>;
+  const x = rows.map((_, i) => i), y = rows.map((r) => r.total_burn_hr);
+  const [y0, y1] = [0, Math.max(...y) * 1.15], xs = lin(0, Math.max(1, rows.length - 1), M.l, W - M.r), ys = lin(y0, y1, H - M.b, M.t);
+  const last = rows.at(-1)!;
+  return (
+    <div data-testid="live-burn">
+      <Frame xs={xs} ys={ys} xl={`last ${rows.length} hourly reads · latest ${last.ts_utc.slice(11, 16)}Z`} yl="$/hr" xt={x.length > 8 ? [] : x} yt={ticks(y0, y1, 4)}>
+        <polyline fill="none" stroke={COLORS[1]} strokeWidth="2.4" points={rows.map((r, i) => `${xs(i)},${ys(r.total_burn_hr)}`).join(" ")} />
+        {rows.map((r, i) => <g key={i}><circle cx={xs(i)} cy={ys(r.total_burn_hr)} r="4.5" fill={COLORS[1]} />{i > 0 && r.over_200k_total > rows[i - 1]!.over_200k_total && <circle cx={xs(i)} cy={ys(r.total_burn_hr)} r="9" fill="none" stroke={COLORS[5]} strokeWidth="2" />}</g>)}
+      </Frame>
+      <Legend items={[[COLORS[1]!, `now $${last.total_burn_hr.toFixed(2)}/hr · cum $${last.est_cum_spend_usd.toFixed(0)}`], [COLORS[5]!, `ring = new >200k cliff calls (${last.over_200k_total} total, +$${last.cliff_extra_usd_total.toFixed(2)} surcharge)`]]} />
+    </div>
+  );
+}
+
 export function BurnChart({ t }: { t: Telemetry }) {
   const b = t.burn, bars = b.allocations.filter((a) => a.usd > 0);
   const cap = b.budget_usd, X = (v: number) => M.l + (v / cap) * (W - M.l - M.r);
@@ -141,7 +158,8 @@ export function BurnChart({ t }: { t: Telemetry }) {
         <rect x={M.l} y="94" width={Math.max(2, X(b.spent_usd) - M.l)} height="10" fill="#ff6b5f" /><text x={M.l + Math.max(2, X(b.spent_usd) - M.l) + 8} y="103" fill={INK} fontSize="13">spent ${b.spent_usd.toFixed(2)} · remaining ${b.remaining_usd.toLocaleString()}</text>
       </svg>
       <Legend items={bars.map((a, i) => [COLORS[i % COLORS.length]!, `${a.problem} $${a.usd.toFixed(0)}`] as [string, string])} />
-      <Note>Dollar burn is from the committed Stage-1 receipts. Live $/hr and Boat VM-hours remaining are not in this snapshot, so there is no runway line yet.</Note>
+      <LiveBurn rows={t.live_roi} />
+      <Note>Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; the credit balance and freeze date are not in the snapshot, so no runway is drawn.</Note>
     </div>
   );
 }

@@ -22,6 +22,8 @@ export interface Snapshot {
   telemetry: Telemetry; decisions: Decision[];
 }
 export interface Telemetry {
+  /** Additive, optional: hourly publisher rows (numeric aggregates only). */
+  live_roi?: { ts_utc: string; total_burn_hr: number; llm_usd_60m: number; infra_usd_hr: number; est_cum_spend_usd: number; over_200k_total: number; cliff_extra_usd_total: number }[];
   burn: { allocations: { priority: string; problem: string; share_pct: number; usd: number }[]; budget_usd: number; llm_hard_cap_usd: number; remaining_usd: number; spent_usd: number; src?: string[] };
   climbs: {
     cairn?: { receipts: { target: string; wave: number; speedup: number | null; passed: boolean; bit_exact: boolean | null; claim?: string; created_utc?: string }[] };
@@ -106,7 +108,7 @@ export function atlasInput(all: Item[], v: View): AtlasInput {
 }
 
 // ---- drawer facts -------------------------------------------------------------------------------------------------
-export interface Fact { label: string; value: string; href?: string; tone?: "bad" | "ok" | "warn"; go?: string }
+export interface Fact { label: string; value: string; href?: string; tone?: "bad" | "ok" | "warn"; go?: string; gos?: { id: string; name: string }[] }
 const REPO = "https://github.com/kvnloo/sci-fi/blob/main/";
 const isPath = (s?: string) => !!s && /[/.]/.test(s) && !/\s/.test(s);
 
@@ -116,7 +118,7 @@ export function drawerFacts(item: Item, all: Item[], links: Link[]): Fact[] {
   const of = (k: string) => near.filter((n) => n.kind === k);
   const src: Fact[] = item.src ? [{ label: "Receipt / source", value: item.src, href: isPath(item.src.split(" ")[0]) ? REPO + item.src.split(" ")[0] : undefined }] : [];
   const lane: Fact[] = item.lane ? [{ label: "Lane", value: `Lane ${item.lane}${laneNames(all)[item.lane] ? ` · ${laneNames(all)[item.lane]}` : ""}` }] : [];
-  const nearFacts = (label: string, xs: Item[]): Fact[] => xs.length ? [{ label, value: xs.map((x) => x.name).join(" · "), go: xs[0]!.id }] : [];
+  const nearFacts = (label: string, xs: Item[]): Fact[] => xs.length ? [{ label, value: xs.map((x) => x.name).join(" · "), go: xs[0]!.id, gos: xs.map((x) => ({ id: x.id, name: x.name })) }] : [];
   if (item.layer === "crm") {
     const act = of("activity")[0];
     return [

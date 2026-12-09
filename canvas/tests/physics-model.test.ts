@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { freeRegion, subtreeIds, RELATION_COLOR } from "../src/desk/physics/atlas-helpers";
 import { DEFAULT_VIEW, atlasInput, drawerFacts, gauges, intentOf, isSnapshot, neighbourhood, nextView, visibleItems, visibleLinks, type Item, type Link, type Snapshot } from "../src/desk/physics/model";
 
 const items: Item[] = [
@@ -33,6 +34,22 @@ describe("physics model", () => {
     const f = Object.fromEntries(drawerFacts(items[4]!, items, links).map((x) => [x.label, x.value]));
     expect(f.Stage).toBe("open"); expect(f["Next action"]).toBe("email"); expect(f.Organization).toBe("Acme");
     expect(drawerFacts(items[3]!, items, links).find((x) => x.label === "Last activity")?.value).toContain("Intro");
+  });
+  it("every linked neighbour is its own clickable target", () => {
+    const l2: Link[] = [...links, { from: "a:1", to: "x:1", layer: "crm", relation: "has" }];
+    const org = drawerFacts(items[4]!, items, links).find((x) => x.label === "Organization")!;
+    expect(org.gos).toEqual([{ id: "a:1", name: "Acme" }]);
+    const linked = drawerFacts(items[3]!, items, l2).find((x) => x.label === "Linked")!;
+    expect(linked.gos?.map((g) => g.id)).toEqual(["o:1"]);
+    const proj = drawerFacts({ ...items[1]!, id: "c:w" }, [...items, { ...items[2]!, id: "k:2", name: "GCP GPU" }, { ...items[1]!, id: "c:w" }], [...links, { from: "c:w", to: "k:1", layer: "project", relation: "runs_on" }, { from: "c:w", to: "k:2", layer: "project", relation: "runs_on" }]).find((x) => x.label === "Compute node")!;
+    expect(proj.gos?.map((g) => g.id)).toEqual(["k:1", "k:2"]);
+  });
+  it("atlas helpers: drawer-safe region, hub subtree, stable relation colour", () => {
+    expect(freeRegion(1200, 800, false)).toEqual({ x: 0, y: 0, w: 1200, h: 800 });
+    expect(freeRegion(1200, 800, true)).toEqual({ x: 0, y: 0, w: 820, h: 800 });
+    expect(freeRegion(390, 844, true)).toEqual({ x: 0, y: 0, w: 390, h: 405 });
+    expect(subtreeIds({ id: "g", level: 1, children: [{ id: "a", level: 4 }, { id: "s", level: 2, children: [{ id: "b", level: 4 }] }] })).toEqual(["a", "b"]);
+    expect(RELATION_COLOR("runs_on")).toBe(RELATION_COLOR("runs_on")); expect(RELATION_COLOR("has")).toMatch(/^#/);
   });
   it("project drawer links the compute node", () => expect(drawerFacts(items[1]!, items, links).find((x) => x.label === "Compute node")?.value).toBe("GCP TPU"));
   it("voice phrases map to intents", () => {

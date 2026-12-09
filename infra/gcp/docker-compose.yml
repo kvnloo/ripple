@@ -15,6 +15,11 @@ services:
       RIPPLE_RELAY: ${RIPPLE_RELAY:-}
       # read_only root: keep Bun's transpiler cache off the image filesystem
       BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0"
+      # Optional room agent "Ripple". With no key set it answers nothing and calls nobody.
+      RIPPLE_AGENT_GEMINI_API_KEY: ${RIPPLE_AGENT_GEMINI_API_KEY:-}
+      RIPPLE_AGENT_MODEL: ${RIPPLE_AGENT_MODEL:-gemini-3.8-flash}
+      RIPPLE_AGENT_URL: ${RIPPLE_AGENT_URL:-}
+      RIPPLE_AGENT_API_KEY: ${RIPPLE_AGENT_API_KEY:-}
     volumes:
       - ${RIPPLE_SESSION_DIR:-/var/lib/ripple-session}:/var/lib/ripple-session
     # No published ports: only Caddy reaches :43290 on the compose network.

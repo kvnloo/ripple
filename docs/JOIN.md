@@ -28,7 +28,7 @@ curl -X POST https://ripple.example/api/room/physics/bots \
   -H 'content-type: application/json' -H 'x-ripple: 1' \
   -H 'Authorization: Bearer <room token>' \
   -d '{"name":"meet"}'
-# → {"ok":true,"bot":"meet","token":"rpb_…","scope":["/api/room/physics/ingest","/api/room/physics/state"]}
+# → {"ok":true,"bot":"meet","token":"rpb_…","scope":["/api/room/physics/ingest","/api/room/physics/state","/api/room/physics/events"]}
 ```
 
 The bot then posts transcript lines and proposals:
@@ -49,8 +49,8 @@ curl -X POST https://ripple.example/api/room/physics/ingest \
 to `/api/room/physics/bots` with `{"name":"meet"}` and the room token. Minting the same name again
 rotates its token.
 
-A bot token opens `ingest` and `state` of **its one board**. It gets 401 on everything else: the
-board's other room routes, `/api/boards/*`, `/api/hq/*` and the admin routes. The server enforces
+A bot token opens `ingest`, `state`, and read-only `events` (SSE) of **its one board**. It gets 401 on everything else: the
+board's other room routes (`presence`, `sync`, `bots`, `ask`), `/api/boards/*`, `/api/hq/*` and the admin routes. The server enforces
 [CONTRACT §2](CONTRACT.md) whatever the bot sends:
 
 - A bot can only add `ghost` cards. `state: "live"` is refused.
@@ -61,7 +61,24 @@ board's other room routes, `/api/boards/*`, `/api/hq/*` and the admin routes. Th
 - Everything a bot sends is tagged `{untrusted: true, source: "bot:<name>"}` and rendered as text.
   An artifact's HTML renders only in `<iframe sandbox="allow-scripts">`, never with `allow-same-origin`.
 
+## Shared Room Agent (`@ripple`)
+
+Every non-`hq` desk room has an optional sandboxed **Shared Room Agent** (`bot: "ripple"`). It is
+**canvas + chat only** (never speaks aloud), sees only that board's data and live room transcripts,
+and stays silent during normal human-to-human conversation.
+
+- **From voice / Meet transcripts:** say `"@ripple ..."` or `"Hey Ripple, ..."` (any final transcript line addressing Ripple).
+- **From the browser:** click **Ask @ripple** in the presence bar and submit a question.
+
+Replies arrive in the **Ghost Tray** as untrusted ghost cards (or sandboxed HTML visual artifacts) so a human decides what gets dropped onto the desk.
+
 ## Hermes
+
+### Option A — In-session chat join (`room_join`)
+
+If the `ripple` plugin is installed and enabled (`owner_only: true`, origin in `room_origins`), paste the desk link directly in an active Hermes chat and ask Hermes to join it. Hermes calls `room_join(url)` inside the running session, streams live room events over SSE, and can immediately call `room_context`, `room_propose_card`, `room_publish_artifact`, and `room_leave`.
+
+### Option B — CLI one-liner
 
 **Invite → Hermes** gives a one-liner:
 

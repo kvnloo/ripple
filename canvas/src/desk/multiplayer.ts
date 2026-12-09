@@ -28,6 +28,7 @@ export type Ghost = {
 export type Transcript = { id: string; speaker: string; text: string; final: boolean; ts: number; bot: string; untrusted: true; source: string };
 export type RoomDecision = { pick: string; by: string; peerId: string; ts: number };
 export type Self = { peerId: string; name: string; color: string };
+export type AgentStatus = { bot: string; state: "thinking" | "idle" | "error" | "capped"; detail?: string; ts: number };
 
 export type RoomState = {
   enabled: boolean;
@@ -44,6 +45,8 @@ export type RoomState = {
   rev: number;
   /** Bumped on every `snapshot_updated`; a board reloads its snapshot when this changes. */
   snapshotSeq: number;
+  agentStatus: AgentStatus | null;
+  askOpen: boolean;
 };
 
 const H = { "content-type": "application/json", "x-ripple": "1" } as const;
@@ -89,7 +92,7 @@ export class RoomClient {
     this.board = board;
     this.s = {
       enabled, connected: false, self: loadSelf(), peers: [], ghosts: [], transcripts: [], decisions: {}, dropped: [],
-      layer: null, focusedNodeId: null, presenterPeerId: null, rev: 0, snapshotSeq: 0,
+      layer: null, focusedNodeId: null, presenterPeerId: null, rev: 0, snapshotSeq: 0, agentStatus: null, askOpen: false,
     };
   }
 
@@ -171,6 +174,11 @@ export class RoomClient {
       if (d.board && typeof d.board === "object") this.set({ layer: d.board.layer ?? null, focusedNodeId: d.board.focusedNodeId ?? null, rev: d.rev ?? this.s.rev });
     });
     on("snapshot_updated", () => this.set({ snapshotSeq: this.s.snapshotSeq + 1 }));
+    on("agent_status", (d) => {
+      if (d && typeof d.state === "string") {
+        this.set({ agentStatus: { bot: String(d.bot ?? "ripple"), state: d.state, ...(typeof d.detail === "string" ? { detail: d.detail } : {}), ts: Number(d.ts) || Date.now() } });
+      }
+    });
   }
 
   private applyState(d: any) {
@@ -242,6 +250,16 @@ export class RoomClient {
   dismiss(ghostId: string) { return this.sync("dismiss_ghost", { ghostId }); }
   setFocus(focusedNodeId: string | null) { return this.s.enabled ? this.sync("set_focus", { focusedNodeId }) : Promise.resolve(null); }
   setLayer(layer: string) { return this.s.enabled ? this.sync("set_layer", { layer }) : Promise.resolve(null); }
+
+  setAskOpen(open: boolean) { this.set({ askOpen: open }); }
+  toggleAsk() { this.set({ askOpen: !this.s.askOpen }); }
+
+  /** Ask the sandboxed Shared Room Agent ("Ripple"). Canvas + chat only; replies arrive as Ghost Cards. */
+  ask(prompt: string): Promise<{ ok?: boolean; id?: string; status?: string; error?: string }> {
+    const clean = prompt.trim().slice(0, 2000);
+    if (!clean || !this.s.enabled) return Promise.resolve({ error: "prompt required" });
+    return this.post("ask", { peerId: this.s.self.peerId, name: this.s.self.name, prompt: clean });
+  }
 
   /** Mint a scoped bot token (ingest + state of this board only). Shown once in the sheet; never logged. */
   async mintBot(name: string): Promise<{ token?: string; error?: string }> {

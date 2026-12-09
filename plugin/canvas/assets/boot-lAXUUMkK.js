@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-C6lFQPgs.js","assets/protocol-CxI9IX4R.js","assets/index-ClR2uHBu.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-BYiORYzR.js","assets/PhysicsControlCenter-Cdz9QcMl.css","assets/Stage-CaMcH_cM.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-21T-knna.js","assets/protocol-CxI9IX4R.js","assets/index-_ZnRKEdU.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-NGuZxS9Q.js","assets/PhysicsControlCenter-Cdz9QcMl.css","assets/Stage-ByKQyDT-.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-ClR2uHBu.js";
+import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-_ZnRKEdU.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-C6lFQPgs.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-21T-knna.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -20571,7 +20571,9 @@ var RoomClient = class {
 			focusedNodeId: null,
 			presenterPeerId: null,
 			rev: 0,
-			snapshotSeq: 0
+			snapshotSeq: 0,
+			agentStatus: null,
+			askOpen: false
 		};
 	}
 	get = () => this.s;
@@ -20705,6 +20707,14 @@ var RoomClient = class {
 			});
 		});
 		on("snapshot_updated", () => this.set({ snapshotSeq: this.s.snapshotSeq + 1 }));
+		on("agent_status", (d) => {
+			if (d && typeof d.state === "string") this.set({ agentStatus: {
+				bot: String(d.bot ?? "ripple"),
+				state: d.state,
+				...typeof d.detail === "string" ? { detail: d.detail } : {},
+				ts: Number(d.ts) || Date.now()
+			} });
+		});
 	}
 	applyState(d) {
 		if (!d || typeof d !== "object") return;
@@ -20821,6 +20831,22 @@ var RoomClient = class {
 	setLayer(layer) {
 		return this.s.enabled ? this.sync("set_layer", { layer }) : Promise.resolve(null);
 	}
+	setAskOpen(open) {
+		this.set({ askOpen: open });
+	}
+	toggleAsk() {
+		this.set({ askOpen: !this.s.askOpen });
+	}
+	/** Ask the sandboxed Shared Room Agent ("Ripple"). Canvas + chat only; replies arrive as Ghost Cards. */
+	ask(prompt) {
+		const clean = prompt.trim().slice(0, 2e3);
+		if (!clean || !this.s.enabled) return Promise.resolve({ error: "prompt required" });
+		return this.post("ask", {
+			peerId: this.s.self.peerId,
+			name: this.s.self.name,
+			prompt: clean
+		});
+	}
 	/** Mint a scoped bot token (ingest + state of this board only). Shown once in the sheet; never logged. */
 	async mintBot(name) {
 		const r = await this.post("bots", { name });
@@ -20901,6 +20927,14 @@ function PresenceBar({ room, state, following, onFollow, onInvite }) {
 					following: following === p.peerId,
 					onFollow
 				}, p.peerId))
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				type: "button",
+				className: `rm-btn${state.askOpen ? " is-active" : ""}`,
+				"aria-pressed": state.askOpen,
+				"data-testid": "room-ask-toggle",
+				onClick: () => room.toggleAsk(),
+				children: "@ripple"
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 				type: "button",
@@ -21211,12 +21245,19 @@ function InviteSheet({ room, open, onClose }) {
 						] }),
 						tab === "hermes" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { children: [
-								"Bring a Hermes agent into this desk. It joins as a bot, reads the room, and proposes ghost cards. ",
+								"Bring a Hermes agent into this desk. It joins as a bot, reads the room over live SSE, and proposes ghost cards. In an active Hermes chat, paste the desk link and ask Hermes to call ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "room_join" }),
+								", or run the CLI one-liner below (",
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "--setup" }),
-								" turns on owner-only mode after you confirm."
+								" turns on owner-only mode after you confirm)."
 							] }),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
-								label: "One line",
+								label: "In-chat prompt (room_join)",
+								value: `Join this Ripple room: ${link}`,
+								testid: "room-hermes-chat"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, {
+								label: "CLI one-liner",
 								value: hermes,
 								testid: "room-hermes-cmd",
 								multiline: true
@@ -21424,15 +21465,82 @@ function TranscriptStrip({ state }) {
 		})]
 	});
 }
-/** The room strip below a board's header: Ghost Tray, dropped cards, transcript. Renders nothing when empty. */
+function AskRippleBar({ room, state }) {
+	const [prompt, setPrompt] = (0, import_react.useState)("");
+	const [busy, setBusy] = (0, import_react.useState)(false);
+	const [err, setErr] = (0, import_react.useState)("");
+	const inputRef = (0, import_react.useRef)(null);
+	const st = state.agentStatus;
+	const thinking = busy || st?.state === "thinking";
+	(0, import_react.useEffect)(() => {
+		if (state.askOpen) inputRef.current?.focus();
+	}, [state.askOpen]);
+	const showStatus = st && (st.state === "thinking" || st.state === "capped" || st.state === "error");
+	if (!state.askOpen && !showStatus && !err) return null;
+	const submit = async (e) => {
+		e.preventDefault();
+		const text = prompt.trim();
+		if (!text || thinking) return;
+		setBusy(true);
+		setErr("");
+		const r = await room.ask(text);
+		setBusy(false);
+		if (r?.error) setErr(r.error);
+		else setPrompt("");
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "rm-ask",
+		"data-testid": "room-ask",
+		children: [state.askOpen && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+			className: "rm-ask-form",
+			onSubmit: (e) => void submit(e),
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "rm-badge",
+					children: "@ripple"
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					ref: inputRef,
+					value: prompt,
+					maxLength: 2e3,
+					disabled: thinking,
+					placeholder: "Ask the shared room agent (canvas ghost card only, never audio)…",
+					"aria-label": "Ask @ripple",
+					"data-testid": "room-ask-input",
+					onChange: (e) => setPrompt(e.target.value),
+					onKeyDown: (e) => {
+						if (e.key === "Escape") room.setAskOpen(false);
+					}
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "submit",
+					className: "rm-btn rm-primary",
+					disabled: thinking || !prompt.trim(),
+					"data-testid": "room-ask-send",
+					children: thinking ? "Thinking…" : "Ask"
+				})
+			]
+		}), (showStatus || err) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: `rm-ask-status is-${err ? "error" : st?.state ?? "idle"}`,
+			role: "status",
+			"data-testid": "room-agent-status",
+			children: err || (st?.state === "thinking" ? "Ripple is drafting a ghost card…" : st?.detail || "")
+		})]
+	});
+}
+/** The room strip below a board's header: Ask @ripple, Ghost Tray, dropped cards, transcript. Renders nothing when empty. */
 function RoomStrip({ room, state, children }) {
 	if (!state.enabled) return null;
-	if (!state.ghosts.length && !state.dropped.length && !state.transcripts.length && !children) return null;
+	if (!(state.askOpen || state.agentStatus && state.agentStatus.state !== "idle") && !state.ghosts.length && !state.dropped.length && !state.transcripts.length && !children) return null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: "rm-strip rm-scope",
 		"aria-label": "Room",
 		"data-testid": "room-strip",
 		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AskRippleBar, {
+				room,
+				state
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TranscriptStrip, { state }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(GhostTray, {
 				room,
@@ -22869,7 +22977,7 @@ async function mountDesk(root) {
 	const q = new URLSearchParams(location.search);
 	if (q.get("board") === "physics") {
 		const { PhysicsControlCenter } = await __vitePreload(async () => {
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-BYiORYzR.js");
+			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-NGuZxS9Q.js");
 			return { PhysicsControlCenter };
 		}, __vite__mapDeps([4,1,2,3,5]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhysicsControlCenter, { test: q.has("test") }));
@@ -22879,7 +22987,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-CaMcH_cM.js");
+			const { AttentionStage } = await import("./Stage-ByKQyDT-.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([6,1,7]));
 		const theme = pickTheme(board.id);

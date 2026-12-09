@@ -104,13 +104,13 @@ async function mint(board: string, name: string): Promise<string> {
   expect(r.status).toBe(200);
   const j = await r.json() as { token: string; scope: string[] };
   expect(j.token).toMatch(/^rpb_[a-f0-9]{48}$/);
-  expect(j.scope).toEqual([`/api/room/${board}/ingest`, `/api/room/${board}/state`]);
+  expect(j.scope).toEqual([`/api/room/${board}/ingest`, `/api/room/${board}/state`, `/api/room/${board}/events`]);
   return j.token;
 }
 
 describe('room auth', () => {
   test('hq is 404 on every op in public mode, even with the room token', async () => {
-    for (const op of ['state', 'events', 'presence', 'sync', 'ingest', 'bots']) {
+    for (const op of ['state', 'events', 'presence', 'sync', 'ingest', 'bots', 'ask']) {
       const r = op === 'state' || op === 'events' || op === 'bots'
         ? await fetch(`${base}/api/room/hq/${op}`, { headers: auth })
         : await post(`/api/room/hq/${op}`, { peerId: 'a' });
@@ -158,13 +158,17 @@ describe('room auth', () => {
     expect(JSON.stringify(list)).not.toContain('sha256');
   });
 
-  test('a bot token opens ingest + state of its board and nothing else', async () => {
+  test('a bot token opens ingest + state + read-only events of its board and nothing else', async () => {
     const tok = await mint('physics', 'scope');
     expect((await post('/api/room/physics/ingest', { type: 'transcript', speaker: 'A', text: 'hello' }, botHdr(tok))).status).toBe(200);
     expect((await fetch(`${base}/api/room/physics/state`, { headers: { authorization: `Bearer ${tok}` } })).status).toBe(200);
     expect((await fetch(`${base}/api/room/physics/state?token=${tok}`)).status).toBe(200);
-    // not the other room ops
-    expect((await fetch(`${base}/api/room/physics/events?token=${tok}`)).status).toBe(401);
+    // read-only SSE stream is allowed for the bot's own board
+    const botSse = await fetch(`${base}/api/room/physics/events`, { headers: { authorization: `Bearer ${tok}` } });
+    expect(botSse.status).toBe(200);
+    await botSse.body?.cancel();
+    // not the other room ops (ask, presence, sync, bots)
+    expect((await post('/api/room/physics/ask', { peerId: 'x', prompt: 'hi' }, botHdr(tok))).status).toBe(401);
     expect((await post('/api/room/physics/presence', { peerId: 'x' }, botHdr(tok))).status).toBe(401);
     expect((await post('/api/room/physics/sync', { peerId: 'x', action: 'set_layer', layer: 'a' }, botHdr(tok))).status).toBe(401);
     expect((await post('/api/room/physics/bots', { name: 'evil' }, botHdr(tok))).status).toBe(401);

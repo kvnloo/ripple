@@ -1,5 +1,6 @@
 /**
- * Ripple visual-review local server. Loopback only; no outbound network.
+ * Ripple visual-review local server. Loopback only; no outbound network, except the room agent's
+ * model call, which happens only when a model backend is configured (server/room-agent.ts).
  *
  *   bun server/serve.ts --session /abs/session-dir [--port 43251] [--host 100.x.y.z]
  *                       [--tls-cert F --tls-key F [--public-host name.tailnet.ts.net]] [--relay wss://…]
@@ -41,7 +42,8 @@ import {
 } from './session-store';
 import { collectHqSnapshot, executeHqAction, readTranscript, type HqConfig } from './hq';
 import { confirmation, enrich, parseCommand, parseState, VoiceHub } from './voice';
-import { requestToken, ROOM_PATH, RoomHub } from './room';
+import { BOT_OPS, requestToken, ROOM_PATH, RoomHub } from './room';
+import { RoomAgent } from './room-agent';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d?: string) => {
@@ -328,7 +330,8 @@ async function handle(req: Request): Promise<Response> {
     return res;
   }
   // Multiplayer Room: humans hold the room token (the review token: Bearer, `?t=` or `?token=`), bots a scoped
-  // `rpb_` token minted per board that opens that board's /ingest and /state and nothing else (not /api/boards, hq or admin).
+  // `rpb_` token minted per board that opens that board's /ingest, /state and read-only /events and nothing else
+  // (not /ask, /sync, /presence, /api/boards, hq or admin).
   const roomM = ROOM_PATH.exec(path);
   if (roomM) {
     const board = decodeURIComponent(roomM[1]!), op = roomM[2]!;
@@ -338,9 +341,12 @@ async function handle(req: Request): Promise<Response> {
     const tok = requestToken(req, url);
     const bot = tok.startsWith('rpb_') ? rooms.botFor(board, tok) : null;
     if (bot) {
-      if (op !== 'ingest' && op !== 'state') return json({ error: 'token' }, 401);
+      if (!BOT_OPS.includes(op)) return json({ error: 'token' }, 401);
+      if (op === 'events') server?.timeout(req, 0);
       return rooms.handle(req, board, op, { kind: 'bot', bot });
     }
+    // /ask is for humans: a bot-shaped token is refused even on a tokenless loopback desk.
+    if (op === 'ask' && tok.startsWith('rpb_')) return json({ error: 'token' }, 401);
     if (TOKEN && !same(tok, TOKEN)) return json({ error: 'token' }, 401);
     if (op === 'events') server?.timeout(req, 0);
     return rooms.handle(req, board, op, { kind: 'room' });
@@ -586,6 +592,7 @@ async function handle(req: Request): Promise<Response> {
 
 const voice = new VoiceHub();
 const rooms = new RoomHub(join(DATA, 'rooms'));
+rooms.agent = new RoomAgent(rooms, { boardsDir: BOARDS });
 /** A PR, readable on the desk (GitHub refuses to be iframed): `gh pr view` as markdown, or `gh pr diff`. Cached 60 s. */
 const prMemo = new Map<string, { at: number; text: string; status: number }>();
 async function prView(repo: string, n: number, view: 'diff' | 'summary'): Promise<{ text: string; status: number }> {

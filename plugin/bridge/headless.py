@@ -14,10 +14,13 @@ import base64
 import binascii
 import hashlib
 import hmac
+import http.client
 import json
 import re
 import secrets
+import socket
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -95,6 +98,9 @@ BOARD_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_.~-]{0,512}$")
 PRIVATE_BOARDS = frozenset({"hq"})
 TEXT_MAX = 20000  # protocol.py: transcript text maxLength
+# A desk ghost's kind -> the CONTRACT card type it is shown as.
+DESK_CARD_TYPES = {"note": "sticky", "link": "link", "metric": "text", "code": "code", "proposal": "sticky",
+                   "artifact": "artifact"}
 
 
 @dataclass(frozen=True)
@@ -200,15 +206,20 @@ class P2PTransport(Transport):
 
 
 class HttpRoomTransport(Transport):
-    """A hosted desk room over ``/api/room/<board>/{bots,state,ingest}``.
+    """A hosted desk room over ``/api/room/<board>/{bots,state,ingest,events}``.
 
     A session token from the link is used once, to mint a scoped ``rpb_`` bot token; every later call
-    carries only the bot token, which the server confines to ``state`` and ``ingest``. Final desk
-    transcripts become ``transcript`` frames from ``meet:<speaker>`` (never the owner, always untrusted);
-    ``propose``/``artifact`` become ghost ingests; everything else is local. Failures log the HTTP status
-    only, never a URL, header or body.
+    carries only the bot token. Updates come from the ``events`` stream (SSE); a server that refuses it to
+    bots, or has none, is polled on ``state`` instead. Final desk transcripts become ``transcript`` frames
+    from ``meet:<speaker>`` (never the owner, always untrusted); the board and its cards become ``context``
+    and ``peer_content`` frames; ``propose``/``artifact`` become ghost ingests; everything else is local.
+    Failures log the HTTP status only, never a URL, header or body.
     """
     SEEN_MAX = 2048
+    CARDS_MAX = 200  # rooms.py keeps this many peer cards
+    BODY_MAX = 500  # per card, so a full board does not crowd speech out of the agent's envelope
+    EVENT_MAX = 1 << 20
+    STREAM_TIMEOUT = 45  # the server sends a heartbeat every 15 s
 
     def __init__(self, opener: Optional[Callable] = None, interval: float = 2.0, log: Optional[TextIO] = None,
                  bot: str = "hermes", sleep: Callable[[float], None] = time.sleep, version: int = 2):
@@ -219,6 +230,20 @@ class HttpRoomTransport(Transport):
         self._token = ""
         self._seen: dict[str, None] = {}
         self.closed: Optional[tuple[int, str]] = None
+        self._wake = threading.Event()
+        self._stream_lock = threading.Lock()
+        self._stream = None
+        self._reset_board()
+
+    def _reset_board(self) -> None:
+        self._seq: Optional[int] = None
+        self._board: Optional[dict] = None  # {layer, focusedNodeId, decisions}; None until the server sends one
+        self._dropped: dict[str, dict] = {}
+        self._ghosts: dict[str, dict] = {}
+        self._sent_cards: dict[str, str] = {}
+        self._sent_context = ""
+        self._initial_context: Optional[dict] = None
+        self._initial_cards: list[str] = []
 
     def __repr__(self) -> str:
         return f"HttpRoomTransport(board={self.link.board if self.link else None!r})"
@@ -251,6 +276,8 @@ class HttpRoomTransport(Transport):
         if not isinstance(link, HostedLink):
             raise TransportUnavailable("the room transport needs a desk link (https://<host>/?mode=desk&board=<id>)")
         self.link, self.closed, self._seen = link, None, {}
+        self._wake.clear()
+        self._reset_board()
         self._token = link.token
         if not self._token.startswith("rpb_"):
             status, minted = self._call("POST", "bots", {"name": self.bot}, link.token)
@@ -262,6 +289,9 @@ class HttpRoomTransport(Transport):
         if status != 200:
             raise TransportUnavailable(f"cannot read the room (HTTP {status or 'unreachable'})")
         self._take(state)  # what was said before we joined is not replayed
+        if self._load(state):
+            context, *cards = self._updates()
+            self._initial_context, self._initial_cards = json.loads(context), cards
 
     def _take(self, state: dict) -> list[dict]:
         fresh = []
@@ -282,23 +312,213 @@ class HttpRoomTransport(Transport):
         return f"meet:{cleaned or 'anon'}"
 
     def frames(self) -> Iterator[str]:
+        if self._initial_context is not None and self.closed is None:
+            context, cards = self._initial_context, self._initial_cards
+            self._initial_context, self._initial_cards = None, []
+            yield json.dumps(context)
+            yield from cards
+        yield from self._live()
+        yield from self._poll()
+
+    def _poll(self) -> Iterator[str]:
         while self.closed is None:
-            self.sleep(self.interval)
+            self._pause()
             if self.closed is not None:
                 return
             status, state = self._call("GET", "state", token=self._token)
+            if self.closed is not None:
+                return
             if status in (401, 403, 404):
                 print(f"hermes room: the room refused this bot (HTTP {status})", file=self.log)
                 return
             if status != 200:
                 continue
-            for line in self._take(state):
-                text = str(line.get("text") or "")[:TEXT_MAX]
-                if not text.strip():
-                    continue
-                ts = line.get("ts") if isinstance(line.get("ts"), (int, float)) else int(time.time() * 1000)
-                yield json.dumps({"v": self.version, "type": "transcript", "speakerPeerId": self._speaker(line.get("speaker")),
-                                  "isOwner": False, "text": text, "final": True, "ts": ts})
+            yield from self._transcripts(self._take(state))
+            if self._load(state):
+                yield from self._updates()
+
+    def _pause(self) -> None:
+        if self.sleep is time.sleep:
+            self._wake.wait(self.interval)  # close() ends the wait at once
+        else:
+            self.sleep(self.interval)
+
+    def _transcripts(self, lines: list[dict]) -> Iterator[str]:
+        for line in lines:
+            text = str(line.get("text") or "")[:TEXT_MAX]
+            if not text.strip():
+                continue
+            ts = line.get("ts") if isinstance(line.get("ts"), (int, float)) else int(time.time() * 1000)
+            yield json.dumps({"v": self.version, "type": "transcript", "speakerPeerId": self._speaker(line.get("speaker")),
+                              "isOwner": False, "text": text, "final": True, "ts": ts})
+
+    # ── live events (SSE) ────────────────────────────────────────────────
+
+    def _live(self) -> Iterator[str]:
+        """Frames from the event stream, reconnecting while it works. Returns when it is time to poll."""
+        while self.closed is None:
+            response = self._open_stream()
+            if response is None:
+                return
+            received = False
+            try:
+                for name, data in self._events(response):
+                    received = True
+                    yield from self._on_event(name, data)
+            except (OSError, ValueError, AttributeError, http.client.HTTPException):
+                pass  # dropped, or closed under us
+            finally:
+                self._end_stream()
+            if not received or self.closed is not None:
+                return
+            self._pause()
+
+    def _open_stream(self):
+        assert self.link is not None
+        url = f"{self.link.origin}/api/room/{quote(self.link.board, safe='')}/events"
+        if self._seq is not None:
+            url += f"?after={self._seq}"
+        request = urllib.request.Request(url, method="GET", headers={
+            "accept": "text/event-stream", "authorization": f"Bearer {self._token}"})
+        try:
+            response = self.opener(request, timeout=self.STREAM_TIMEOUT)
+        except urllib.error.HTTPError as exc:
+            exc.close()  # 401/403/404/405: this server does not stream to bots
+            return None
+        except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException):
+            return None
+        with self._stream_lock:
+            if self.closed is None and response.status == 200 and hasattr(response, "readline"):
+                self._stream = response
+                return response
+        _close_quietly(response)
+        return None
+
+    def _end_stream(self) -> None:
+        with self._stream_lock:
+            response, self._stream = self._stream, None
+        if response is not None:
+            _close_quietly(response)
+
+    def _events(self, response) -> Iterator[tuple[str, dict]]:
+        name, data, size, last_id = "message", [], 0, ""
+        while self.closed is None:
+            raw = response.readline(self.EVENT_MAX + 1)
+            if not raw:
+                return
+            line = raw.decode("utf-8", "replace").rstrip("\r\n")
+            if not line:
+                if data and size <= self.EVENT_MAX:
+                    try:
+                        parsed = json.loads("\n".join(data))
+                    except (ValueError, RecursionError):
+                        parsed = None
+                    if isinstance(parsed, dict):
+                        yield name, parsed
+                if last_id.isdigit() and len(last_id) <= 18:
+                    self._seq = int(last_id)
+                name, data, size, last_id = "message", [], 0, ""
+                continue
+            key, _, value = line.partition(":")  # a comment (heartbeat) has an empty key
+            value = value[1:] if value.startswith(" ") else value
+            if key == "event":
+                name = value
+            elif key == "id":
+                last_id = value
+            elif key == "data":
+                size += len(value)
+                if size <= self.EVENT_MAX:
+                    data.append(value)
+
+    def _on_event(self, name: str, data: dict) -> Iterator[str]:
+        if name == "transcript":
+            yield from self._transcripts(self._take({"transcripts": [data]}))
+            return
+        if name == "init":
+            yield from self._transcripts(self._take(data))
+            if not self._load(data):
+                return
+        elif self._board is None:
+            return
+        elif name == "ghost" and isinstance(data.get("id"), str):
+            (self._dropped if data["id"] in self._dropped else self._ghosts)[data["id"]] = data
+        elif name == "ghost_drop" and isinstance(data.get("ghostId"), str):
+            previous = self._ghosts.pop(data["ghostId"], None)
+            card = data.get("card") if isinstance(data.get("card"), dict) else previous
+            if card is not None:
+                self._dropped[data["ghostId"]] = {**card, "id": data["ghostId"]}
+        elif name == "ghost_dismiss" and isinstance(data.get("ghostId"), str):
+            self._ghosts.pop(data["ghostId"], None)
+        elif name == "sync" and isinstance(data.get("board"), dict):
+            self._board.update({k: data["board"][k] for k in ("layer", "focusedNodeId") if k in data["board"]})
+        elif name == "decision" and isinstance(data.get("decisionId"), str):
+            self._board["decisions"][data["decisionId"]] = data
+        else:
+            return  # presence, cursors and document updates are not board state the agent reads
+        yield from self._updates()
+
+    # ── board state -> context frames ────────────────────────────────────
+
+    def _load(self, state: dict) -> bool:
+        board = state.get("board")
+        if not isinstance(board, dict):
+            return False
+
+        def by_id(cards) -> dict[str, dict]:
+            return {c["id"]: c for c in (cards if isinstance(cards, list) else [])
+                    if isinstance(c, dict) and isinstance(c.get("id"), str)}
+
+        decisions = board.get("decisions")
+        self._board = {"layer": board.get("layer"), "focusedNodeId": board.get("focusedNodeId"),
+                       "decisions": dict(decisions) if isinstance(decisions, dict) else {}}
+        self._dropped = by_id(board.get("droppedCards"))
+        self._ghosts = {k: v for k, v in by_id(state.get("ghosts")).items() if k not in self._dropped}
+        return True
+
+    def _desk_card(self, ghost: dict, state: str) -> dict:
+        kind = str(ghost.get("kind") or "note")
+        bot = _clean_id(ghost.get("bot"), "desk")
+        data = {"title": str(ghost.get("title") or "")[:200], "kind": kind[:32], "bot": bot,
+                "done": ghost.get("done") is True}
+        if ghost.get("body"):
+            data["text"] = str(ghost["body"])[:self.BODY_MAX]
+        if isinstance(ghost.get("url"), str):
+            data["url"] = ghost["url"][:2000]
+        return {"id": _clean_id(ghost["id"], "card"), "type": DESK_CARD_TYPES.get(kind, "sticky"),
+                "x": 0, "y": 0, "w": 240, "h": 160,  # the desk has no canvas geometry
+                "author": {"peerId": f"agent:{bot}"[:128], "kind": "agent", "name": bot},
+                "createdAt": _number(ghost.get("ts")), "rev": 0, "state": state, "data": data}
+
+    def _updates(self) -> Iterator[str]:
+        """A ``context`` frame if the board changed, then ``peer_content`` for new or changed cards."""
+        if self._board is None:
+            return
+        cards = [self._desk_card(g, "live") for g in list(self._dropped.values())[-self.CARDS_MAX // 2:]]
+        cards += [self._desk_card(g, "ghost") for g in list(self._ghosts.values())[-self.CARDS_MAX // 2:]]
+        decisions = [{"id": _clean_id(key, "decision"), "text": str(d.get("pick") or "")[:500],
+                      "by": str(d.get("by") or "")[:200], "at": _number(d.get("ts")), "cardIds": []}
+                     for key, d in list(self._board["decisions"].items())[-100:] if isinstance(d, dict)]
+        viewport = {key: None if self._board[key] is None else str(self._board[key])[:200]
+                    for key in ("layer", "focusedNodeId")}
+        viewport.update(board=self.link.board if self.link else "", droppedCards=len(self._dropped),
+                        ghosts=len(self._ghosts))
+        context = {"v": self.version, "type": "context", "selection": [], "viewport": viewport,
+                   "offscreen": [{"id": c["id"], "type": c["type"], "bounds": {}} for c in cards],
+                   "finishLine": None, "phase": "diverge", "decisions": decisions}
+        fingerprint = json.dumps(context, sort_keys=True)
+        changed: dict[str, list[dict]] = {}
+        sent = {}
+        for card in cards:
+            sent[card["id"]] = json.dumps(card, sort_keys=True)
+            if self._sent_cards.get(card["id"]) != sent[card["id"]]:
+                changed.setdefault(card["author"]["peerId"], []).append(card)
+        if fingerprint == self._sent_context and not changed:
+            return
+        self._sent_context, self._sent_cards = fingerprint, sent
+        yield json.dumps(context)
+        for source, group in changed.items():
+            yield json.dumps({"v": self.version, "type": "peer_content",
+                              "envelope": {"untrusted": True, "source": source, "cards": group}})
 
     @staticmethod
     def _ghost(card: dict, bot: str) -> dict:
@@ -354,7 +574,37 @@ class HttpRoomTransport(Transport):
             print(f"hermes room: ingest refused (HTTP {status or 'unreachable'})", file=self.log)
 
     def close(self, code: int, reason: str) -> None:
-        self.closed = (code, reason)
+        """Safe from any thread: wakes a poll wait and unblocks a stream read."""
+        with self._stream_lock:
+            self.closed = (code, reason)
+            response = self._stream
+            sock = getattr(getattr(getattr(response, "fp", None), "raw", None), "_sock", None)
+            if sock is not None:
+                # Closing the response here would wait for the reader's buffer lock; shutting the socket
+                # down gives the reader EOF, and it closes the response itself.
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+            elif response is not None:
+                _close_quietly(response)
+        self._wake.set()
+
+
+def _close_quietly(response) -> None:
+    try:
+        response.close()
+    except (AttributeError, OSError, ValueError):
+        pass
+
+
+def _clean_id(value, fallback: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.:-]+", "-", str(value or "")).strip("-")[:120] or fallback
+
+
+def _number(value) -> float:
+    ok = isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < 1e15
+    return value if ok else 0
 
 
 TRANSPORTS = {"p2p": P2PTransport, "room": HttpRoomTransport, "stdio": StdioTransport}

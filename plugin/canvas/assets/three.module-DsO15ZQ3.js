@@ -1,4 +1,4 @@
-// node_modules/three/build/three.module.js
+// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/three/build/three.module.js
 /**
 * @license
 * Copyright 2010-2024 Three.js Authors

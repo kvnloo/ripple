@@ -1,5 +1,5 @@
-import { Controls, MOUSE, MathUtils, Plane, Quaternion, Ray, Spherical, TOUCH, Vector2, Vector3 } from "./three.module-bvNbXiRX.js";
-// node_modules/three/examples/jsm/controls/OrbitControls.js
+import { Controls, MOUSE, MathUtils, Plane, Quaternion, Ray, Spherical, TOUCH, Vector2, Vector3 } from "./three.module-DsO15ZQ3.js";
+// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/three/examples/jsm/controls/OrbitControls.js
 var _changeEvent = { type: "change" };
 var _startEvent = { type: "start" };
 var _endEvent = { type: "end" };

@@ -66,3 +66,4 @@
   .pcc[data-tab="atlas"] .pcc-gauges, .pcc-said { display: none; }
   .pcc-gauge { grid-template-columns: 52px 1fr; min-width: 210px; } .pcc-gauge svg { width: 52px; height: 52px; }
 }
+.pcc-count { display: none; } /* the engine shows its own count pill */

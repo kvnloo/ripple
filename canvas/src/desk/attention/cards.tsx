@@ -14,7 +14,7 @@ export function vtName(id: string): string {
   return `at-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 }
 
-export function AttentionCard({ item, size, crystal, onPick }: { item: AttentionItem; size: CardSize; crystal?: "ghost" | "translucent" | "solid"; onPick?: (id: string) => void }) {
+export function AttentionCard({ item, size, crystal, onPick, related }: { item: AttentionItem; size: CardSize; crystal?: "ghost" | "translucent" | "solid"; onPick?: (id: string) => void; related?: AttentionItem[] }) {
   const style = { viewTransitionName: vtName(item.id) } as CSSProperties;
   return (
     <article
@@ -26,7 +26,7 @@ export function AttentionCard({ item, size, crystal, onPick }: { item: Attention
       style={style}
       onClick={onPick ? () => onPick(item.id) : undefined}
     >
-      <Body item={item} size={size} />
+      <Body item={item} size={size} related={related} />
       <footer className="at-cap">
         <span className={`at-tier t${item.tier}`}>{TIER_LABEL[item.tier]}</span>
         <b className="at-title">{item.title}</b>
@@ -37,12 +37,11 @@ export function AttentionCard({ item, size, crystal, onPick }: { item: Attention
   );
 }
 
-function Body({ item, size }: { item: AttentionItem; size: CardSize }) {
+function Body({ item, size, related }: { item: AttentionItem; size: CardSize; related?: AttentionItem[] }) {
   if (item.pr) return <PrViz item={item} size={size} />;
   if (item.artifact) return <ArtifactViz item={item} />;
   if ((item.thread?.pulse || item.card?.pulse) && item.kind === "agent") return <AgentViz item={item} size={size} />;
-  if (item.card) return <TaskViz item={item} size={size} />;
-  return <PortalViz item={item} size={size} />;
+  return <PortalViz item={item} size={size} related={related} />;
 }
 
 function PrViz({ item, size }: { item: AttentionItem; size: CardSize }) {
@@ -112,47 +111,135 @@ function AgentViz({ item, size }: { item: AttentionItem; size: CardSize }) {
   const cur = ms.findIndex((m) => !m.done);
   return (
     <div className="at-viz at-agent">
-      <div className="at-pulse"><i className="at-beat" /><code>{p.pulse}</code></div>
+      <div className="at-pulse"><i className="at-beat" /><code>{p.pulse}</code>{size !== "chip" && who && <span className="at-who">{who}</span>}</div>
       <ol className="at-miles" aria-label="milestones">
         {ms.map((m, i) => (
           <li key={`${i}-${m.label}`} className={m.done ? "done" : i === cur ? "now" : "todo"} title={m.label}><span>{m.label}</span></li>
         ))}
       </ol>
-      {size !== "chip" && who && <span className="at-who">{who}</span>}
     </div>
   );
 }
 
-/** Kanban task (decision or worker without a pulse yet): a real fact sheet, never a bare glyph in a black box. */
-function TaskViz({ item, size }: { item: AttentionItem; size: CardSize }) {
+const BLOCK_LABEL: Record<string, string> = { needs_input: "needs your input", capability: "capability wall", transient: "flaky failure", dependency: "waiting on dependency" };
+const waitTxt = (m: number) => (m < 60 ? `${Math.max(1, Math.round(m))}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`);
+
+/** Age gauge: 7 day-segments filled to how long this has waited (stale = red). One glance says "how overdue". */
+function WaitGauge({ ageMin }: { ageMin: number }) {
+  const days = Math.min(7, Math.ceil(ageMin / 1440));
+  return (
+    <span className={`at-gauge${ageMin > 2880 ? " is-stale" : ""}`} role="img" aria-label={`waiting ${waitTxt(ageMin)}`}>
+      {Array.from({ length: 7 }, (_, i) => <i key={i} className={i < days ? "on" : ""} />)}
+    </span>
+  );
+}
+
+/** Hero context: what else is live in the same stream, so the spotlight is never a lone sentence floating in a void. */
+function Related({ of, items }: { of: AttentionItem; items?: AttentionItem[] }) {
+  const list = (items ?? []).filter((i) => i.id !== of.id).slice(0, 8);
+  if (list.length === 0) return null;
+  return (
+    <section className="at-rel" aria-label={`Also in ${of.stream}`}>
+      <h4>Also in {of.stream} · {list.length}{(items?.length ?? 0) > list.length ? "+" : ""}</h4>
+      <ul>
+        {list.map((i) => (
+          <li key={i.id} data-tier={i.tier}><i aria-hidden /><span className="k">{i.kind}</span><b>{i.title}</b><time>{age(i.ageMin)}</time></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Decision: the ask is the picture. Big reason text, owner, urgency meter, how long it has waited. */
+function DecisionViz({ item, size, related }: { item: AttentionItem; size: CardSize; related?: AttentionItem[] }) {
   const c = item.card!;
-  const state = c.status === "blocked" ? (c.ownerAction ? "needs you" : "blocked") : c.status;
-  const reason = c.reason || (c.status === "blocked" ? c.blockKind : "");
+  const kind = BLOCK_LABEL[c.blockKind] ?? (c.ownerAction ? "needs you" : c.blockKind || "blocked");
+  const prio = Math.max(4, Math.min(100, Math.round((c.priority / 150) * 100)));
+  const body = c.reason || c.status;
   return (
-    <div className={`at-viz at-task s-${c.ownerAction ? "owner" : c.status}`}>
-      <div className="at-task-head">
-        <code className="at-task-id">{c.id}</code>
-        <span className="at-task-state">{state}</span>
-        {c.blockKind && size !== "chip" && <span className="at-task-kind">{c.blockKind}</span>}
+    <div className="at-viz at-dec">
+      <div className="at-dec-top">
+        <span className="at-glyph" aria-hidden>◆</span>
+        <span className="at-kindchip">{kind}</span>
+        {size !== "chip" && <span className="at-dec-wait"><WaitGauge ageMin={c.ageMin} /><b>{waitTxt(c.ageMin)}</b></span>}
       </div>
-      {size !== "chip" && reason && <p className="at-task-reason">{reason}</p>}
-      <div className="at-task-foot">
-        <span>{c.board}</span>
-        <span>{c.assignee}</span>
-        {c.priority > 0 && <span>P{c.priority}</span>}
-      </div>
+      {size !== "chip" && body && <p className="at-dec-body">{body}</p>}
+      {size === "hero" && <Related of={item} items={related} />}
+      {size !== "chip" && (
+        <dl className="at-meta">
+          <div><dt>owner</dt><dd>{c.assignee || "—"}</dd></div>
+          <div><dt>board</dt><dd>{c.board}</dd></div>
+          <div><dt>stream</dt><dd>{c.stream}</dd></div>
+          <div className="at-prio" title={`priority ${c.priority}`}><dt>priority</dt><dd><span className="at-meter"><i style={{ width: `${prio}%` }} /></span><b>{c.priority}</b></dd></div>
+        </dl>
+      )}
     </div>
   );
 }
 
-/** Portal fallback: no extracted component for this item yet, so it shows its live state glyph + opens the app/URL. */
-function PortalViz({ item, size }: { item: AttentionItem; size: CardSize }) {
-  const glyph = item.kind === "decision" ? "◆" : item.kind === "chat" ? "❝" : item.kind === "service" ? "⏻" : "◎";
-  const body = item.chat ? item.chat.lastReply || item.chat.lastAsk : item.card ? item.card.reason || item.card.status : item.thread?.lastPreview ?? item.why;
+/** Chat: a two-bubble transcript (ask, reply) with live / waiting state. */
+function ChatViz({ item, size, related }: { item: AttentionItem; size: CardSize; related?: AttentionItem[] }) {
+  const h = item.chat!;
   return (
-    <div className="at-viz at-portal">
-      <span className="at-glyph" aria-hidden>{glyph}</span>
-      {size !== "chip" && body && <p>{body}</p>}
+    <div className="at-viz at-chatv">
+      <div className="at-chat-head">
+        <span className={`at-live${h.live ? " on" : ""}`} aria-hidden />
+        <code>{h.profile}</code>
+        <span className="at-chat-n">{h.messageCount} msgs</span>
+        {h.waitingOnKevin && <span className="at-kindchip">waiting on you</span>}
+      </div>
+      {size !== "chip" && (
+        <>
+        <div className="at-bubbles">
+          {h.lastAsk && <p className="at-bub ask">{h.lastAsk}</p>}
+          {h.lastReply && <p className="at-bub reply">{h.lastReply}</p>}
+        </div>
+        {size === "hero" && <Related of={item} items={related} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Thread without a pulse: status ring + model + last words + PR count. */
+function ThreadViz({ item, size, related }: { item: AttentionItem; size: CardSize; related?: AttentionItem[] }) {
+  const t = item.thread!;
+  return (
+    <div className="at-viz at-thread">
+      <div className="at-dec-top">
+        <span className={`at-ring s-${t.status}`} aria-hidden />
+        <span className="at-kindchip">{t.status}</span>
+        <code className="at-who-top">{t.model}</code>
+        {t.openPrCount > 0 && <span className="at-prbadge">{t.openPrCount} PR</span>}
+      </div>
+      {size !== "chip" && t.lastPreview && <p className="at-dec-body">{t.lastPreview}</p>}
+      {size === "hero" && <Related of={item} items={related} />}
+    </div>
+  );
+}
+
+function ServiceViz({ item, size, related }: { item: AttentionItem; size: CardSize; related?: AttentionItem[] }) {
+  const s = item.service!;
+  return (
+    <div className="at-viz at-svc">
+      <span className={`at-bigdot s-${s.status}`} aria-hidden />
+      <div className="at-svc-state">{s.status.toUpperCase()}</div>
+      {size !== "chip" && <p className="at-dec-body">{s.detail}</p>}
+      {size === "hero" && <Related of={item} items={related} />}
+    </div>
+  );
+}
+
+/** Router for items with no PR / artifact / pulse: each kind gets a purpose-built layout instead of a lone glyph. */
+function PortalViz({ item, size, related }: { item: AttentionItem; size: CardSize; related?: AttentionItem[] }) {
+  if (item.card) return <DecisionViz item={item} size={size} related={related} />;
+  if (item.chat) return <ChatViz item={item} size={size} related={related} />;
+  if (item.thread) return <ThreadViz item={item} size={size} related={related} />;
+  if (item.service) return <ServiceViz item={item} size={size} related={related} />;
+  return (
+    <div className="at-viz at-dec">
+      <div className="at-dec-top"><span className="at-glyph" aria-hidden>◎</span><span className="at-kindchip">{item.kind}</span></div>
+      {size !== "chip" && item.why && <p className="at-dec-body">{item.why}</p>}
       {item.url && size === "hero" && <a className="at-portal-open" href={item.url} target="_blank" rel="noreferrer">open window ↗</a>}
     </div>
   );

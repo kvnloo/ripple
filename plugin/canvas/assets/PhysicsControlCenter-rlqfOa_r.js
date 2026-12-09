@@ -1,6 +1,6 @@
 import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-Bro-H3XC.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-CWs_BhMh.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-BMeRcZsz.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-BhL0ZSAZ.js";
 // node_modules/atlas-engine/src/core/layout.js
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var TAU$2 = Math.PI * 2;

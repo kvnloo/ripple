@@ -133,7 +133,7 @@ export function InviteSheet({ room, open, onClose }: { room: RoomClient; open: b
   const auth = token ? ` \\\n  -H ${sh(`Authorization: Bearer ${token}`)}` : room.hasToken() ? ` \\\n  -H 'Authorization: Bearer <bot token>'` : "";
   const curlT = `curl -X POST ${sh(ingest)} \\\n  -H 'content-type: application/json' -H 'x-ripple: 1'${auth} \\\n  -d '{"type":"transcript","speaker":"Ada","text":"Hello room","final":true}'`;
   const curlG = `curl -X POST ${sh(ingest)} \\\n  -H 'content-type: application/json' -H 'x-ripple: 1'${auth} \\\n  -d '{"type":"ghost","kind":"note","title":"Idea from the meeting","bot":"meet"}'`;
-  const hermes = `hermes plugins install kvnloo/ripple/plugin --enable && hermes ripple join ${sh(link)} --setup`;
+  const hermes = `hermes plugins install kvnloo/ripple#plugin --enable && hermes ripple join ${sh(link)} --setup`;
 
   const mint = async () => {
     setNote("");

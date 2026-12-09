@@ -1,8 +1,11 @@
 """``hermes room join <link>``: the §5 protocol without a browser tab.
 
 A :class:`Transport` stands where the tab's WebSocket would: it delivers page→agent frames and takes
-agent→page messages. ``stdio`` (one JSON message per line) is complete. ``p2p``, which would join the
-room itself, is a stub: it needs lane L2's transport in Python (see :data:`P2P_MISSING`).
+agent→page messages. ``stdio`` (one JSON message per line) is complete. ``room`` joins a hosted Spatial
+Desk room (``https://<host>/?mode=desk&board=<id>#t=<token>``) over its HTTP room API with a scoped bot
+token: desk transcripts arrive as frames, and proposals/artifacts go back as ghosts (CONTRACT §2: the
+server keeps the 3-ghost cap and the done gate). ``p2p``, which would join the P2P room itself, is a
+stub: it needs lane L2's transport in Python (see :data:`P2P_MISSING`).
 """
 from __future__ import annotations
 
@@ -11,10 +14,16 @@ import base64
 import binascii
 import hashlib
 import hmac
+import json
+import re
 import secrets
 import sys
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
-from typing import Iterable, Iterator, Optional, TextIO
+from typing import Callable, Iterable, Iterator, Optional, TextIO, Union
+from urllib.parse import parse_qs, quote, urlsplit
 
 from . import protocol
 from .consent import Approver
@@ -82,11 +91,61 @@ def parse_link(text: str, origins: Iterable[str]) -> RoomLink:
     return RoomLink(origin, secret)
 
 
+BOARD_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+TOKEN_RE = re.compile(r"^[A-Za-z0-9_.~-]{0,512}$")
+PRIVATE_BOARDS = frozenset({"hq"})
+TEXT_MAX = 20000  # protocol.py: transcript text maxLength
+
+
+@dataclass(frozen=True)
+class HostedLink:
+    """A hosted Spatial Desk room. ``token`` (a session or ``rpb_`` bot token) is never logged."""
+    origin: str
+    board: str
+    token: str = field(default="", repr=False)
+
+    @property
+    def room_id(self) -> str:
+        return _b64url(hashlib.sha256(f"{self.origin}|{self.board}".encode()).digest())[:22]
+
+
+def is_hosted_link(text: str) -> bool:
+    try:
+        return "board" in parse_qs(urlsplit((text or "").strip()).query)
+    except ValueError:
+        return False
+
+
+def parse_hosted_link(text: str, origins: Iterable[str]) -> HostedLink:
+    """``https://<host>/?mode=desk&board=<id>[#t=<token>]``. Errors never repeat the link or the token."""
+    try:
+        parts = urlsplit((text or "").strip())
+        origin = normalize_origin(f"{parts.scheme}://{parts.netloc}")
+    except ValueError:
+        raise ValueError("The desk link's origin is not an https (or loopback http) origin.") from None
+    if origin not in {normalize_origin(o) for o in origins}:
+        raise ValueError(f"{origin} is not in room_origins; add it if you trust that Room.")
+    boards = parse_qs(parts.query).get("board", [])
+    board = boards[0] if len(boards) == 1 else ""
+    if not BOARD_RE.match(board):
+        raise ValueError("The desk link's board must be 1-64 letters, digits, - or _.")
+    if board.lower() in PRIVATE_BOARDS:
+        raise ValueError("That board is private and cannot be joined.")
+    tokens = parse_qs(parts.fragment, keep_blank_values=True).get("t", [""]) if parts.fragment else [""]
+    token = tokens[0] if len(tokens) == 1 else None
+    if token is None or not TOKEN_RE.match(token):
+        raise ValueError("The desk link's #t= token is malformed.")
+    return HostedLink(origin, board, token)
+
+
+AnyLink = Union[RoomLink, HostedLink]
+
+
 class Transport(abc.ABC):
     """A link (see ``rooms.Link``) that is also the source of page→agent frames."""
 
     @abc.abstractmethod
-    def open(self, link: RoomLink) -> None: ...
+    def open(self, link: AnyLink) -> None: ...
 
     @abc.abstractmethod
     def frames(self) -> Iterator[str]: ...
@@ -103,7 +162,7 @@ class StdioTransport(Transport):
         self.source, self.sink = source or sys.stdin, sink or sys.stdout
         self.closed: Optional[tuple[int, str]] = None
 
-    def open(self, link: RoomLink) -> None:
+    def open(self, link: AnyLink) -> None:
         self.closed = None
 
     def frames(self) -> Iterator[str]:
@@ -127,7 +186,7 @@ class StdioTransport(Transport):
 
 
 class P2PTransport(Transport):
-    def open(self, link: RoomLink) -> None:
+    def open(self, link: AnyLink) -> None:
         raise TransportUnavailable(P2P_MISSING)
 
     def frames(self) -> Iterator[str]:
@@ -140,17 +199,178 @@ class P2PTransport(Transport):
         pass
 
 
-TRANSPORTS = {"p2p": P2PTransport, "stdio": StdioTransport}
+class HttpRoomTransport(Transport):
+    """A hosted desk room over ``/api/room/<board>/{bots,state,ingest}``.
+
+    A session token from the link is used once, to mint a scoped ``rpb_`` bot token; every later call
+    carries only the bot token, which the server confines to ``state`` and ``ingest``. Final desk
+    transcripts become ``transcript`` frames from ``meet:<speaker>`` (never the owner, always untrusted);
+    ``propose``/``artifact`` become ghost ingests; everything else is local. Failures log the HTTP status
+    only, never a URL, header or body.
+    """
+    SEEN_MAX = 2048
+
+    def __init__(self, opener: Optional[Callable] = None, interval: float = 2.0, log: Optional[TextIO] = None,
+                 bot: str = "hermes", sleep: Callable[[float], None] = time.sleep, version: int = 2):
+        self.version = version  # the frame version join() was asked to speak (command.py joins as v2)
+        self.opener = opener or urllib.request.urlopen
+        self.interval, self.log, self.bot, self.sleep = interval, log or sys.stderr, bot, sleep
+        self.link: Optional[HostedLink] = None
+        self._token = ""
+        self._seen: dict[str, None] = {}
+        self.closed: Optional[tuple[int, str]] = None
+
+    def __repr__(self) -> str:
+        return f"HttpRoomTransport(board={self.link.board if self.link else None!r})"
+
+    def _call(self, method: str, path: str, body: Optional[dict] = None, token: str = "") -> tuple[int, dict]:
+        assert self.link is not None
+        headers = {"accept": "application/json"}
+        if method != "GET":
+            headers.update({"x-ripple": "1", "content-type": "application/json"})
+        if token:
+            headers["authorization"] = f"Bearer {token}"
+        url = f"{self.link.origin}/api/room/{quote(self.link.board, safe='')}/{path}"
+        data = json.dumps(body).encode() if body is not None else None
+        request = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with self.opener(request, timeout=15) as response:
+                status, raw = response.status, response.read(1 << 20)
+        except urllib.error.HTTPError as exc:
+            status, raw = exc.code, b""
+            exc.close()
+        except (urllib.error.URLError, OSError, ValueError):
+            return 0, {}
+        try:
+            parsed = json.loads(raw or b"{}")
+        except ValueError:
+            parsed = {}
+        return status, parsed if isinstance(parsed, dict) else {}
+
+    def open(self, link: AnyLink) -> None:
+        if not isinstance(link, HostedLink):
+            raise TransportUnavailable("the room transport needs a desk link (https://<host>/?mode=desk&board=<id>)")
+        self.link, self.closed, self._seen = link, None, {}
+        self._token = link.token
+        if not self._token.startswith("rpb_"):
+            status, minted = self._call("POST", "bots", {"name": self.bot}, link.token)
+            token = minted.get("token") if status == 200 else None
+            if not isinstance(token, str) or not token.startswith("rpb_"):
+                raise TransportUnavailable(f"cannot mint a scoped bot token (HTTP {status or 'unreachable'})")
+            self._token = token
+        status, state = self._call("GET", "state", token=self._token)
+        if status != 200:
+            raise TransportUnavailable(f"cannot read the room (HTTP {status or 'unreachable'})")
+        self._take(state)  # what was said before we joined is not replayed
+
+    def _take(self, state: dict) -> list[dict]:
+        fresh = []
+        for line in state.get("transcripts") or []:
+            if not isinstance(line, dict) or not isinstance(line.get("id"), str) or line["id"] in self._seen:
+                continue
+            if line.get("final") is not True:
+                continue
+            self._seen[line["id"]] = None
+            fresh.append(line)
+        while len(self._seen) > self.SEEN_MAX:
+            self._seen.pop(next(iter(self._seen)))
+        return fresh
+
+    @staticmethod
+    def _speaker(name) -> str:
+        cleaned = re.sub(r"[^A-Za-z0-9_.:-]+", "-", str(name or "")).strip("-")[:120]
+        return f"meet:{cleaned or 'anon'}"
+
+    def frames(self) -> Iterator[str]:
+        while self.closed is None:
+            self.sleep(self.interval)
+            if self.closed is not None:
+                return
+            status, state = self._call("GET", "state", token=self._token)
+            if status in (401, 403, 404):
+                print(f"hermes room: the room refused this bot (HTTP {status})", file=self.log)
+                return
+            if status != 200:
+                continue
+            for line in self._take(state):
+                text = str(line.get("text") or "")[:TEXT_MAX]
+                if not text.strip():
+                    continue
+                ts = line.get("ts") if isinstance(line.get("ts"), (int, float)) else int(time.time() * 1000)
+                yield json.dumps({"v": self.version, "type": "transcript", "speakerPeerId": self._speaker(line.get("speaker")),
+                                  "isOwner": False, "text": text, "final": True, "ts": ts})
+
+    @staticmethod
+    def _ghost(card: dict, bot: str) -> dict:
+        data = card.get("data") if isinstance(card.get("data"), dict) else {}
+        kind_of = str(card.get("type") or "note")
+        title = next((str(data[k]) for k in ("title", "text", "name", "label") if data.get(k)), kind_of)
+        body = next((str(data[k]) for k in ("text", "body", "code", "markdown") if data.get(k)), "")
+        url = data.get("url") if isinstance(data.get("url"), str) and data["url"].startswith(("https://", "http://")) \
+            else None
+        kind = "link" if (kind_of == "link" or url) else "code" if kind_of == "code" else "note"
+        ghost = {"type": "ghost", "title": title.strip()[:200] or kind_of, "kind": kind, "bot": bot}
+        if isinstance(card.get("id"), str):
+            ghost["id"] = card["id"]
+        if body and body != title:
+            ghost["body"] = body[:8000]
+        if url:
+            ghost["url"] = url[:2000]
+        return ghost
+
+    def _artifact(self, card: dict, blobs: dict) -> dict:
+        data = card.get("data") if isinstance(card.get("data"), dict) else {}
+        bundle = data.get("bundle") if isinstance(data.get("bundle"), dict) else {}
+        html = ""
+        encoded = (blobs or {}).get(bundle.get("sha256")) if bundle.get("sha256") else None
+        if isinstance(encoded, str):
+            try:
+                html = base64.b64decode(encoded, validate=True).decode("utf-8", "replace")
+            except (binascii.Error, ValueError):
+                html = ""
+        if not html.strip():
+            return self._ghost(card, self.bot)
+        out = {"type": "artifact", "title": str(data.get("title") or "Artifact").strip()[:200] or "Artifact",
+               "html": html, "bot": self.bot}
+        if isinstance(card.get("id"), str):
+            out["id"] = card["id"]
+        checks = card.get("checks")
+        if isinstance(checks, dict) and isinstance(checks.get("passed"), int) and isinstance(checks.get("total"), int):
+            out["checks"] = {"passed": checks["passed"], "total": checks["total"]}  # the server derives done
+        return out
+
+    def send(self, message: dict) -> None:
+        if self.closed is not None or self.link is None:
+            raise LinkClosed("transport closed")
+        kind, card = message.get("type"), message.get("card")
+        if kind == "propose" and isinstance(card, dict):
+            body = self._ghost(card, self.bot)
+        elif kind == "artifact" and isinstance(card, dict):
+            body = self._artifact(card, message.get("blobs") or {})
+        else:
+            return  # consent, echo, status, run_request and patches have no desk counterpart
+        status, _ = self._call("POST", "ingest", body, self._token)
+        if status != 200:
+            print(f"hermes room: ingest refused (HTTP {status or 'unreachable'})", file=self.log)
+
+    def close(self, code: int, reason: str) -> None:
+        self.closed = (code, reason)
+
+
+TRANSPORTS = {"p2p": P2PTransport, "room": HttpRoomTransport, "stdio": StdioTransport}
 
 
 def join(link_text: str, *, origins: Iterable[str], approver: Approver, transport: Transport,
          peer_id: str = "", hub: Optional[RoomHub] = None, log: Optional[TextIO] = None, version: int = 0) -> int:
     """Exit status: 0 ended cleanly, 1 not approved, 2 cannot join, 3 protocol violation.
-    ``version`` >= 1 joins as CONTRACT v1 ``role: "headless"`` (one session with the owner's pages)."""
+    ``version`` >= 1 joins as CONTRACT v1 ``role: "headless"`` (one session with the owner's pages).
+    ``link_text`` is a P2P invite (``/r#<secret>``) or a hosted desk link (``?board=<id>``); both must be
+    from an origin in ``origins``."""
     log = log or sys.stderr
     hub = hub or RoomHub()
     try:
-        link = parse_link(link_text, origins)
+        link: AnyLink = parse_hosted_link(link_text, origins) if is_hosted_link(link_text) \
+            else parse_link(link_text, origins)
         hello = {"v": version, "type": "hello", "roomId": link.room_id,
                  "peerId": peer_id or _b64url(secrets.token_bytes(12)), "origin": link.origin, "shell": "own"}
         if version >= 1:

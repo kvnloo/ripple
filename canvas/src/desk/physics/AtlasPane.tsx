@@ -1,55 +1,47 @@
-import { useEffect, useRef } from "react";
-// radial-atlas (kvnloo/radial-atlas@3e9ba23) used as shipped: no patches, only its public createAtlas/organise/setLit/flyToIds API.
-// @ts-expect-error untyped ES module
-import { createAtlas } from "atlas-engine/render/atlas";
-// @ts-expect-error untyped ES module
-import { organise, leafOrder } from "atlas-engine/core/adapter";
-import { neighbourhood, type AtlasInput, type Link } from "./model";
+import { useEffect, useRef, useState } from "react";
+import type { PccLens } from "./lens-entry";
+import { sharedNeighbours } from "./lens-adapter";
+import type { AtlasInput, Item, Layer, Link } from "./model";
 
-export interface AtlasApi { setLit(ids: string[] | null): void; setCrossLinks(l: unknown[] | null): void; flyToIds(ids: string[], ms?: number): void; fitAll(ms?: number): void; destroy(): void; labels?: unknown }
-import { subtreeIds, freeRegion, RELATION_COLOR, type HubNode as Node } from "./atlas-helpers";
+/**
+ * The Atlas lens: radial-atlas's createAtlasApp (command menu, Radial/Tree/Wall, metro card, Search, Similar with why,
+ * Portfolio, Dissect, spring bottom sheet) runs in a same-origin frame (atlas-lens.html) because the engine shell owns
+ * html/body. The frame is lazy: nothing of the engine loads until the Atlas tab is opened.
+ */
+export interface AtlasApi { setLit(ids: string[] | null): void; setCrossLinks(l: unknown[] | null): void; flyToIds(ids: string[], ms?: number): void; fitAll(ms?: number): void; destroy(): void; layout(): string; setLayout(m: string): void; shared(ids: string[]): string[] }
 
+const lensOf = (f: HTMLIFrameElement | null) => (f?.contentWindow as (Window & { __pccLens?: PccLens }) | null)?.__pccLens ?? null;
 
-export function AtlasPane({ input, links, selected, onSelect, onReady }: {
-  input: AtlasInput; links: Link[]; selected: string | null; onSelect: (id: string | null) => void; onReady?: (a: AtlasApi) => void;
+export function AtlasPane({ input, all, links, layer, askEndpoint, selected, onSelect, onReady }: {
+  input: AtlasInput; all: Item[]; links: Link[]; layer: Layer; askEndpoint?: string | null; selected: string | null; onSelect: (id: string | null) => void; onReady?: (a: AtlasApi) => void;
 }) {
-  const cv = useRef<HTMLCanvasElement>(null), api = useRef<AtlasApi | null>(null);
-  const cb = useRef({ onSelect }); cb.current = { onSelect };
-  const drawer = useRef(false); drawer.current = !!selected;
-  const AD = useRef({ groups: input.groups, levels: ["Group", "Sub-group", "Group", "Node"], title: "Physics" });
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  const cb = useRef({ onSelect, selected }); cb.current = { onSelect, selected };
+
+  // (re)build the atlas whenever the data set changes (layer / lane / stage / bottleneck filters)
+  useEffect(() => {
+    if (!loaded) return;
+    const lens = lensOf(frame.current); if (!lens) return;
+    void lens.mount({ input, all, links, layer, askEndpoint, sel: cb.current.selected, onSelect: (id) => cb.current.onSelect(id) });
+  }, [loaded, input, all, links, layer, askEndpoint]);
+
+  // PCC -> atlas selection (voice "focus VQCC", Follow, neighbour jumps)
+  useEffect(() => { if (loaded) lensOf(frame.current)?.select(selected); }, [loaded, selected]);
 
   useEffect(() => {
-    const canvas = cv.current!;
-    const A: AtlasApi = createAtlas({
-      canvas, title: "Physics", caps: false, levels: AD.current.levels, guardLabels: true,
-      leafOrder: leafOrder({ radius: () => null }),
-      region: () => freeRegion(canvas.clientWidth, canvas.clientHeight, drawer.current),
-      onTap: (n: Node | null) => {
-        if (n && n.level >= 1 && n.level <= 3 && n.children?.length) { api.current?.setLit(subtreeIds(n)); api.current?.flyToIds(subtreeIds(n), 650); return; } // hub: drill in, keep selection
-        cb.current.onSelect(n && n.level === 4 && n.t ? n.t.id : null);
-      },
+    if (!loaded || !onReady) return;
+    const eng = () => lensOf(frame.current)?.api() ?? null;
+    onReady({
+      setLit: (i) => eng()?.A.setLit(i), setCrossLinks: (l) => eng()?.A.setCrossLinks(l), flyToIds: (i, ms) => eng()?.A.flyToIds(i, ms), fitAll: (ms) => eng()?.A.fitAll(ms),
+      destroy: () => lensOf(frame.current)?.destroy(), layout: () => eng()?.state.layout ?? "radial", setLayout: (m) => eng()?.setLayout(m), shared: (ids) => sharedNeighbours(ids, links),
     });
-    api.current = A; onReady?.(A);
-    return () => { A.destroy(); api.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loaded, onReady, links]);
 
-  useEffect(() => {
-    const A = api.current; if (!A) return;
-    AD.current.groups = input.groups;
-    const org = organise(AD.current, "path", input.items);
-    (A as unknown as { setTracks(i: unknown[], o: unknown): void }).setTracks(input.items, org);
-    A.fitAll(1);
-  }, [input]);
+  useEffect(() => () => lensOf(frame.current)?.destroy(), []);
 
-  useEffect(() => {
-    const A = api.current; if (!A) return;
-    if (!selected || !input.items.some((i) => i.id === selected)) { A.setLit(null); A.setCrossLinks(null); A.fitAll(650); return; }
-    const near = neighbourhood(selected, links);
-    A.setLit(near);
-    A.setCrossLinks(links.filter((l) => l.from === selected || l.to === selected).map((l) => ({ from: l.from, to: l.to, alpha: 0.85, w: 1.8, color: RELATION_COLOR(l.relation), relation: l.relation })));
-    A.flyToIds(near, 750);
-  }, [selected, input, links]);
-
-  return <canvas ref={cv} className="pcc-canvas" data-testid="atlas-canvas" aria-label="Physics experiment radial atlas" />;
+  return <iframe ref={frame} className="pcc-canvas pcc-lens" data-testid="atlas-lens" title="Physics experiment radial atlas" src={`${import.meta.env.BASE_URL}atlas-lens.html`} onLoad={() => {
+    const ready = () => setLoaded(true);
+    if (lensOf(frame.current)) ready(); else frame.current?.contentWindow?.addEventListener("pcc-lens-ready", ready, { once: true });
+  }} />;
 }

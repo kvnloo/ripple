@@ -5,8 +5,8 @@ import { connectStageVoice, type VoiceCommand } from "../voiceBridge";
 import { AtlasPane, type AtlasApi } from "./AtlasPane";
 import { BurnChart, CairnChart, Gauge, PleChart, SquaresChart, VqccChart } from "./charts";
 import {
-  DEFAULT_VIEW, atlasInput, climbNode, drawerFacts, gauges, intentOf, isBottleneck, isSnapshot, lanesOf, laneNames, neighbourhood,
-  nextView, stagesOf, visibleItems, visibleLinks, type Decision, type Intent, type Item, type Layer, type Snapshot, type Tab, type View,
+  DEFAULT_VIEW, atlasInput, climbNode, gauges, intentOf, isSnapshot, lanesOf, laneNames,
+  nextView, stagesOf, visibleItems, visibleLinks, type Decision, type Intent, type Layer, type Snapshot, type Tab, type View,
 } from "./model";
 import { useRoom } from "../multiplayer";
 import { InviteSheet, PresenceBar, RemoteCursors, RoomStrip, useFollow } from "../RoomUI";
@@ -53,6 +53,7 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
   const lanes = useMemo(() => lanesOf(all), [all]);
   const names = useMemo(() => laneNames(all), [all]);
   const stages = useMemo(() => stagesOf(all), [all]);
+  const onAtlas = useCallback((a: AtlasApi) => { atlas.current = a; }, []);
   const tone = (m: string) => { setToast(m); window.setTimeout(() => setToast((t) => (t === m ? "" : t)), 3200); };
 
   // a selection that the filters hid is dropped, so the drawer never describes an invisible node
@@ -141,10 +142,9 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
             </div>}
           </div>
           <div className={`pcc-stage${item ? " has-sel" : ""}`}>
-            <AtlasPane input={input} links={links} selected={sel} onSelect={setSel} onReady={(a) => { atlas.current = a; }} />
+            <AtlasPane input={input} all={shown} links={links} layer={view.layer} selected={sel} onSelect={setSel} onReady={onAtlas} />
             <div className="pcc-count">{shown.length} nodes{view.layer !== "all" ? ` · ${view.layer === "crm" ? "CRM" : "Project"}` : ""}</div>
-            {item ? <Drawer item={item} snap={snap} onClose={() => setSel(null)} onGo={setSel} /> : <p className="pcc-hint">Tap a node to zoom in on it and its neighbours. Esc or tap empty space to return.</p>}
-          </div>
+                      </div>
         </section>
       )}
 
@@ -171,19 +171,5 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
       <InviteSheet room={room} open={invite} onClose={() => setInvite(false)} />
       {test && <i data-testid="pcc-ready" hidden />}
     </div>
-  );
-}
-
-function Drawer({ item, snap, onClose, onGo }: { item: Item; snap: Snapshot; onClose: () => void; onGo: (id: string) => void }) {
-  const facts = drawerFacts(item, snap.atlas.items, snap.atlas.links);
-  const near = neighbourhood(item.id, snap.atlas.links).length - 1;
-  return (
-    <aside className="pcc-drawer" data-testid="drawer" aria-label={`${item.name} details`}>
-      <button className="pcc-x" onClick={onClose} aria-label="Close details">×</button>
-      <small className="pcc-kind">{item.layer === "crm" ? "CRM" : "Project"} · {item.kind}</small>
-      <h2>{item.name}</h2>
-      <dl>{facts.map((f, i) => <div key={i} className={f.tone ?? ""}><dt>{f.label}</dt><dd>{f.href ? <a href={f.href} target="_blank" rel="noreferrer">{f.value}</a> : f.gos ? f.gos.map((g, k) => <span key={g.id}>{k ? " · " : ""}<button className="link" data-testid="neighbour-link" onClick={() => onGo(g.id)}>{g.name}</button></span>) : f.go ? <button className="link" onClick={() => onGo(f.go!)}>{f.value}</button> : f.value}</dd></div>)}</dl>
-      <small className="pcc-foot">{near} linked node{near === 1 ? "" : "s"} in focus{isBottleneck(item) ? " · bottleneck" : ""}</small>
-    </aside>
   );
 }

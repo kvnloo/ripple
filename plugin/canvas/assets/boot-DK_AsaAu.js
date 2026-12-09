@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-C00FJHaj.js","assets/protocol-CxmIhPnd.js","assets/index-CwcIpukq.js","assets/index-BR4qiAL9.css","assets/Stage-C_FxvfLv.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
-import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxmIhPnd.js";
-import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-CwcIpukq.js";
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-i8gqi3ux.js","assets/protocol-CxI9IX4R.js","assets/index-BL5nnWGw.js","assets/index-BR4qiAL9.css","assets/Stage-BRXVmqQQ.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
+import { a as parseEnvelope, i as Sequencer, n as initToken, o as strokePath, r as withT, s as AppCardNode, t as __vitePreload } from "./index-BL5nnWGw.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -476,7 +476,7 @@ function connectStageVoice(run, onConnection) {
 		onConnection?.(false);
 	};
 }
-// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/types.ts
+// node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
 	"dzi",
@@ -752,7 +752,7 @@ function bounds(ws) {
 		h: b - y
 	};
 }
-// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/board.ts
+// node_modules/@kvnloo/canvas-wm/src/board.ts
 var FRAME_W = 1600;
 var FRAME_H = 1e3;
 /** Slot `i` in the grid workspaces are laid out in on the canvas. */
@@ -851,7 +851,7 @@ function onScreen(c, vp, r, margin = 0) {
 	const l = (r.x - c.x) * c.zoom, t = (r.y - c.y) * c.zoom;
 	return l < vp.w + margin && t < vp.h + margin && l + r.w * c.zoom > -margin && t + r.h * c.zoom > -margin;
 }
-// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/commands.ts
+// node_modules/@kvnloo/canvas-wm/src/commands.ts
 var DEFAULT_CTX = { viewport: {
 	w: 1440,
 	h: 900
@@ -1245,7 +1245,7 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 }
 /** Apply several commands in order. */
 var run = (b, cs, ctx) => cs.reduce((acc, c) => reduce(acc, c, ctx), b);
-// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/keys.ts
+// node_modules/@kvnloo/canvas-wm/src/keys.ts
 var NAMED = {
 	ArrowLeft: "left",
 	ArrowRight: "right",
@@ -1399,7 +1399,7 @@ var bind = (km, e) => {
 	const c = chord(e);
 	return c ? km[c] ?? null : null;
 };
-// ../../../../sandbox/services/ripple-desk/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/serialize.ts
+// node_modules/@kvnloo/canvas-wm/src/serialize.ts
 /** Canonical JSON: keys sorted, so equal boards give equal bytes and "identical state" is a string compare. */
 function serialize(b) {
 	const sort = (v) => Array.isArray(v) ? v.map(sort) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-C00FJHaj.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-i8gqi3ux.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -21862,7 +21862,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-C_FxvfLv.js");
+			const { AttentionStage } = await import("./Stage-BRXVmqQQ.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([4,1,5]));
 		const theme = pickTheme(board.id);

@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-BvtPbeKn.js","assets/protocol-CxI9IX4R.js","assets/boot-CTs-3aUg.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-BhL0ZSAZ.js","assets/protocol-CxI9IX4R.js","assets/boot-CupJgQnm.css"])))=>i.map(i=>d[i]);
 import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CxI9IX4R.js";
 // ../sync/src/model/apps.ts
 var TERMINAL = /* @__PURE__ */ new Set([
@@ -160,6 +160,8 @@ function parseEuiMessage(raw) {
 * measured by its parent, so the document reports its own height. No kit change needed.
 */
 var SIZE_REPORTER = "<script>(()=>{if(parent===window)return;let l=0;const s=()=>{const h=Math.ceil(document.documentElement.scrollHeight);if(Math.abs(h-l)>2){l=h;parent.postMessage({type:\"eui:size\",height:h},\"*\")}};new ResizeObserver(s).observe(document.documentElement);addEventListener(\"load\",s);s()})()<\/script>";
+/** No network, no forms, no navigation out of the frame: the export embeds everything it reads. */
+var CARD_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'";
 function withSizeReporter(html) {
 	const i = html.toLowerCase().lastIndexOf("</body>");
 	return i < 0 ? html + SIZE_REPORTER : html.slice(0, i) + SIZE_REPORTER + html.slice(i);
@@ -20370,6 +20372,8 @@ decorateMethods(UndoManager.prototype, ["undo", "redo"]);
 /**
 * RoomSession: one joined room. Loro doc sync over Trystero, host authority and
 * persistence, read-only when the host is gone, presence, blobs, agent path.
+* With a HostAuthority (the Hermes plugin), hosting is a fenced lease: when the host goes
+* away, a guest takes the lease over and hosts from the snapshot the authority kept.
 *
 * Wire protocol (all actions on the one Trystero room, CONTRACT §4):
 *  hello    JSON  {v, tid, pub, host, agents: AgentCert[], sig}   identity handshake, per connection
@@ -20390,6 +20394,8 @@ var APP_DOMAIN = "hermes-room/app-update/v0";
 var MAX_INTENT_BYTES = 8192;
 var hostKey = (roomId) => `room/${roomId}/host`;
 var pinKey = (roomId) => `room/${roomId}/pin`;
+/** With an authority: the host uploads its snapshot at most this often (and once more on pagehide). */
+var UPLOAD_MS = 2e3;
 var PALETTE = [
 	"#e8590c",
 	"#1c7ed6",
@@ -20408,7 +20414,7 @@ async function joinRoom(link, opts = {}) {
 var RoomSession = class RoomSession {
 	keys;
 	identity;
-	isHost;
+	host;
 	hostPeerId;
 	store;
 	net;
@@ -20438,16 +20444,24 @@ var RoomSession = class RoomSession {
 	closed = false;
 	lastStatus = "";
 	ch;
-	constructor(keys, identity, isHost, hostPeerId, store, net, opts) {
+	/** With an authority: the lease term this tab hosts under (fences its beats and uploads). */
+	epoch = 0;
+	leaseTimer = null;
+	leaseBusy = false;
+	uploadTimer = null;
+	lastUpload = 0;
+	/** The last snapshot we turned down (we hosted, or it came from a peer we had not pinned yet). */
+	heldSnap = null;
+	constructor(keys, identity, host, hostPeerId, store, net, opts) {
 		this.keys = keys;
 		this.identity = identity;
-		this.isHost = isHost;
+		this.host = host;
 		this.hostPeerId = hostPeerId;
 		this.store = store;
 		this.net = net;
 		this.opts = opts;
 		this.blobs = new BlobStore(store);
-		this.synced = isHost;
+		this.synced = host;
 		this.me = {
 			peerId: identity.peerId,
 			kind: "human",
@@ -20465,8 +20479,10 @@ var RoomSession = class RoomSession {
 		const store = opts.store ?? defaultStore();
 		const identity = opts.identity ?? await loadOrCreateIdentity(store);
 		const saved = await store.get(hostKey(keys.roomId));
-		const isHost = create || saved?.hostPeerId === identity.peerId;
-		const pin = isHost ? identity.peerId : await store.get(pinKey(keys.roomId)) ?? null;
+		const lease = opts.authority ? await opts.authority.claim(identity.peerId) : null;
+		const isHost = lease ? lease.granted : create || saved?.hostPeerId === identity.peerId;
+		const pin = isHost ? identity.peerId : lease ? lease.hostPeerId : await store.get(pinKey(keys.roomId)) ?? null;
+		const start = !isHost ? void 0 : lease ? await opts.authority.getSnapshot().catch(() => null) ?? saved?.snapshot : saved?.hostPeerId === identity.peerId ? saved.snapshot : void 0;
 		let net;
 		if (opts.net) net = await opts.net(keys);
 		else {
@@ -20483,16 +20499,16 @@ var RoomSession = class RoomSession {
 		}
 		const s = new RoomSession(keys, identity, isHost, pin, store, net, opts);
 		if (isHost) {
-			if (saved?.hostPeerId === identity.peerId) s.doc.import(saved.snapshot);
-			const meta = s.doc.getMap("meta");
-			if (meta.get("hostPeerId") !== identity.peerId) {
-				meta.set("hostPeerId", identity.peerId);
-				s.doc.commit();
-			}
+			s.epoch = lease?.epoch ?? 0;
+			if (start) s.safeImport(start);
+			s.markHost();
 			await s.persistNow();
 		} else s.doc.detach();
 		s.start();
 		return s;
+	}
+	get isHost() {
+		return this.host;
 	}
 	get roomId() {
 		return this.keys.roomId;
@@ -20749,7 +20765,10 @@ var RoomSession = class RoomSession {
 	}
 	/** Host: write the snapshot now (also runs on a debounce after every change). */
 	async flush() {
-		if (this.isHost) await this.persistNow();
+		if (this.isHost) {
+			await this.persistNow();
+			await this.upload();
+		}
 	}
 	async leave() {
 		if (this.closed) return;
@@ -20757,6 +20776,8 @@ var RoomSession = class RoomSession {
 		this.closed = true;
 		this.cleanups.forEach((f) => f());
 		if (this.syncTimer) clearInterval(this.syncTimer);
+		if (this.leaseTimer) clearInterval(this.leaseTimer);
+		if (this.uploadTimer) clearTimeout(this.uploadTimer);
 		if (this.persistTimer) clearTimeout(this.persistTimer);
 		if (this.presenceTimer) clearTimeout(this.presenceTimer);
 		await this.net.leave();
@@ -20802,7 +20823,7 @@ var RoomSession = class RoomSession {
 		c.push(this.doc.subscribeLocalUpdates((u) => {
 			if (!this.closed) this.broadcastUpdate(u);
 		}));
-		if (this.isHost) c.push(this.doc.subscribe(() => this.schedulePersist()));
+		c.push(this.doc.subscribe(() => this.schedulePersist()));
 		c.push(this.net.onPeerJoin((tid) => void this.sendHello(tid)));
 		c.push(this.net.onPeerLeave((tid) => this.onLeave(tid)));
 		c.push(ch.hello.onMessage((d, from) => void this.onHello(d, from)));
@@ -20823,8 +20844,14 @@ var RoomSession = class RoomSession {
 		if (iv > 0) this.syncTimer = setInterval(() => {
 			if (this.hostTid) this.sendSync(this.hostTid, true);
 		}, iv);
-		if (typeof addEventListener === "function" && this.isHost) {
-			const onHide = () => void this.persistNow();
+		if (this.opts.authority) this.leaseTimer = setInterval(() => void this.tickLease(), this.opts.leaseBeatMs ?? 5e3);
+		if (typeof addEventListener === "function") {
+			const onHide = () => {
+				if (this.isHost) {
+					this.persistNow();
+					this.upload(true);
+				}
+			};
 			addEventListener("pagehide", onHide);
 			c.push(() => removeEventListener("pagehide", onHide));
 		}
@@ -20864,6 +20891,10 @@ var RoomSession = class RoomSession {
 			host: !!h.host,
 			agents
 		});
+		if (from === this.hostTid && !h.host) {
+			this.hostTid = null;
+			this.synced = false;
+		}
 		let late = false;
 		for (const a of agents) {
 			const p = this.pendingAgentPresence.get(`${from}|${a}`);
@@ -20894,6 +20925,7 @@ var RoomSession = class RoomSession {
 		}
 		if (changed) this.emitPresence();
 		if (tid === this.hostTid) this.hostTid = null;
+		if (this.heldSnap?.from === tid) this.heldSnap = null;
 		this.emitStatus();
 	}
 	docBytes(kind, payload) {
@@ -20927,8 +20959,6 @@ var RoomSession = class RoomSession {
 		const signer = peerIdFromPub(meta.pub);
 		if (this.closed) return;
 		if (meta.k === "snap") {
-			if (this.isHost) return;
-			if (this.hostPeerId && signer !== this.hostPeerId) return;
 			let claimed;
 			try {
 				const t = new LoroDoc();
@@ -20938,14 +20968,15 @@ var RoomSession = class RoomSession {
 				return;
 			}
 			if (claimed !== signer) return;
-			this.safeImport(bytes);
-			if (!this.hostPeerId) {
-				this.hostPeerId = signer;
-				await this.store.set(pinKey(this.roomId), signer);
+			if (this.isHost || this.hostPeerId && signer !== this.hostPeerId) {
+				if (this.opts.authority) this.heldSnap = {
+					bytes,
+					from,
+					signer
+				};
+				return;
 			}
-			this.synced = true;
-			this.hostTid = from;
-			this.emitStatus();
+			await this.acceptSnapshot(bytes, from, signer);
 			return;
 		}
 		if (signer !== this.hostPeerId || this.isHost) {
@@ -20955,6 +20986,18 @@ var RoomSession = class RoomSession {
 			}
 		}
 		this.safeImport(bytes);
+	}
+	/** A host's signed snapshot: import it and treat its sender as the host. */
+	async acceptSnapshot(bytes, from, signer) {
+		this.heldSnap = null;
+		this.safeImport(bytes);
+		if (!this.hostPeerId) {
+			this.hostPeerId = signer;
+			await this.store.set(pinKey(this.roomId), signer);
+		}
+		this.synced = true;
+		this.hostTid = from;
+		this.emitStatus();
 	}
 	/**
 	* One sender's doc, agent and app writes are handled in the order they arrived. Signature checks are async
@@ -21116,8 +21159,94 @@ var RoomSession = class RoomSession {
 			})
 		};
 	}
+	/** Every leaseBeatMs: the host renews its lease; a guest with no host tries to take it over. */
+	async tickLease() {
+		const auth = this.opts.authority;
+		if (!auth || this.closed || this.leaseBusy) return;
+		this.leaseBusy = true;
+		try {
+			if (this.isHost) {
+				const lease = await auth.beat(this.peerId, this.epoch);
+				if (!lease.granted && !this.closed) this.demote(lease.hostPeerId);
+			} else if (!this.hostTid) {
+				const lease = await auth.claim(this.peerId);
+				if (this.closed) return;
+				if (lease.granted) await this.promote(lease.epoch);
+				else this.repin(lease.hostPeerId);
+			}
+		} catch {} finally {
+			this.leaseBusy = false;
+		}
+	}
+	/** The authority granted us the lease: host from the latest state we can reach. */
+	async promote(epoch) {
+		const saved = await this.store.get(hostKey(this.roomId));
+		const snap = await this.opts.authority.getSnapshot().catch(() => null) ?? saved?.snapshot;
+		if (this.closed) return;
+		if (snap) this.safeImport(snap);
+		this.host = true;
+		this.epoch = epoch;
+		this.hostPeerId = this.peerId;
+		this.hostTid = null;
+		this.heldSnap = null;
+		this.synced = true;
+		this.emitStatus();
+		this.markHost();
+		await this.persistNow();
+		for (const tid of this.peers.keys()) {
+			this.sendHello(tid);
+			this.sendSnapshot(tid);
+		}
+	}
+	/** Our lease went to another peer: stop writing as host and follow the one the authority names. */
+	demote(hostPeerId) {
+		this.host = false;
+		this.epoch = 0;
+		this.synced = false;
+		this.hostTid = null;
+		if (this.persistTimer) {
+			clearTimeout(this.persistTimer);
+			this.persistTimer = null;
+		}
+		if (this.uploadTimer) {
+			clearTimeout(this.uploadTimer);
+			this.uploadTimer = null;
+		}
+		for (const tid of this.peers.keys()) this.sendHello(tid);
+		this.repin(hostPeerId);
+		this.emitStatus();
+	}
+	/** Follow the host the authority names, taking its snapshot if it already reached us. */
+	repin(hostPeerId) {
+		if (!hostPeerId || hostPeerId === this.hostPeerId) return;
+		this.hostPeerId = hostPeerId;
+		const held = this.heldSnap;
+		if (held?.signer === hostPeerId) this.acceptSnapshot(held.bytes, held.from, held.signer);
+	}
+	markHost() {
+		const meta = this.doc.getMap("meta");
+		if (meta.get("hostPeerId") !== this.peerId) {
+			meta.set("hostPeerId", this.peerId);
+			this.doc.commit();
+		}
+	}
+	/** Host: keep the authority's snapshot current, at most once per UPLOAD_MS. */
+	scheduleUpload() {
+		if (!this.opts.authority || this.uploadTimer) return;
+		const wait = Math.max(0, this.lastUpload + UPLOAD_MS - Date.now());
+		this.uploadTimer = setTimeout(() => {
+			this.uploadTimer = null;
+			this.upload();
+		}, wait);
+	}
+	async upload(keepalive = false) {
+		const auth = this.opts.authority;
+		if (!auth || !this.isHost) return;
+		this.lastUpload = Date.now();
+		if (!await auth.putSnapshot(this.peerId, this.epoch, this.doc.export({ mode: "snapshot" }), keepalive).catch(() => true)) this.tickLease();
+	}
 	schedulePersist() {
-		if (this.persistTimer) return;
+		if (!this.isHost || this.persistTimer) return;
 		this.persistTimer = setTimeout(() => {
 			this.persistTimer = null;
 			this.persistNow();
@@ -21132,6 +21261,7 @@ var RoomSession = class RoomSession {
 			at: Date.now()
 		});
 		this.opts.onPersist?.(snapshot);
+		this.scheduleUpload();
 	}
 	emitStatus() {
 		const ro = this.readOnly;
@@ -21948,6 +22078,7 @@ async function openRoom(o = {}) {
 		color: colorOf(identity.peerId),
 		relayUrls,
 		turnUrl: o.turnUrl,
+		authority: o.authority,
 		...relayUrls && relayUrls.every(isLoopback) ? {
 			iceServers: [],
 			syncIntervalMs: 1e3,
@@ -37476,111 +37607,6 @@ function hostMic() {
 		}
 	};
 }
-// src/ripple/hermes.ts
-function hostedByHermes(doc = document) {
-	return doc.querySelector("meta[name=\"ripple-host\"]")?.getAttribute("content") === "hermes";
-}
-var write = {
-	"content-type": "application/json",
-	"x-ripple": "1"
-};
-var W = 320;
-var GAP = 24;
-/** Text cards grow with their text (no auto-height in the canvas yet). */
-var heightOf = (text) => Math.min(480, 56 + 20 * Math.ceil(text.length / 38));
-/** Below everything on the board, at its left edge: talk reads top to bottom. */
-function nextRow(cards) {
-	let x = 1e400, y = 0;
-	for (const c of cards.values()) {
-		if (c.state === "ghost" || c.parentId) continue;
-		x = Math.min(x, c.x);
-		y = Math.max(y, c.y + c.h + GAP);
-	}
-	return {
-		x: Number.isFinite(x) ? x : 0,
-		y
-	};
-}
-function linkHermes(boot, channel) {
-	const { room, transport, me, agent } = boot;
-	let after = -1;
-	let busy = false;
-	let hidden = false;
-	const offHost = onHost((m) => {
-		if (m.ripple === "visible") {
-			hidden = !m.on;
-			if (m.on) poll();
-		}
-	});
-	const place = async (r) => {
-		const id = `te-hermes-${r.seq}`;
-		if (room.card(id) || !agent) return;
-		const turn = r.turn ? room.card(`te-turn-${r.turn}`) : void 0;
-		const at = turn ? {
-			x: turn.x + turn.w + GAP,
-			y: turn.y
-		} : nextRow(room.cards());
-		await agentWrite(room, transport, agent, (rm) => rm.create(agent, {
-			id,
-			type: "text",
-			...at,
-			w: W,
-			h: heightOf(r.text),
-			state: "ghost",
-			data: { text: r.text }
-		}));
-		room.accept(me, id);
-	};
-	const poll = async () => {
-		if (busy || hidden) return;
-		busy = true;
-		try {
-			const res = await fetch(`/api/agent?after=${after}`);
-			if (!res.ok) return;
-			const { items } = await res.json();
-			for (const r of items) {
-				await place(r).catch((e) => console.warn("ripple: reply not placed", e));
-				after = Math.max(after, r.seq);
-			}
-		} catch {} finally {
-			busy = false;
-		}
-	};
-	poll();
-	const timer = window.setInterval(() => void poll(), 1e3);
-	const onKey = (e) => {
-		if (e.key === "Escape") ask({ ripple: "close" });
-	};
-	window.addEventListener("keydown", onKey);
-	return {
-		async talk(text) {
-			const turn = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-			room.create(me, {
-				id: `te-turn-${turn}`,
-				type: "text",
-				...nextRow(room.cards()),
-				w: W,
-				h: heightOf(text),
-				data: { text }
-			});
-			const r = await fetch("/api/turn", {
-				method: "POST",
-				headers: write,
-				body: JSON.stringify({
-					id: turn,
-					text,
-					channel
-				})
-			});
-			if (!r.ok) throw new Error(`could not reach Hermes: HTTP ${r.status}`);
-		},
-		stop() {
-			window.clearInterval(timer);
-			window.removeEventListener("keydown", onKey);
-			offHost();
-		}
-	};
-}
 // ../web/auth.ts
 /**
 * Review token on the client (tailnet mode; see server/serve.ts --host).
@@ -37620,6 +37646,10 @@ function initToken() {
 	}
 	return token;
 }
+/** The room token, for the invite sheet's share link and curl lines. Never log it. */
+function currentToken() {
+	return token;
+}
 /** Same-origin path + token, for URLs that cannot carry a header (img src). */
 function withT(u) {
 	if (!token || !u.startsWith("/")) return u;
@@ -37648,7 +37678,8 @@ function stored(key, make) {
 * - Room: `GET /api/room` (a data route, so it needs the token) gives the session's invite
 *   secret and relays. With no room yet, this page creates one (this tab hosts) and registers
 *   it with `POST /api/room`. The first registration wins, and a page that loses the race joins
-*   the winner. The secret never goes in the URL.
+*   the winner. The secret never goes in the URL. With a host lease (`BootOptions.authority`, the
+*   Hermes plugin) the page registers a fresh secret first and joins whichever one won.
 * - Events: the same `ripple.review/v1` envelopes as the review page, from the same device id
 *   (`ripple.device.<channel>`, so `dash-…` under `?channel=dash`), with the manifest's
 *   session id and the next generation for that device, POSTed in batches to `/api/events`.
@@ -37672,6 +37703,65 @@ var writeHeaders = {
 	"content-type": "application/json",
 	"x-ripple": "1"
 };
+/**
+* A host lease and snapshot store on a Ripple server (server/serve.ts or the Hermes plugin's
+* plugin/canvas_server.py): `POST /api/host/claim|beat` and `GET|PUT /api/snapshot`. `baseUrl`
+* is "" for same-origin pages; `token` is sent as a bearer header (never in a URL) when given.
+* Same-origin pages that ran `initToken()` already carry the token on every fetch.
+*/
+function serverAuthority(baseUrl = "", token = "") {
+	const base = baseUrl.replace(/\/+$/, "");
+	const auth = token ? { authorization: `Bearer ${token}` } : {};
+	const lease = async (path, body) => {
+		const r = await fetch(`${base}${path}`, {
+			method: "POST",
+			headers: {
+				...writeHeaders,
+				...auth
+			},
+			body: JSON.stringify(body)
+		});
+		if (r.status === 409) {
+			const b = await r.json().catch(() => null);
+			return {
+				granted: false,
+				hostPeerId: b?.hostPeerId ?? null,
+				epoch: b?.epoch ?? -1,
+				leaseUntil: b?.leaseUntil ?? 0
+			};
+		}
+		if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+		return await r.json();
+	};
+	return {
+		claim: (peerId) => lease("/api/host/claim", { peerId }),
+		beat: (peerId, epoch) => lease("/api/host/beat", {
+			peerId,
+			epoch
+		}),
+		async getSnapshot() {
+			const r = await fetch(`${base}/api/snapshot`, { headers: auth });
+			if (r.status === 204) return null;
+			if (!r.ok) throw new Error(`/api/snapshot: HTTP ${r.status}`);
+			return new Uint8Array(await r.arrayBuffer());
+		},
+		async putSnapshot(peerId, epoch, snapshot, keepalive) {
+			const r = await fetch(`${base}/api/snapshot?peerId=${encodeURIComponent(peerId)}&epoch=${epoch}`, {
+				method: "PUT",
+				headers: {
+					"x-ripple": "1",
+					"content-type": "application/octet-stream",
+					...auth
+				},
+				body: new Blob([snapshot]),
+				keepalive: !!keepalive && snapshot.byteLength < 6e4
+			});
+			if (r.status === 409) return false;
+			if (!r.ok) throw new Error(`/api/snapshot: HTTP ${r.status}`);
+			return true;
+		}
+	};
+}
 async function openServed(o) {
 	initToken();
 	if (!globalThis.isSecureContext || !globalThis.crypto?.subtle) throw new Error("the canvas needs https here (plain http on the tailnet is not a secure context): start bin/ripple-review with --tls-cert/--tls-key, e.g. from `tailscale cert`");
@@ -37688,23 +37778,28 @@ async function openServed(o) {
 		...o,
 		relayUrls: o.relayUrls ?? (room.relay.length ? room.relay : void 0)
 	};
-	let boot = await openRoom({
-		...opts,
-		roomLink: room.secret ? `#${room.secret}` : void 0
-	});
-	if (!room.secret && boot.session) {
+	const register = async (secret) => {
 		const r = await fetch("/api/room", {
 			method: "POST",
 			headers: writeHeaders,
-			body: JSON.stringify({ secret: boot.session.secret })
+			body: JSON.stringify({ secret })
 		});
 		const won = await r.json().catch(() => null);
 		if (!r.ok || !won?.secret) throw new Error(`could not register the room: HTTP ${r.status}`);
-		if (won.secret !== boot.session.secret) {
+		return won.secret;
+	};
+	const secret = room.secret ?? (o.authority ? await register(newSecret()) : null);
+	let boot = await openRoom({
+		...opts,
+		roomLink: secret ? `#${secret}` : void 0
+	});
+	if (!secret && boot.session) {
+		const won = await register(boot.session.secret);
+		if (won !== boot.session.secret) {
 			boot.session.close();
 			boot = await openRoom({
 				...opts,
-				roomLink: `#${won.secret}`
+				roomLink: `#${won}`
 			});
 		}
 	}
@@ -37740,6 +37835,122 @@ async function openServed(o) {
 		device,
 		sequencer,
 		post
+	};
+}
+// src/ripple/hermes.ts
+function hostedByHermes(doc = document) {
+	return doc.querySelector("meta[name=\"ripple-host\"]")?.getAttribute("content") === "hermes";
+}
+var write = {
+	"content-type": "application/json",
+	"x-ripple": "1"
+};
+var W = 320;
+var GAP = 24;
+/** Text cards grow with their text (no auto-height in the canvas yet). */
+var heightOf = (text) => Math.min(480, 56 + 20 * Math.ceil(text.length / 38));
+/** Below everything on the board, at its left edge: talk reads top to bottom. */
+function nextRow(cards) {
+	let x = 1e400, y = 0;
+	for (const c of cards.values()) {
+		if (c.state === "ghost" || c.parentId) continue;
+		x = Math.min(x, c.x);
+		y = Math.max(y, c.y + c.h + GAP);
+	}
+	return {
+		x: Number.isFinite(x) ? x : 0,
+		y
+	};
+}
+/** The plugin's host lease and snapshot store (plugin/canvas_server.py). Bearer token: web/auth.ts. */
+function hermesAuthority() {
+	return serverAuthority("");
+}
+function linkHermes(boot, channel) {
+	const { room, transport, me, agent } = boot;
+	let busy = false;
+	const placed = () => room.meta().agentSeq ?? -1;
+	let hidden = false;
+	const offHost = onHost((m) => {
+		if (m.ripple === "visible") {
+			hidden = !m.on;
+			if (m.on) poll();
+		}
+	});
+	const place = async (r) => {
+		const id = `te-hermes-${r.seq}`;
+		if (!room.card(id)) {
+			const turn = r.turn ? room.card(`te-turn-${r.turn}`) : void 0;
+			const at = turn ? {
+				x: turn.x + turn.w + GAP,
+				y: turn.y
+			} : nextRow(room.cards());
+			await agentWrite(room, transport, agent, (rm) => rm.create(agent, {
+				id,
+				type: "text",
+				...at,
+				w: W,
+				h: heightOf(r.text),
+				state: "ghost",
+				data: { text: r.text }
+			}));
+			room.accept(me, id);
+		}
+		if (r.seq > placed()) room.setMeta(me, "agentSeq", r.seq);
+	};
+	const poll = async () => {
+		if (busy || hidden || !agent || transport.readOnly) return;
+		busy = true;
+		try {
+			const res = await fetch(`/api/agent?after=${placed()}`);
+			if (!res.ok) return;
+			const { items } = await res.json();
+			for (const r of items) {
+				if (r.seq <= placed()) continue;
+				try {
+					await place(r);
+				} catch (e) {
+					console.warn("ripple: reply not placed, retrying", e);
+					break;
+				}
+			}
+		} catch {} finally {
+			busy = false;
+		}
+	};
+	poll();
+	const timer = window.setInterval(() => void poll(), 1e3);
+	const onKey = (e) => {
+		if (e.key === "Escape") ask({ ripple: "close" });
+	};
+	window.addEventListener("keydown", onKey);
+	return {
+		async talk(text) {
+			const turn = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+			room.create(me, {
+				id: `te-turn-${turn}`,
+				type: "text",
+				...nextRow(room.cards()),
+				w: W,
+				h: heightOf(text),
+				data: { text }
+			});
+			const r = await fetch("/api/turn", {
+				method: "POST",
+				headers: write,
+				body: JSON.stringify({
+					id: turn,
+					text,
+					channel
+				})
+			});
+			if (!r.ok) throw new Error(`could not reach Hermes: HTTP ${r.status}`);
+		},
+		stop() {
+			window.clearInterval(timer);
+			window.removeEventListener("keydown", onKey);
+			offHost();
+		}
 	};
 }
 // src/ripple/TalkBar.tsx
@@ -37962,10 +38173,13 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-BvtPbeKn.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-BhL0ZSAZ.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
-	agent: hostedByHermes() ? "hermes" : void 0
+	...hostedByHermes() ? {
+		agent: "hermes",
+		authority: hermesAuthority()
+	} : {}
 }).then(async (s) => {
 	await withApps(s.boot, false);
 	const link = hostedByHermes() ? linkHermes(s.boot, channelOf(location.search)) : null;
@@ -37999,4 +38213,4 @@ var withApps = async (boot, plugin = true) => {
 	rootEl.setAttribute("role", "alert");
 	rootEl.textContent = `Ripple could not open the room: ${String(e?.message ?? e)}`;
 });
-export { rippleSequencer as a, strokePath as c, gateEvent as i, AppCardNode as l, initToken as n, Sequencer as o, withT as r, parseEnvelope as s, __vitePreload as t };
+export { stored as a, rippleSequencer as c, strokePath as d, AppCardNode as f, initToken as i, Sequencer as l, servedByReview as n, withT as o, CARD_CSP as p, currentToken as r, gateEvent as s, __vitePreload as t, parseEnvelope as u };

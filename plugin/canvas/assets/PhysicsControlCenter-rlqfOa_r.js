@@ -1,6 +1,6 @@
 import { d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { a as rippleSequencer, i as gateEvent, r as withT } from "./index-rvwsmj9w.js";
-import { t as connectStageVoice } from "./boot-BvtPbeKn.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-BMeRcZsz.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-BhL0ZSAZ.js";
 // node_modules/atlas-engine/src/core/layout.js
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var TAU$2 = Math.PI * 2;
@@ -4014,6 +4014,8 @@ function PhysicsControlCenter({ test = false }) {
 		sel,
 		snap
 	};
+	const { room, state: rs } = useRoom("physics");
+	const [invite, setInvite] = (0, import_react.useState)(false);
 	(0, import_react.useEffect)(() => {
 		let live = true;
 		fetch(withT("/api/desk/physics-snapshot")).then(async (r) => {
@@ -4025,7 +4027,7 @@ function PhysicsControlCenter({ test = false }) {
 		return () => {
 			live = false;
 		};
-	}, []);
+	}, [rs.snapshotSeq]);
 	const all = snap?.atlas.items ?? [];
 	const shown = (0, import_react.useMemo)(() => visibleItems(all, view), [all, view]);
 	const links = (0, import_react.useMemo)(() => visibleLinks(snap?.atlas.links ?? [], shown), [snap, shown]);
@@ -4135,13 +4137,37 @@ function PhysicsControlCenter({ test = false }) {
 			behavior: "smooth"
 		});
 	}, [chartFocus, tab]);
+	(0, import_react.useEffect)(() => {
+		room.where({
+			layer: view.layer,
+			focusedNodeId: sel
+		});
+	}, [
+		room,
+		view.layer,
+		sel
+	]);
+	const follow = (0, import_react.useCallback)((w) => {
+		const layer = LAYERS.some(([k]) => k === w.layer) ? w.layer : null;
+		if (layer && layer !== state.current.view.layer) setView({
+			...DEFAULT_VIEW,
+			layer
+		});
+		setTab("atlas");
+		setSel(w.focusedNodeId ?? null);
+	}, []);
+	const [following, setFollowing] = useFollow(rs, follow);
 	const seq = (0, import_react.useMemo)(() => rippleSequencer("physics", `desk-${Math.random().toString(36).slice(2, 6)}`), []);
 	const pick = async (d, kind) => {
 		const r = await fetch(withT("/api/events"), {
 			method: "POST",
-			headers: { "content-type": "application/json" },
+			headers: {
+				"content-type": "application/json",
+				"x-ripple": "1"
+			},
 			body: JSON.stringify(gateEvent(seq, d.id, kind))
 		}).then((x) => x.json()).catch(() => null);
+		if (r && r.inserted) room.pick(d.id, kind);
 		tone(r && r.inserted ? `Recorded ${kind.replace(/_/g, " ")} for ${d.id.replace("dec:", "")}. Nothing ran; it waits for the owner.` : r?.errors?.length ? `Not recorded: ${r.errors[0]}` : "Could not record that pick.");
 	};
 	if (err) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -4195,6 +4221,13 @@ function PhysicsControlCenter({ test = false }) {
 							children: l
 						}, k))
 					}),
+					rs.enabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PresenceBar, {
+						room,
+						state: rs,
+						following,
+						onFollow: setFollowing,
+						onInvite: () => setInvite(true)
+					}),
 					said && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: "pcc-said",
 						role: "status",
@@ -4207,6 +4240,10 @@ function PhysicsControlCenter({ test = false }) {
 				className: "pcc-gauges",
 				"aria-label": "How close are we",
 				children: gs.map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Gauge, { ...g }, g.id))
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoomStrip, {
+				room,
+				state: rs
 			}),
 			tab === "atlas" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				className: "pcc-atlas",
@@ -4338,34 +4375,58 @@ function PhysicsControlCenter({ test = false }) {
 			tab === "control" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
 				className: "pcc-deck",
 				"aria-label": "Decision deck",
-				children: snap.decisions.map((d) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
-					className: `pcc-dec${/block/i.test(d.status) ? " bad" : ""}`,
-					"data-testid": "decision",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "pcc-badge",
-							children: d.status
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [
-							d.id.replace("dec:", ""),
-							" · ",
-							d.owner ?? "Kevin"
-						] })] }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: d.title }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: d.why }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "pcc-acts",
-							children: d.actions.map((a) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								onClick: () => void pick(d, a.kind),
-								children: a.kind.replace(/_/g, " ")
-							}, a.kind))
-						})
-					]
-				}, d.id))
+				children: snap.decisions.map((d) => {
+					const live = rs.decisions[d.id];
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
+						className: `pcc-dec${/block/i.test(d.status) ? " bad" : ""}`,
+						"data-testid": "decision",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "pcc-badge",
+								children: d.status
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [
+								d.id.replace("dec:", ""),
+								" · ",
+								d.owner ?? "Kevin"
+							] })] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", { children: d.title }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: d.why }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "pcc-acts",
+								children: d.actions.map((a) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									"aria-pressed": live?.pick === a.kind,
+									className: live?.pick === a.kind ? "on" : "",
+									onClick: () => void pick(d, a.kind),
+									children: a.kind.replace(/_/g, " ")
+								}, a.kind))
+							}),
+							live && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", {
+								className: "pcc-pick",
+								"data-testid": "decision-pick",
+								children: [
+									"Picked ",
+									live.pick.replace(/_/g, " "),
+									" · ",
+									live.by
+								]
+							})
+						]
+					}, d.id);
+				})
 			}),
 			toast && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "pcc-toast",
 				role: "status",
 				children: toast
+			}),
+			rs.enabled && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RemoteCursors, {
+				room,
+				state: rs
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(InviteSheet, {
+				room,
+				open: invite,
+				onClose: () => setInvite(false)
 			}),
 			test && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", {
 				"data-testid": "pcc-ready",

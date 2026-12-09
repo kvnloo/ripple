@@ -17,6 +17,8 @@ import { takuOrbitalsBus, type OrbFamily } from "./takuOrbitals";
 import { takuInkBus, TakuProvider } from "./takuViews";
 import { TakuWidget } from "./takuWidget";
 import { Button, IconButton, Kbd, Menu, Segmented, Sheet, StatusPill } from "./ui/kit";
+import { useRoom } from "./multiplayer";
+import { InviteSheet, PresenceBar, RemoteCursors, RoomStrip, useFollow } from "./RoomUI";
 import "./desk.css";
 
 /** A camera move longer than this many ms is a tween; panning and wheel zoom set the camera directly. */
@@ -448,6 +450,15 @@ export function Desk({ initial, store, test, film = false }: { initial: Board; s
   const themeName = THEMES.find((t) => t.id === theme)!.name;
 
   const focusWin = ws.focus ? board.windows[ws.focus] : Object.values(board.windows).find((w) => ws.order.includes(w.id));
+  // multiplayer room: presence, follow, ghost cards and transcripts (never on the private hq board)
+  const { room, state: rs } = useRoom(board.id, { hq: hasHq || board.id === "hq" });
+  const [invite, setInvite] = useState(false);
+  useEffect(() => { room.where({ focusedNodeId: ws.focus ?? null }); }, [room, ws.focus]);
+  const followWin = useCallback((w: { focusedNodeId?: string | null }) => {
+    const id = w.focusedNodeId;
+    if (id && boardRef.current.windows[id] && activeWorkspace(boardRef.current).focus !== id) dispatch({ t: "focus", to: { id } });
+  }, [dispatch]);
+  const [following, setFollowing] = useFollow(rs, followWin);
   const phoneHqView = phone && hasHq && typeof focusWin?.props?.hqView === "string" ? (focusWin.props.hqView as string) : null;
   const phoneTakuView = phone && hasTaku && typeof focusWin?.props?.takuView === "string" ? (focusWin.props.takuView as string) : null;
   const wsWindows = ws.order.map((id) => board.windows[id]).filter((w): w is Win => Boolean(w));
@@ -594,7 +605,15 @@ export function Desk({ initial, store, test, film = false }: { initial: Board; s
           </nav>
         )}
         {demoIds.length > 0 && <DemoDock bus={bus} ids={demoIds} />}
+        {rs.enabled && !phoneTakuView && (
+          <section className="dk-room" data-chrome data-scroll aria-label="Room">
+            <PresenceBar room={room} state={rs} following={following} onFollow={setFollowing} onInvite={() => setInvite(true)} />
+            <RoomStrip room={room} state={rs} />
+          </section>
+        )}
       </div>
+      {rs.enabled && <RemoteCursors room={room} state={rs} />}
+      <div data-chrome><InviteSheet room={room} open={invite} onClose={() => setInvite(false)} /></div>
 
       <Sheet open={help} onClose={() => setHelp(false)} title="Move around the desk">
         <HelpBody phone={phone} />

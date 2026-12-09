@@ -8,6 +8,8 @@ import {
   DEFAULT_VIEW, atlasInput, climbNode, drawerFacts, gauges, intentOf, isBottleneck, isSnapshot, lanesOf, laneNames, neighbourhood,
   nextView, stagesOf, visibleItems, visibleLinks, type Decision, type Intent, type Item, type Layer, type Snapshot, type Tab, type View,
 } from "./model";
+import { useRoom } from "../multiplayer";
+import { InviteSheet, PresenceBar, RemoteCursors, RoomStrip, useFollow } from "../RoomUI";
 import "./physics.css";
 
 const LAYERS: [Layer, string][] = [["crm", "CRM"], ["project", "Project Architecture"], ["all", "All"]];
@@ -33,12 +35,14 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
   const [said, setSaid] = useState("");
   const atlas = useRef<AtlasApi | null>(null);
   const state = useRef({ view, tab, sel, snap }); state.current = { view, tab, sel, snap };
+  const { room, state: rs } = useRoom("physics");
+  const [invite, setInvite] = useState(false);
 
   useEffect(() => {
     let live = true;
     fetch(withT("/api/desk/physics-snapshot")).then(async (r) => { const j = await r.json(); if (!live) return; if (r.ok && isSnapshot(j)) setSnap(j); else setErr(j?.error ?? `HTTP ${r.status}`); }).catch((e) => live && setErr(String(e)));
     return () => { live = false; };
-  }, []);
+  }, [rs.snapshotSeq]); // snapshot_updated from the room reloads the published snapshot in place
 
   const all = snap?.atlas.items ?? [];
   const shown = useMemo(() => visibleItems(all, view), [all, view]);
@@ -89,9 +93,19 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
   }, [runVoice, shown.length]);
   useEffect(() => { if (chartFocus && tab === "charts") document.getElementById(`pcc-${chartFocus}`)?.scrollIntoView({ block: "start", behavior: "smooth" }); }, [chartFocus, tab]);
 
+  // share where this human is looking so others can Follow; following mirrors the leader's layer and node
+  useEffect(() => { room.where({ layer: view.layer, focusedNodeId: sel }); }, [room, view.layer, sel]);
+  const follow = useCallback((w: { layer?: string; focusedNodeId?: string | null }) => {
+    const layer = LAYERS.some(([k]) => k === w.layer) ? (w.layer as Layer) : null;
+    if (layer && layer !== state.current.view.layer) setView({ ...DEFAULT_VIEW, layer });
+    setTab("atlas"); setSel(w.focusedNodeId ?? null);
+  }, []);
+  const [following, setFollowing] = useFollow(rs, follow);
+
   const seq = useMemo(() => rippleSequencer("physics", `desk-${Math.random().toString(36).slice(2, 6)}`), []);
   const pick = async (d: Decision, kind: string) => {
-    const r = await fetch(withT("/api/events"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(gateEvent(seq, d.id, kind)) }).then((x) => x.json()).catch(() => null);
+    const r = await fetch(withT("/api/events"), { method: "POST", headers: { "content-type": "application/json", "x-ripple": "1" }, body: JSON.stringify(gateEvent(seq, d.id, kind)) }).then((x) => x.json()).catch(() => null);
+    if (r && r.inserted) void room.pick(d.id, kind); // everyone in the room sees the pick live
     tone(r && r.inserted ? `Recorded ${kind.replace(/_/g, " ")} for ${d.id.replace("dec:", "")}. Nothing ran; it waits for the owner.` : r?.errors?.length ? `Not recorded: ${r.errors[0]}` : "Could not record that pick.");
   };
 
@@ -105,10 +119,12 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
       <header className="pcc-top">
         <div className="pcc-brand"><b>Physics Control Center</b><small>{all.length} nodes · {snap.decisions.length} open decisions · {blocked.length} blocked</small></div>
         <nav className="pcc-tabs" role="tablist" aria-label="Views">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</nav>
+        {rs.enabled && <PresenceBar room={room} state={rs} following={following} onFollow={setFollowing} onInvite={() => setInvite(true)} />}
         {said && <span className="pcc-said" role="status" aria-live="polite">{said}</span>}
       </header>
 
       <section className="pcc-gauges" aria-label="How close are we">{gs.map((g) => <Gauge key={g.id} {...g} />)}</section>
+      <RoomStrip room={room} state={rs} />
 
       {tab === "atlas" && (
         <section className="pcc-atlas">
@@ -140,16 +156,19 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
 
       {tab === "control" && (
         <section className="pcc-deck" aria-label="Decision deck">
-          {snap.decisions.map((d) => (
+          {snap.decisions.map((d) => { const live = rs.decisions[d.id]; return (
             <article key={d.id} className={`pcc-dec${/block/i.test(d.status) ? " bad" : ""}`} data-testid="decision">
               <header><span className="pcc-badge">{d.status}</span><small>{d.id.replace("dec:", "")} · {d.owner ?? "Kevin"}</small></header>
               <h3>{d.title}</h3><p>{d.why}</p>
-              <div className="pcc-acts">{d.actions.map((a) => <button key={a.kind} onClick={() => void pick(d, a.kind)}>{a.kind.replace(/_/g, " ")}</button>)}</div>
+              <div className="pcc-acts">{d.actions.map((a) => <button key={a.kind} aria-pressed={live?.pick === a.kind} className={live?.pick === a.kind ? "on" : ""} onClick={() => void pick(d, a.kind)}>{a.kind.replace(/_/g, " ")}</button>)}</div>
+              {live && <small className="pcc-pick" data-testid="decision-pick">Picked {live.pick.replace(/_/g, " ")} · {live.by}</small>}
             </article>
-          ))}
+          ); })}
         </section>
       )}
       {toast && <div className="pcc-toast" role="status">{toast}</div>}
+      {rs.enabled && <RemoteCursors room={room} state={rs} />}
+      <InviteSheet room={room} open={invite} onClose={() => setInvite(false)} />
       {test && <i data-testid="pcc-ready" hidden />}
     </div>
   );

@@ -29,7 +29,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { physicsFromBoard } from '../src/review/physics';
@@ -41,6 +41,7 @@ import {
 } from './session-store';
 import { collectHqSnapshot, executeHqAction, readTranscript, type HqConfig } from './hq';
 import { confirmation, enrich, parseCommand, parseState, VoiceHub } from './voice';
+import { requestToken, ROOM_PATH, RoomHub } from './room';
 
 const args = process.argv.slice(2);
 const arg = (k: string, d?: string) => {
@@ -63,6 +64,8 @@ const TAILNET = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test
 /** Public (cloud) mode: an explicit opt-in to bind every interface behind a TLS proxy. Fails closed. */
 const PUBLIC_BIND = args.includes('--public-bind') || process.env.RIPPLE_PUBLIC_BIND === '1';
 const WILDCARD = HOST === '0.0.0.0' || HOST === '::';
+/** `hq` is the private operator board: in public mode it is not listed, served, mirrored or given a Room. */
+const privateBoard = (id: string) => PUBLIC_BIND && WILDCARD && id === 'hq';
 if (WILDCARD) {
   if (!PUBLIC_BIND) {
     console.error(`refusing to bind ${HOST}: all interfaces needs --public-bind (or RIPPLE_PUBLIC_BIND=1)`);
@@ -324,6 +327,24 @@ async function handle(req: Request): Promise<Response> {
     if (TOKEN && !viaCookie && res.ok) res.headers.append('set-cookie', `ripple_tiles=${tilesCookie}; Path=${pre}; HttpOnly; SameSite=Strict${SCHEME === 'https' || PUBLIC_ORIGIN ? '; Secure' : ''}`);
     return res;
   }
+  // Multiplayer Room: humans hold the room token (the review token: Bearer, `?t=` or `?token=`), bots a scoped
+  // `rpb_` token minted per board that opens that board's /ingest and /state and nothing else (not /api/boards, hq or admin).
+  const roomM = ROOM_PATH.exec(path);
+  if (roomM) {
+    const board = decodeURIComponent(roomM[1]!), op = roomM[2]!;
+    if (!BOARD_ID.test(board)) return json({ error: 'bad board id' }, 400);
+    // hq is the private operator board: it does not exist in public mode, whatever token is presented.
+    if (privateBoard(board)) return json({ error: 'desk-local: not served in public mode' }, 404);
+    const tok = requestToken(req, url);
+    const bot = tok.startsWith('rpb_') ? rooms.botFor(board, tok) : null;
+    if (bot) {
+      if (op !== 'ingest' && op !== 'state') return json({ error: 'token' }, 401);
+      return rooms.handle(req, board, op, { kind: 'bot', bot });
+    }
+    if (TOKEN && !same(tok, TOKEN)) return json({ error: 'token' }, 401);
+    if (op === 'events') server?.timeout(req, 0);
+    return rooms.handle(req, board, op, { kind: 'room' });
+  }
   // Everything below reads or writes the session: tailnet mode needs the review token.
   if (!authed(req, url)) return json({ error: 'token' }, 401);
   // Public mode hosts the Room and its mirror, not the Spatial Desk's machine-local actions (gh, hermes CLI).
@@ -331,7 +352,7 @@ async function handle(req: Request): Promise<Response> {
   if (path === '/manifest.json') return serveFile(SESSION, 'manifest.json');
   if (path.startsWith('/media/')) return serveFile(join(SESSION, 'media'), decodeURIComponent(path.slice(7)));
   if (path === '/api/boards' && req.method === 'GET') {
-    const list = readdirSync(BOARDS).filter((f) => f.endsWith('.json') && BOARD_ID.test(f.slice(0, -5))).map((f) => {
+    const list = readdirSync(BOARDS).filter((f) => f.endsWith('.json') && BOARD_ID.test(f.slice(0, -5)) && !privateBoard(f.slice(0, -5))).map((f) => {
       try { return { id: f.slice(0, -5), name: String(JSON.parse(readFileSync(join(BOARDS, f), 'utf8')).name ?? f) }; } catch { return { id: f.slice(0, -5), name: f }; }
     });
     return json(list);
@@ -340,6 +361,7 @@ async function handle(req: Request): Promise<Response> {
   if (boardM) {
     const id = decodeURIComponent(boardM[1]!);
     if (!BOARD_ID.test(id)) return json({ error: 'board id' }, 400);
+    if (privateBoard(id)) return json({ error: 'desk-local: not served in public mode' }, 404);
     const file = join(BOARDS, `${id}.json`);
     const current = () => (existsSync(file) ? sha256(readFileSync(file)) : null);
     if (req.method === 'GET') {
@@ -355,6 +377,8 @@ async function handle(req: Request): Promise<Response> {
       const serverSha256 = current();
       if (precondition(req, serverSha256)) return json({ conflict: true, serverSha256 }, 409);
       atomicWrite(file, text);
+      // Peers in this board's Multiplayer Room reload the Decision Deck from the new snapshot.
+      rooms.broadcast(id, 'snapshot_updated', { sha256: sha256(text) });
       return json({ saved: id, bytes: Buffer.byteLength(text), sha256: sha256(text) });
     }
     if (req.method === 'DELETE') {
@@ -461,7 +485,7 @@ async function handle(req: Request): Promise<Response> {
     const l = readLease(DATA);
     return json({
       v: 1,
-      boards: boardEntries(BOARDS),
+      boards: boardEntries(BOARDS).filter((e) => !privateBoard(e.id)),
       cards: cardEntries(CARDS),
       snapshot: snapshotMeta(DATA),
       eventCount: events.count(),
@@ -561,6 +585,7 @@ async function handle(req: Request): Promise<Response> {
 }
 
 const voice = new VoiceHub();
+const rooms = new RoomHub(join(DATA, 'rooms'));
 /** A PR, readable on the desk (GitHub refuses to be iframed): `gh pr view` as markdown, or `gh pr diff`. Cached 60 s. */
 const prMemo = new Map<string, { at: number; text: string; status: number }>();
 async function prView(repo: string, n: number, view: 'diff' | 'summary'): Promise<{ text: string; status: number }> {
@@ -608,7 +633,7 @@ if (TOKEN) {
   // The spatial desk: one link per saved board (private: the token is the key).
   if (SECURE) {
     const boards = readdirSync(BOARDS).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
-    writeFileSync(join(SESSION, 'DESK-LINKS.txt'), [...new Set(['hq', 'dirt-to-ai', ...boards])].map((b) => `${b}  ${ORIGIN}/?mode=desk&board=${b}#t=${TOKEN}`).join('\n') + '\n', { mode: 0o600 });
+    writeFileSync(join(SESSION, 'DESK-LINKS.txt'), [...new Set(['hq', 'dirt-to-ai', ...boards])].filter((b) => !privateBoard(b)).map((b) => `${b}  ${ORIGIN}/?mode=desk&board=${b}#t=${TOKEN}`).join('\n') + '\n', { mode: 0o600 });
   }
   for (const [file, m] of [['DASH-DOCK.txt', 'dock'], ['DASH-CANVAS.txt', 'canvas']] as const) {
     const l = `${ORIGIN}/?mode=${m}#t=${TOKEN}`;

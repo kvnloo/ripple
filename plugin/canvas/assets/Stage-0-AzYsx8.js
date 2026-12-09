@@ -1,13 +1,5 @@
-<<<<<<<< HEAD:plugin/canvas/assets/Stage-BF5prVFb.js
-import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { c as prRef, s as connectStageVoice } from "./boot-CiiwrYOM.js";
-|||||||| 6bfdf10:plugin/canvas/assets/Stage-DmRfpnPs.js
-import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CxI9IX4R.js";
-import { c as prRef, s as connectStageVoice } from "./boot-C-6I_Pvt.js";
-========
-import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-C2_szUIM.js";
-import { c as prRef, s as connectStageVoice } from "./boot-DCYF4_8K.js";
->>>>>>>> origin/feat/pcc-v2-atlas-app:plugin/canvas/assets/Stage-pB0w72Yg.js
+import { c as require_react_dom, d as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-DhYvPF1n.js";
+import { c as prRef, s as connectStageVoice } from "./boot-DHWOuuhB.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();

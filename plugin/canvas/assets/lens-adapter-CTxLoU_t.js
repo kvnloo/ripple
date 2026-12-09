@@ -10,6 +10,125 @@ var RELATION_COLOR = (r) => {
 		"#86b3d1"
 	][[...r].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7) % 6];
 };
+// src/desk/physics/live.ts
+var isLeaf = (x) => !!x && typeof x === "object" && "v" in x && "prov" in x;
+/** Number of a leaf, or null when hollow. Anything that is not a finite number is hollow. */
+var val = (l) => isLeaf(l) && typeof l.v === "number" && Number.isFinite(l.v) ? l.v : null;
+var hollow = (l) => val(l) == null;
+var formOf = (l) => hollow(l) ? "hollow" : l.prov === "measured" ? "solid" : l.prov === "unknown" ? "hollow" : "hatched";
+/** Defensive read: a snapshot whose `live` is malformed is treated as having no live block. */
+function liveOf(s) {
+	const l = s?.live;
+	return l && typeof l === "object" && l.cost && l.ple && Array.isArray(l.ple.tasks) && Array.isArray(l.ple.arms) ? l : null;
+}
+/** `% of linear pace`: actual daily burn / the burn needed to use the credits by the freeze. Under 100% is under-use (amber), never "good". */
+function runwayOf(l) {
+	const r = l.cost.runway, d = val(r.daily_burn), t = val(r.target_daily);
+	const pct = d != null && t != null && t > 0 ? Math.round(d / t * 1e3) / 10 : null;
+	return {
+		pacePct: pct,
+		underUse: pct != null && pct < 100,
+		daysToFreeze: val(r.days_to_freeze),
+		form: pct == null ? "hollow" : formOf(r.target_daily)
+	};
+}
+/** One row per task. Null score => hollow row (current null), never 0. `dot`: solid >= target, hatched = measured below target, hollow = unknown. */
+function climbRows(l) {
+	const th = l.ple.threshold;
+	return l.ple.tasks.map((t) => {
+		const cur = val(t.current), at = cur != null && cur >= th;
+		return {
+			id: t.id,
+			status: t.status_code,
+			baseline: val(t.baseline),
+			current: cur,
+			atTarget: at,
+			gapTo1: cur == null ? null : Math.max(0, +(1 - cur).toFixed(4)),
+			dot: cur == null ? "hollow" : at ? "solid" : "hatched",
+			trap: typeof t.trap?.v === "string" ? t.trap.v : null
+		};
+	}).sort((a, b) => (b.current ?? -1) - (a.current ?? -1) || a.id.localeCompare(b.id));
+}
+/** End 2: only tasks whose scoreboard row carries a measured, zero-dollar deterministic arm. */
+var solverChips = (l) => l.ple.tasks.flatMap((t) => {
+	const s = t.solver, sec = val(s?.seconds), usd = val(s?.usd);
+	return s && sec != null && usd != null ? [{
+		id: t.id,
+		seconds: sec,
+		usd,
+		llmUsd: val(s.llm_usd)
+	}] : [];
+});
+var chipText = (c) => `${+c.seconds.toFixed(1)}s / $${c.usd.toFixed(2)}`;
+/** Ring radius encodes cliff (>200k) calls: sqrt-scaled so 114 calls does not swamp 0. 0 calls => 0 (no halo). */
+var ringOf = (calls, max, rMax = 16) => calls <= 0 || max <= 0 ? 0 : +(4 + (rMax - 4) * Math.sqrt(calls / max)).toFixed(2);
+/** 1-2-5 ticks across decades, so a $5-$10/task point is never cut off (the old chart stopped at $0.20). */
+function logTicks(lo, hi) {
+	if (!(lo > 0) || !(hi > lo)) return [];
+	const out = [];
+	for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) for (const k of [
+		1,
+		2,
+		5
+	]) {
+		const v = +(k * 10 ** e).toPrecision(6);
+		if (v >= lo / 1.0001 && v <= hi * 1.0001) out.push(v);
+	}
+	return out;
+}
+function paretoOf(l) {
+	const arms = l.ple.arms, hollowArms = [];
+	const plotted = arms.flatMap((a) => {
+		const x = val(a.usd_per_task), y = val(a.mean);
+		if (x == null || y == null || x <= 0) {
+			hollowArms.push({
+				id: a.id,
+				label: a.label,
+				n: a.n
+			});
+			return [];
+		}
+		return [{
+			a,
+			x,
+			y
+		}];
+	});
+	const maxCliff = Math.max(0, ...plotted.map((p) => val(p.a.cliff_calls) ?? 0));
+	const points = plotted.map(({ a, x, y }) => {
+		const cliff = val(a.cliff_calls) ?? 0;
+		const dominated = plotted.some((o) => o.a !== a && o.x <= x && o.y >= y && (o.x < x || o.y > y));
+		return {
+			id: a.id,
+			label: a.label,
+			n: a.n,
+			x,
+			y,
+			cliff,
+			ring: ringOf(cliff, maxCliff),
+			form: formOf(a.mean),
+			frontier: !dominated
+		};
+	});
+	const xs = points.map((p) => p.x), lo = xs.length ? Math.min(...xs) / 1.8 : .01, hi = xs.length ? Math.max(...xs) * 1.8 : 10;
+	return {
+		points,
+		hollowArms,
+		xDomain: [lo, hi],
+		xTicks: logTicks(lo, hi),
+		yDomain: [0, 1]
+	};
+}
+function leaderboardOf(l) {
+	const lb = l.ple.leaderboard, leader = val(lb.leader), ours = val(lb.ours);
+	return {
+		leader,
+		ours,
+		subs: val(lb.subs),
+		gapPct: leader != null && ours != null && leader > 0 ? +((leader - ours) / leader * 100).toFixed(1) : null,
+		oursHollow: ours == null
+	};
+}
 // src/desk/physics/model.ts
 var isSnapshot = (v) => {
 	const s = v;
@@ -212,37 +331,6 @@ function drawerFacts(item, all, links) {
 		...src
 	];
 }
-var LABEL = {
-	squares: "Squares in Squares",
-	vqcc: "VQCC invsqrt configs",
-	tao6: "Tao #6 autocorrelation",
-	cairn: "Cairn AutoKernel",
-	tao3: "Tao #3"
-};
-function gauges(t) {
-	return t.distance_to_target.map((d) => {
-		if (d.climb === "cairn" && typeof d.current === "object") {
-			const best = Math.max(...Object.values(d.current));
-			return {
-				id: d.climb,
-				label: LABEL.cairn,
-				pct: null,
-				text: `${best.toFixed(1)}×`,
-				sub: `best bit-exact speedup · ${Object.keys(d.current).length} kernels · no committed target`
-			};
-		}
-		const cur = d.current;
-		const beat = d.target != null && d.pct_to_target == null && cur > d.target;
-		return {
-			id: d.climb,
-			label: LABEL[d.climb] ?? d.climb,
-			pct: d.pct_to_target,
-			text: d.pct_to_target != null ? `${d.pct_to_target.toFixed(0)}%` : beat ? `+${((cur - d.target) / d.target * 100).toFixed(0)}%` : String(cur),
-			sub: `${cur}${d.target != null ? ` of ${d.target}` : ""} · ${d.unit ?? d.metric}`,
-			beat
-		};
-	});
-}
 var CLIMBS = [
 	[/\bvqcc\b|\bthc\b|\bconvergence\b/, "vqcc"],
 	[/\bsquares?\b/, "squares"],
@@ -320,6 +408,277 @@ function nextView(v, i) {
 		case "clear": return DEFAULT_VIEW;
 		default: return v;
 	}
+}
+var LENSES = [
+	["money", "Money"],
+	["climb", "Climb"],
+	["compete", "Compete"],
+	["atlas", "Atlas"],
+	["decisions", "Decisions"]
+];
+var lensOfTab = (t) => t === "charts" ? "climb" : t === "control" ? "decisions" : "atlas";
+var isLens = (v) => LENSES.some(([k]) => k === v);
+var asZoom = (v) => v === 0 || v === 1 || v === 2 ? v : null;
+/** Which chart ids belong to which lens (Z2 opens a chart from its row; existing chart-* testids are kept). */
+var LENS_CHARTS = {
+	money: ["burn"],
+	climb: [
+		"vqcc",
+		"squares",
+		"cairn"
+	],
+	compete: ["ple"]
+};
+var lensOfChart = (id) => id === "burn" ? "money" : id === "ple" ? "compete" : "climb";
+var words = (s, n) => {
+	const w = s.trim().split(/\s+/);
+	return w.length <= n ? s.trim() : `${w.slice(0, n - 1).join(" ")}…`;
+};
+/** Z0 action: the publisher's `live.now` when present, else the first blocked decision (then the first with an action). */
+function nowCard(s) {
+	const l = liveOf(s)?.now;
+	if (l?.sentence && l.verb) return {
+		sentence: words(l.sentence, 18),
+		verb: words(l.verb, 4),
+		owner: l.owner ?? "Kevin",
+		decisionId: l.decision_id ?? null,
+		kind: s.decisions.find((d) => d.id === l.decision_id)?.actions[0]?.kind ?? null,
+		prov: "projected"
+	};
+	const d = s.decisions.find((x) => /block/i.test(x.status) && x.actions.length) ?? s.decisions.find((x) => x.actions.length);
+	if (!d) return null;
+	const kind = d.actions[0].kind;
+	return {
+		sentence: words(d.title, 18),
+		verb: words(kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), 4),
+		owner: d.owner ?? "Kevin",
+		decisionId: d.id,
+		kind,
+		prov: "unknown"
+	};
+}
+/** Four vital strips. Every one renders from real fields; what the snapshot cannot say is a hollow mark and the word "unknown". */
+function vitals(s) {
+	const live = liveOf(s), roi = s.telemetry.live_roi ?? [], th = live?.ple.threshold ?? .9;
+	const hr = roi.at(-1)?.total_burn_hr;
+	const rw = live ? runwayOf(live) : null;
+	const runway = rw && rw.pacePct != null ? {
+		id: "runway",
+		label: "Runway",
+		lens: "money",
+		big: `${Math.round(rw.pacePct)}%`,
+		sub: `of linear pace${rw.daysToFreeze != null ? ` · ${Math.round(rw.daysToFreeze)}d to freeze` : ""}`,
+		tone: rw.underUse ? "warn" : "ok",
+		marks: [],
+		line: roi.map((r) => r.total_burn_hr)
+	} : {
+		id: "runway",
+		label: "Runway",
+		lens: "money",
+		big: hr != null ? `$${hr.toFixed(0)}/hr` : "unknown",
+		sub: hr != null ? "live burn · credit pace unknown" : "no live burn published",
+		tone: hr != null ? "ok" : "warn",
+		marks: [],
+		line: roi.map((r) => r.total_burn_hr)
+	};
+	const pts = s.telemetry.climbs.ple?.points ?? [];
+	const rows = live ? climbRows(live) : null;
+	const dots = rows ? rows.map((r) => r.current == null ? {
+		v: null,
+		mark: "hollow",
+		tone: "warn"
+	} : {
+		v: r.current,
+		mark: r.atTarget ? "solid" : "hatched",
+		tone: r.atTarget ? "ok" : "bad"
+	}) : pts.map((p) => ({
+		v: p.score,
+		mark: "solid",
+		tone: p.score >= th ? "ok" : "bad"
+	}));
+	const hit = dots.filter((d) => d.v != null && d.v >= th).length;
+	const quality = {
+		id: "quality",
+		label: "Quality",
+		lens: "climb",
+		big: dots.length ? `${hit}/${dots.length}` : "unknown",
+		sub: dots.length ? `${rows ? "tasks" : "model runs"} ≥ ${th.toFixed(2)}` : "no scored tasks published",
+		tone: dots.length && hit === dots.length ? "ok" : "bad",
+		marks: dots
+	};
+	const chips = live ? solverChips(live) : [];
+	const zero = live && rows ? {
+		id: "zero",
+		label: "Zero-LLM",
+		lens: "climb",
+		big: String(chips.length),
+		sub: chips.length ? `solvers · ${chipText(chips[0])}` : "no deterministic solver yet",
+		tone: chips.length ? "ok" : "warn",
+		marks: live.ple.tasks.map((t) => solverChips({
+			...live,
+			ple: {
+				...live.ple,
+				tasks: [t]
+			}
+		}).length ? {
+			v: 1,
+			mark: "solid",
+			tone: "ok"
+		} : {
+			v: null,
+			mark: "hollow",
+			tone: "warn"
+		})
+	} : {
+		id: "zero",
+		label: "Zero-LLM",
+		lens: "climb",
+		big: "unknown",
+		sub: "no solver data published",
+		tone: "warn",
+		marks: [
+			0,
+			1,
+			2,
+			3
+		].map(() => ({
+			v: null,
+			mark: "hollow",
+			tone: "warn"
+		}))
+	};
+	const lb = live?.ple.leaderboard, leader = val(lb?.leader), ours = val(lb?.ours), subs = val(lb?.subs);
+	return [
+		runway,
+		quality,
+		zero,
+		leader != null ? {
+			id: "compete",
+			label: "Compete",
+			lens: "compete",
+			big: ours != null ? ours.toFixed(3) : `${subs ?? 0} subs`,
+			sub: `ours vs #1 ${leader.toFixed(3)}`,
+			tone: "target",
+			marks: [{
+				v: ours,
+				mark: ours != null ? "solid" : "hollow",
+				tone: "ok"
+			}, {
+				v: leader,
+				mark: "solid",
+				tone: "target"
+			}]
+		} : {
+			id: "compete",
+			label: "Compete",
+			lens: "compete",
+			big: "unknown",
+			sub: "leaderboard not published",
+			tone: "warn",
+			marks: [{
+				v: null,
+				mark: "hollow",
+				tone: "warn"
+			}, {
+				v: null,
+				mark: "hollow",
+				tone: "target"
+			}]
+		}
+	];
+}
+/** Z2 rows: every figure carries its provenance tag, timestamp and origin. Tags live only here, never on Z0/Z1. */
+function evidenceFor(lens, s) {
+	const t = s.telemetry, live = liveOf(s), asOf = live?.as_of ?? t.live_roi?.at(-1)?.ts_utc;
+	const leafRow = (label, l, fmt) => typeof l?.v === "number" ? {
+		label,
+		value: fmt(l.v),
+		prov: l.prov,
+		as_of: asOf,
+		src: l.src
+	} : unk(label, l?.src ?? "not in snapshot");
+	const unk = (label, src) => ({
+		label,
+		value: "unknown",
+		prov: "unknown",
+		src
+	});
+	if (lens === "money") {
+		const r = t.live_roi?.at(-1), b = t.burn, run = live?.cost.runway;
+		return [
+			r ? {
+				label: "Live burn",
+				value: `$${r.total_burn_hr.toFixed(2)}/hr`,
+				prov: "measured",
+				as_of: r.ts_utc,
+				src: "hourly_roi_history.jsonl"
+			} : unk("Live burn", "hourly_roi_history.jsonl"),
+			r ? {
+				label: ">200k cliff surcharge",
+				value: `${r.over_200k_total} calls · $${r.cliff_extra_usd_total.toFixed(2)}`,
+				prov: "measured",
+				as_of: r.ts_utc,
+				src: "hourly_roi_history.jsonl"
+			} : unk(">200k cliff surcharge", "hourly_roi_history.jsonl"),
+			leafRow("Credit remaining", run?.credit_remaining, (n) => `$${n.toLocaleString()}`),
+			leafRow("Credit pace", run?.pace_pct, (n) => `${n}% of linear`),
+			{
+				label: "Stage-1 spent",
+				value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} cap`,
+				prov: "measured",
+				src: b.src?.[0] ?? "telemetry.burn"
+			},
+			{
+				label: "Stage-1 allocation",
+				value: `${b.allocations.length} planned lanes`,
+				prov: "estimated",
+				src: b.src?.[0] ?? "telemetry.burn"
+			}
+		];
+	}
+	if (lens === "climb") {
+		const rows = t.distance_to_target.map((d) => ({
+			label: d.climb,
+			value: typeof d.current === "number" ? `${d.current}${d.target != null ? ` of ${d.target}` : ""} ${d.unit ?? ""}`.trim() : `${Object.keys(d.current).length} kernels`,
+			prov: "measured",
+			src: d.src ?? "telemetry.distance_to_target"
+		}));
+		for (const x of live ? climbRows(live) : []) rows.push({
+			label: x.id,
+			value: x.current == null ? "unknown" : x.current.toFixed(2),
+			prov: x.current == null ? "unknown" : "measured",
+			as_of: asOf,
+			src: "live.ple.tasks"
+		});
+		return rows;
+	}
+	if (lens === "compete") {
+		const rows = (t.climbs.ple?.points ?? []).map((p) => ({
+			label: `${p.model}${p.conditional_audit ? " + audit" : ""}`,
+			value: `${p.score.toFixed(2)} @ $${p.usd_per_task}/task`,
+			prov: "measured",
+			src: t.climbs.ple.src ?? "telemetry.climbs.ple"
+		}));
+		rows.push(leafRow("Leaderboard #1", live?.ple.leaderboard.leader, (n) => n.toFixed(3)));
+		return rows;
+	}
+	if (lens === "decisions") return s.decisions.map((d) => ({
+		label: d.id.replace("dec:", ""),
+		value: d.status,
+		prov: "measured",
+		src: d.src ?? "decisions"
+	}));
+	return [{
+		label: "Atlas nodes",
+		value: String(s.atlas.items.length),
+		prov: "measured",
+		src: "atlas.items"
+	}, {
+		label: "Cross-links",
+		value: String(s.atlas.links.length),
+		prov: "measured",
+		src: "atlas.links"
+	}];
 }
 // src/desk/physics/lens-adapter.ts
 /**
@@ -688,4 +1047,4 @@ function buildLensAdapter(o) {
 		}
 	};
 }
-export { atlasInput as a, intentOf as c, lanesOf as d, nextView as f, visibleLinks as h, DEFAULT_VIEW as i, isSnapshot as l, visibleItems as m, buildLensItems as n, climbNode as o, stagesOf as p, sharedNeighbours as r, gauges as s, buildLensAdapter as t, laneNames as u };
+export { vitals as C, paretoOf as E, visibleLinks as S, liveOf as T, lensOfTab as _, LENSES as a, stagesOf as b, atlasInput as c, intentOf as d, isLens as f, lensOfChart as g, lanesOf as h, DEFAULT_VIEW as i, climbNode as l, laneNames as m, buildLensItems as n, LENS_CHARTS as o, isSnapshot as p, sharedNeighbours as r, asZoom as s, buildLensAdapter as t, evidenceFor as u, nextView as v, leaderboardOf as w, visibleItems as x, nowCard as y };

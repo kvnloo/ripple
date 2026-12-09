@@ -15,13 +15,16 @@ async function open(page: Page, errs: string[]) {
   await page.route("**/api/desk/voice-events*", (r) => r.fulfill({ body: ": ok\n\n", contentType: "text/event-stream" })); // no ripple server behind vite preview
   await page.goto("/?mode=desk&board=physics&test=1");
   await expect(page.getByTestId("pcc")).toBeVisible();
+  await page.waitForTimeout(400);
+}
+const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+const toAtlas = async (page: Page) => {
+  await page.getByRole("tab", { name: "Atlas" }).click();
   await expect(page.getByTestId("atlas-lens")).toBeVisible();
   await expect(page.frameLocator("[data-testid=atlas-lens]").locator("canvas").first()).toBeVisible({ timeout: 15000 });
   await page.waitForFunction(() => !!window.__physics?.atlas(), null, { timeout: 15000 });
   await page.waitForTimeout(1200);
-}
-const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-const toAtlas = async (page: Page) => { await page.getByRole("tab", { name: "Atlas" }).click(); await expect(page.getByTestId("atlas-canvas")).toBeVisible(); await page.waitForTimeout(900); };
+};
 const say = (page: Page, c: object) => page.evaluate((x) => window.__physics!.run(x as never), c);
 const shot = (page: Page, n: string) => page.screenshot({ path: join(OUT, `${n}-${page.viewportSize()!.width}.png`) });
 const inLens = (page: Page, id: string) => page.frameLocator("[data-testid=atlas-lens]").getByTestId(id);
@@ -112,8 +115,12 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
 test("a snapshot with a live block drives Now and the vitals; without one nothing is invented", async ({ page }) => {
   const errs: string[] = [];
   const j = JSON.parse(SNAP);
-  j.live = { now: { sentence: "Downsize the idle PLE VM before the cliff surcharge compounds", verb: "pick first action", decision_id: j.decisions[0].id, owner: "Harsha" },
-    ple: { threshold: 0.9, tasks: [{ id: "k1", current: 0.95 }, { id: "k2", current: null }], leaderboard: { leader: { v: 0.599, prov: "measured" }, ours: { v: null, prov: "unknown" } } } };
+  const Lf = (v: unknown, prov = "measured") => ({ v, prov: v == null ? "unknown" : prov, src: "e2e" });
+  const task = (id: string, cur: number | null) => ({ id, status_code: "running", baseline: Lf(null), current: Lf(cur), trap: Lf(null), solver: null });
+  j.live = { as_of: "2026-12-09T00:00:00Z",
+    now: { sentence: "Downsize the idle PLE VM before the cliff surcharge compounds", verb: "pick first action", decision_id: j.decisions[0].id, owner: "Harsha", rule: "r", usd_at_stake: Lf(100, "projected") },
+    cost: { burn_hr: Lf(10), stage1_cap: Lf(5000), vms: [], waste: [], kaggle: [], runway: { credit_budget: Lf(90000), credit_remaining: Lf(null), billing_balance: Lf(null), days_to_freeze: Lf(null), daily_burn: Lf(null), target_daily: Lf(null), pace_pct: Lf(null), cum_spend: Lf(null) } },
+    ple: { threshold: 0.9, solvers: Lf(0), arms: [], tasks: [task("k1", 0.95), task("k2", null)], leaderboard: { leader: Lf(0.599), ours: Lf(null), subs: Lf(0) } } };
   await page.route("**/api/desk/physics-snapshot", (r) => r.fulfill({ body: JSON.stringify(j), contentType: "application/json" }));
   await page.route("**/api/desk/voice-events*", (r) => r.fulfill({ body: ": ok\n\n", contentType: "text/event-stream" }));
   page.on("console", (m) => { if (m.type() === "error") errs.push(m.text()); }); page.on("pageerror", (e) => errs.push(String(e)));
@@ -127,6 +134,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const errs: string[] = [];
     await page.setViewportSize(vp);
     await open(page, errs);
+    await toAtlas(page);
     const fr = lensFrame(page);
     expect(await overflow(page)).toBe(0);
     expect(await fr.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);

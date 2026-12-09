@@ -1,16 +1,6 @@
-<<<<<<<< HEAD:plugin/canvas/assets/boot-CiiwrYOM.js
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-ai8CpgxR.js","assets/protocol-CxI9IX4R.js","assets/index-CY1qxdtK.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-B7FErnE6.js","assets/PhysicsControlCenter-ChNALjsu.css","assets/Stage-BF5prVFb.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
-import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-CY1qxdtK.js";
-|||||||| 6bfdf10:plugin/canvas/assets/boot-C-6I_Pvt.js
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CpEY1qQB.js","assets/protocol-CxI9IX4R.js","assets/index-top07h9c.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-CxRj0NVs.js","assets/PhysicsControlCenter-Cdz9QcMl.css","assets/Stage-DmRfpnPs.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
-import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CxI9IX4R.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-top07h9c.js";
-========
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-C4jLYagB.js","assets/protocol-C2_szUIM.js","assets/index-dOSTrdDK.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-C1B5XnMP.js","assets/lens-adapter-wmC5ddmd.js","assets/PhysicsControlCenter-Bzg5ARow.css","assets/Stage-pB0w72Yg.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
-import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-C2_szUIM.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-dOSTrdDK.js";
->>>>>>>> origin/feat/pcc-v2-atlas-app:plugin/canvas/assets/boot-DCYF4_8K.js
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-DxhuoK95.js","assets/protocol-DhYvPF1n.js","assets/index-Dvcb8Q92.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-CNWQfar_.js","assets/lens-adapter-CTxLoU_t.js","assets/PhysicsControlCenter-CaWZfFvM.css","assets/Stage-0-AzYsx8.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+import { d as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-DhYvPF1n.js";
+import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-Dvcb8Q92.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -486,7 +476,7 @@ function connectStageVoice(run, onConnection) {
 		onConnection?.(false);
 	};
 }
-// node_modules/@kvnloo/canvas-wm/src/types.ts
+// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/types.ts
 /** What a window shows. The renderer owns the mapping from kind to component. */
 var WINDOW_KINDS = [
 	"dzi",
@@ -762,7 +752,7 @@ function bounds(ws) {
 		h: b - y
 	};
 }
-// node_modules/@kvnloo/canvas-wm/src/board.ts
+// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/board.ts
 var FRAME_W = 1600;
 var FRAME_H = 1e3;
 /** Slot `i` in the grid workspaces are laid out in on the canvas. */
@@ -861,7 +851,7 @@ function onScreen(c, vp, r, margin = 0) {
 	const l = (r.x - c.x) * c.zoom, t = (r.y - c.y) * c.zoom;
 	return l < vp.w + margin && t < vp.h + margin && l + r.w * c.zoom > -margin && t + r.h * c.zoom > -margin;
 }
-// node_modules/@kvnloo/canvas-wm/src/commands.ts
+// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/commands.ts
 var DEFAULT_CTX = { viewport: {
 	w: 1440,
 	h: 900
@@ -1255,7 +1245,7 @@ function reduce(b, c, ctx = DEFAULT_CTX) {
 }
 /** Apply several commands in order. */
 var run = (b, cs, ctx) => cs.reduce((acc, c) => reduce(acc, c, ctx), b);
-// node_modules/@kvnloo/canvas-wm/src/keys.ts
+// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/keys.ts
 var NAMED = {
 	ArrowLeft: "left",
 	ArrowRight: "right",
@@ -1409,7 +1399,7 @@ var bind = (km, e) => {
 	const c = chord(e);
 	return c ? km[c] ?? null : null;
 };
-// node_modules/@kvnloo/canvas-wm/src/serialize.ts
+// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/@kvnloo/canvas-wm/src/serialize.ts
 /** Canonical JSON: keys sorted, so equal boards give equal bytes and "identical state" is a string compare. */
 function serialize(b) {
 	const sort = (v) => Array.isArray(v) ? v.map(sort) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
@@ -19749,13 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-<<<<<<<< HEAD:plugin/canvas/assets/boot-CiiwrYOM.js
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-ai8CpgxR.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
-|||||||| 6bfdf10:plugin/canvas/assets/boot-C-6I_Pvt.js
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CpEY1qQB.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3])));
-========
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-C4jLYagB.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4])));
->>>>>>>> origin/feat/pcc-v2-atlas-app:plugin/canvas/assets/boot-DCYF4_8K.js
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-DxhuoK95.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -22996,13 +22980,7 @@ async function mountDesk(root) {
 	const q = new URLSearchParams(location.search);
 	if (q.get("board") === "physics") {
 		const { PhysicsControlCenter } = await __vitePreload(async () => {
-<<<<<<<< HEAD:plugin/canvas/assets/boot-CiiwrYOM.js
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-B7FErnE6.js");
-|||||||| 6bfdf10:plugin/canvas/assets/boot-C-6I_Pvt.js
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-CxRj0NVs.js");
-========
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-C1B5XnMP.js");
->>>>>>>> origin/feat/pcc-v2-atlas-app:plugin/canvas/assets/boot-DCYF4_8K.js
+			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-CNWQfar_.js");
 			return { PhysicsControlCenter };
 		}, __vite__mapDeps([5,1,2,3,4,6,7]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhysicsControlCenter, { test: q.has("test") }));
@@ -23012,13 +22990,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-<<<<<<<< HEAD:plugin/canvas/assets/boot-CiiwrYOM.js
-			const { AttentionStage } = await import("./Stage-BF5prVFb.js");
-|||||||| 6bfdf10:plugin/canvas/assets/boot-C-6I_Pvt.js
-			const { AttentionStage } = await import("./Stage-DmRfpnPs.js");
-========
-			const { AttentionStage } = await import("./Stage-pB0w72Yg.js");
->>>>>>>> origin/feat/pcc-v2-atlas-app:plugin/canvas/assets/boot-DCYF4_8K.js
+			const { AttentionStage } = await import("./Stage-0-AzYsx8.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([8,1,9]));
 		const theme = pickTheme(board.id);

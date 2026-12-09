@@ -20,6 +20,8 @@ export interface Snapshot {
   schema: "physics-snapshot/1"; board: "physics";
   atlas: { layers: string[]; items: Item[]; links: Link[]; dimensions?: unknown[] };
   telemetry: Telemetry; decisions: Decision[];
+  /** Additive, optional (physics-snapshot/1 is unchanged). Absent => render exactly as before. See ./live.ts. */
+  live?: import("./live").Live;
 }
 export interface Telemetry {
   /** Additive, optional: hourly publisher rows (numeric aggregates only). */
@@ -213,16 +215,9 @@ export const asZoom = (v: unknown): Zoom | null => (v === 0 || v === 1 || v === 
 export const LENS_CHARTS: Record<"money" | "climb" | "compete", string[]> = { money: ["burn"], climb: ["vqcc", "squares", "cairn"], compete: ["ple"] };
 export const lensOfChart = (id: string): Lens => (id === "burn" ? "money" : id === "ple" ? "compete" : "climb");
 
-export type Prov = "measured" | "estimated" | "projected" | "unknown";
-/** Additive, optional `live` block of physics-snapshot/1 (see t_fde11721 §6). Snapshots without it must keep rendering. */
-export interface Leaf<T = number> { v: T | null; prov: Prov; src?: string }
-export interface Live {
-  as_of?: string;
-  now?: { sentence: string; verb: string; decision_id?: string; owner?: string; usd_at_stake?: number; rule?: string };
-  cost?: { vms?: { name: string; tier?: string; sc_per_usd?: Leaf; cache_pct?: Leaf; cliff_usd?: Leaf; verdict_code?: string }[]; runway?: { credit_remaining_usd?: Leaf; days_to_freeze?: Leaf; live_usd_hr?: Leaf; target_daily_pace_usd?: Leaf } };
-  ple?: { threshold?: number; tasks?: { id: string; baseline?: number | null; current?: number | null; status_code?: string; solver?: { s: number; usd: number } | null; trap?: string | null }[]; leaderboard?: { leader?: Leaf; ours?: Leaf; subs?: Leaf } };
-}
-export const liveOf = (s: Snapshot): Live | null => { const l = (s as Snapshot & { live?: unknown }).live; return l && typeof l === "object" ? (l as Live) : null; };
+import { chipText, climbRows, liveOf, runwayOf, solverChips, val, type Prov } from "./live";
+export type { Prov };
+export { liveOf };
 
 const words = (s: string, n: number) => { const w = s.trim().split(/\s+/); return w.length <= n ? s.trim() : `${w.slice(0, n - 1).join(" ")}…`; };
 
@@ -242,24 +237,26 @@ export type Tone = "ok" | "bad" | "warn" | "target";
 export interface Vital { id: "runway" | "quality" | "zero" | "compete"; label: string; lens: Lens; big: string; sub: string; tone: Tone; marks: { v: number | null; mark: Mark; tone: Tone }[]; line?: number[] }
 /** Four vital strips. Every one renders from real fields; what the snapshot cannot say is a hollow mark and the word "unknown". */
 export function vitals(s: Snapshot): Vital[] {
-  const live = liveOf(s), roi = s.telemetry.live_roi ?? [], th = live?.ple?.threshold ?? 0.9;
-  const hr = roi.at(-1)?.total_burn_hr, run = live?.cost?.runway;
-  const runway: Vital = run?.live_usd_hr?.v != null && run.target_daily_pace_usd?.v != null
-    ? (() => { const pace = (run.live_usd_hr.v * 24) / run.target_daily_pace_usd.v; return { id: "runway", label: "Runway", lens: "money", big: `${Math.round(pace * 100)}%`, sub: `of linear pace${run.days_to_freeze?.v != null ? ` · ${Math.round(run.days_to_freeze.v)}d to freeze` : ""}`, tone: pace < 0.9 ? "warn" : "ok", marks: [], line: roi.map((r) => r.total_burn_hr) } as Vital; })()
-    : { id: "runway", label: "Runway", lens: "money", big: hr != null ? `$${hr.toFixed(0)}/hr` : "unknown", sub: hr != null ? "live burn · credit balance unknown" : "no live burn published", tone: hr != null ? "ok" : "warn", marks: [], line: roi.map((r) => r.total_burn_hr) };
-  const pts = s.telemetry.climbs.ple?.points ?? [], tasks = live?.ple?.tasks;
-  const dots: Vital["marks"] = tasks
-    ? tasks.map((t) => (t.current == null ? { v: null, mark: "hollow" as Mark, tone: "warn" as Tone } : { v: t.current, mark: "solid" as Mark, tone: t.current >= th ? "ok" as Tone : "bad" as Tone }))
+  const live = liveOf(s), roi = s.telemetry.live_roi ?? [], th = live?.ple.threshold ?? 0.9;
+  const hr = roi.at(-1)?.total_burn_hr;
+  const rw = live ? runwayOf(live) : null;
+  const runway: Vital = rw && rw.pacePct != null
+    ? { id: "runway", label: "Runway", lens: "money", big: `${Math.round(rw.pacePct)}%`, sub: `of linear pace${rw.daysToFreeze != null ? ` · ${Math.round(rw.daysToFreeze)}d to freeze` : ""}`, tone: rw.underUse ? "warn" : "ok", marks: [], line: roi.map((r) => r.total_burn_hr) } // under-use is amber, never green
+    : { id: "runway", label: "Runway", lens: "money", big: hr != null ? `$${hr.toFixed(0)}/hr` : "unknown", sub: hr != null ? "live burn · credit pace unknown" : "no live burn published", tone: hr != null ? "ok" : "warn", marks: [], line: roi.map((r) => r.total_burn_hr) };
+  const pts = s.telemetry.climbs.ple?.points ?? [];
+  const rows = live ? climbRows(live) : null;
+  const dots: Vital["marks"] = rows
+    ? rows.map((r) => (r.current == null ? { v: null, mark: "hollow" as Mark, tone: "warn" as Tone } : { v: r.current, mark: (r.atTarget ? "solid" : "hatched") as Mark, tone: (r.atTarget ? "ok" : "bad") as Tone }))
     : pts.map((p) => ({ v: p.score, mark: "solid" as Mark, tone: p.score >= th ? "ok" as Tone : "bad" as Tone }));
   const hit = dots.filter((d) => d.v != null && d.v >= th).length;
-  const quality: Vital = { id: "quality", label: "Quality", lens: "climb", big: dots.length ? `${hit}/${dots.length}` : "unknown", sub: dots.length ? `${tasks ? "tasks" : "model runs"} ≥ ${th.toFixed(2)}` : "no scored tasks published", tone: dots.length && hit === dots.length ? "ok" : "bad", marks: dots };
-  const solved = (tasks ?? []).filter((t) => t.solver);
-  const zero: Vital = tasks
-    ? { id: "zero", label: "Zero-LLM", lens: "climb", big: String(solved.length), sub: solved.length ? `solvers · ${solved[0]!.solver!.s}s / $${solved[0]!.solver!.usd.toFixed(2)}` : "no deterministic solver yet", tone: solved.length ? "ok" : "warn", marks: tasks.map((t) => (t.solver ? { v: 1, mark: "solid" as Mark, tone: "ok" as Tone } : { v: null, mark: "hollow" as Mark, tone: "warn" as Tone })) }
+  const quality: Vital = { id: "quality", label: "Quality", lens: "climb", big: dots.length ? `${hit}/${dots.length}` : "unknown", sub: dots.length ? `${rows ? "tasks" : "model runs"} ≥ ${th.toFixed(2)}` : "no scored tasks published", tone: dots.length && hit === dots.length ? "ok" : "bad", marks: dots };
+  const chips = live ? solverChips(live) : [];
+  const zero: Vital = live && rows
+    ? { id: "zero", label: "Zero-LLM", lens: "climb", big: String(chips.length), sub: chips.length ? `solvers · ${chipText(chips[0]!)}` : "no deterministic solver yet", tone: chips.length ? "ok" : "warn", marks: live.ple.tasks.map((t) => (solverChips({ ...live, ple: { ...live.ple, tasks: [t] } }).length ? { v: 1, mark: "solid" as Mark, tone: "ok" as Tone } : { v: null, mark: "hollow" as Mark, tone: "warn" as Tone })) }
     : { id: "zero", label: "Zero-LLM", lens: "climb", big: "unknown", sub: "no solver data published", tone: "warn", marks: [0, 1, 2, 3].map(() => ({ v: null, mark: "hollow" as Mark, tone: "warn" as Tone })) };
-  const lb = live?.ple?.leaderboard;
-  const compete: Vital = lb?.leader?.v != null
-    ? { id: "compete", label: "Compete", lens: "compete", big: lb.ours?.v != null ? lb.ours.v.toFixed(3) : `${lb.subs?.v ?? 0} subs`, sub: `ours vs #1 ${lb.leader.v.toFixed(3)}`, tone: "target", marks: [{ v: lb.ours?.v ?? null, mark: lb.ours?.v != null ? "solid" : "hollow", tone: "ok" }, { v: lb.leader.v, mark: "solid", tone: "target" }] }
+  const lb = live?.ple.leaderboard, leader = val(lb?.leader), ours = val(lb?.ours), subs = val(lb?.subs);
+  const compete: Vital = leader != null
+    ? { id: "compete", label: "Compete", lens: "compete", big: ours != null ? ours.toFixed(3) : `${subs ?? 0} subs`, sub: `ours vs #1 ${leader.toFixed(3)}`, tone: "target", marks: [{ v: ours, mark: ours != null ? "solid" : "hollow", tone: "ok" }, { v: leader, mark: "solid", tone: "target" }] }
     : { id: "compete", label: "Compete", lens: "compete", big: "unknown", sub: "leaderboard not published", tone: "warn", marks: [{ v: null, mark: "hollow", tone: "warn" }, { v: null, mark: "hollow", tone: "target" }] };
   return [runway, quality, zero, compete];
 }
@@ -268,26 +265,27 @@ export interface EvidenceRow { label: string; value: string; prov: Prov; as_of?:
 /** Z2 rows: every figure carries its provenance tag, timestamp and origin. Tags live only here, never on Z0/Z1. */
 export function evidenceFor(lens: Lens, s: Snapshot): EvidenceRow[] {
   const t = s.telemetry, live = liveOf(s), asOf = live?.as_of ?? t.live_roi?.at(-1)?.ts_utc;
+  const leafRow = (label: string, l: { v: unknown; prov: Prov; src: string } | undefined, fmt: (n: number) => string): EvidenceRow => (typeof l?.v === "number" ? { label, value: fmt(l.v), prov: l.prov, as_of: asOf, src: l.src } : unk(label, l?.src ?? "not in snapshot"));
   const unk = (label: string, src: string): EvidenceRow => ({ label, value: "unknown", prov: "unknown", src });
   if (lens === "money") {
-    const r = t.live_roi?.at(-1), b = t.burn, run = live?.cost?.runway;
+    const r = t.live_roi?.at(-1), b = t.burn, run = live?.cost.runway;
     return [
       r ? { label: "Live burn", value: `$${r.total_burn_hr.toFixed(2)}/hr`, prov: "measured", as_of: r.ts_utc, src: "hourly_roi_history.jsonl" } : unk("Live burn", "hourly_roi_history.jsonl"),
       r ? { label: ">200k cliff surcharge", value: `${r.over_200k_total} calls · $${r.cliff_extra_usd_total.toFixed(2)}`, prov: "measured", as_of: r.ts_utc, src: "hourly_roi_history.jsonl" } : unk(">200k cliff surcharge", "hourly_roi_history.jsonl"),
-      run?.credit_remaining_usd?.v != null ? { label: "Credit remaining", value: `$${run.credit_remaining_usd.v.toLocaleString()}`, prov: run.credit_remaining_usd.prov, as_of: asOf, src: run.credit_remaining_usd.src ?? "live.cost.runway" } : unk("Credit remaining", "not in snapshot"),
+      leafRow("Credit remaining", run?.credit_remaining, (n) => `$${n.toLocaleString()}`),
+      leafRow("Credit pace", run?.pace_pct, (n) => `${n}% of linear`),
       { label: "Stage-1 spent", value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} cap`, prov: "measured", src: b.src?.[0] ?? "telemetry.burn" },
       { label: "Stage-1 allocation", value: `${b.allocations.length} planned lanes`, prov: "estimated", src: b.src?.[0] ?? "telemetry.burn" },
     ];
   }
   if (lens === "climb") {
     const rows: EvidenceRow[] = t.distance_to_target.map((d) => ({ label: d.climb, value: typeof d.current === "number" ? `${d.current}${d.target != null ? ` of ${d.target}` : ""} ${d.unit ?? ""}`.trim() : `${Object.keys(d.current).length} kernels`, prov: "measured" as Prov, src: (d as { src?: string }).src ?? "telemetry.distance_to_target" }));
-    for (const x of live?.ple?.tasks ?? []) rows.push({ label: x.id, value: x.current == null ? "unknown" : x.current.toFixed(2), prov: x.current == null ? "unknown" : "measured", as_of: asOf, src: "live.ple.tasks" });
+    for (const x of live ? climbRows(live) : []) rows.push({ label: x.id, value: x.current == null ? "unknown" : x.current.toFixed(2), prov: x.current == null ? "unknown" : "measured", as_of: asOf, src: "live.ple.tasks" });
     return rows;
   }
   if (lens === "compete") {
     const rows: EvidenceRow[] = (t.climbs.ple?.points ?? []).map((p) => ({ label: `${p.model}${p.conditional_audit ? " + audit" : ""}`, value: `${p.score.toFixed(2)} @ $${p.usd_per_task}/task`, prov: "measured" as Prov, src: (t.climbs.ple as { src?: string }).src ?? "telemetry.climbs.ple" }));
-    const lb = live?.ple?.leaderboard;
-    rows.push(lb?.leader?.v != null ? { label: "Leaderboard #1", value: lb.leader.v.toFixed(3), prov: lb.leader.prov, as_of: asOf, src: lb.leader.src ?? "live.ple.leaderboard" } : unk("Leaderboard #1", "not in snapshot"));
+    rows.push(leafRow("Leaderboard #1", live?.ple.leaderboard.leader, (n) => n.toFixed(3)));
     return rows;
   }
   if (lens === "decisions") return s.decisions.map((d) => ({ label: d.id.replace("dec:", ""), value: d.status, prov: "measured" as Prov, src: d.src ?? "decisions" }));

@@ -3,7 +3,8 @@
  *
  * One board = one room. Humans join with the room token (the `#t=` of a Desk link) and get presence, cursors,
  * live focus / layer / decisions and the Ghost Tray over SSE. Bots (a Google Meet bot, a webhook, Hermes) join
- * with a scoped bot token minted per board: it opens `/ingest` and `/state` of that one board and nothing else.
+ * with a scoped bot token minted per board: it opens `/ingest`, `/state` and the read-only `/events` stream of that
+ * one board and nothing else. The room's own agent, "Ripple", lives in room-agent.ts and plays by the same rules.
  *
  * CONTRACT §2 is enforced here, not in the client:
  *   - bots propose `ghost` cards only (`state: "live"` is refused), at most 3 unrevealed per bot (the 4th: 429)
@@ -19,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { atomicWrite } from './session-store';
 
-export const ROOM_PATH = /^\/api\/room\/([^/]+)\/(state|events|presence|sync|ingest|bots)$/;
+export const ROOM_PATH = /^\/api\/room\/([^/]+)\/(state|events|presence|sync|ingest|bots|ask)$/;
 export const GHOST_CAP = 3;
 export const TRANSCRIPT_RING = 200;
 export const PEER_TTL_MS = 25_000;
@@ -49,9 +50,17 @@ export interface Transcript { id: string; speaker: string; text: string; final: 
 export interface Decision { pick: string; by: string; peerId: string; ts: number }
 export interface RoomBoard { layer: string | null; focusedNodeId: string | null; presenterPeerId: string | null; droppedCards: Ghost[]; decisions: Record<string, Decision> }
 interface Persisted { board: RoomBoard; ghosts: Ghost[]; transcripts: Transcript[]; rev: number }
-interface Client { send(s: string): void; close(): void }
+interface Client { send(s: string): void; close(): void; bot?: string }
 interface Room extends Persisted { id: string; peers: Map<string, Peer>; clients: Set<Client>; seq: number; ring: { seq: number; frame: string }[] }
 export type Actor = { kind: 'room' } | { kind: 'bot'; bot: string };
+/** Ops a scoped bot token may call. Everything else needs the room token. */
+export const BOT_OPS: readonly string[] = ['ingest', 'state', 'events'];
+/** Bot names an external token cannot be minted for: `ripple` is the server's own room agent. */
+const RESERVED_BOTS: readonly string[] = ['ripple'];
+export interface RoomAgentHook {
+  heard(board: string, t: Transcript): void;
+  request(board: string, raw: unknown): Ok<{ id: string; status: string }>;
+}
 
 // ---------- strict parsing ----------
 const str = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -153,6 +162,8 @@ export class RoomHub {
   private rooms = new Map<string, Room>();
   private bots = new Map<string, { name: string; sha256: string; created: number }[]>();
   private sweep: ReturnType<typeof setInterval>;
+  /** The shared room agent, when the server runs one. */
+  agent?: RoomAgentHook;
   constructor(private dir: string, private now: () => number = Date.now) {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.sweep = setInterval(() => { for (const r of this.rooms.values()) this.prune(r); }, 5000);
@@ -208,7 +219,15 @@ export class RoomHub {
     list.push({ name, sha256: sha(token), created: this.now() });
     this.bots.set(board, list);
     atomicWrite(this.botsFile(board), JSON.stringify({ bots: list }), 0o600);
+    this.disconnectBot(board, name);
     return { bot: name, token };
+  }
+
+  /** A rotated or revoked token must not keep reading over a stream it already opened. */
+  private disconnectBot(board: string, name: string) {
+    const r = this.rooms.get(board);
+    if (!r) return;
+    for (const c of r.clients) if (c.bot === name) { r.clients.delete(c); c.close(); }
   }
 
   revokeBot(board: string, name: string): boolean {
@@ -217,6 +236,7 @@ export class RoomHub {
     if (next.length === list.length) return false;
     this.bots.set(board, next);
     atomicWrite(this.botsFile(board), JSON.stringify({ bots: next }), 0o600);
+    this.disconnectBot(board, name);
     return true;
   }
 
@@ -251,7 +271,7 @@ export class RoomHub {
     return { board: r.board, peers: this.peers(r), ghosts: r.ghosts, transcripts: r.transcripts, rev: r.rev };
   }
 
-  stream(req: Request, board: string): Response {
+  stream(req: Request, board: string, bot?: string): Response {
     const r = this.room(board);
     this.prune(r);
     const enc = new TextEncoder();
@@ -260,7 +280,7 @@ export class RoomHub {
     let detach = () => {}, beat: ReturnType<typeof setInterval> | undefined;
     const body = new ReadableStream<Uint8Array>({
       start: (ctl) => {
-        const client: Client = { send: (s) => ctl.enqueue(enc.encode(s)), close: () => { try { ctl.close(); } catch {} } };
+        const client: Client = { send: (s) => ctl.enqueue(enc.encode(s)), close: () => { clearInterval(beat); try { ctl.close(); } catch {} }, ...(bot ? { bot } : {}) };
         client.send(`retry: 1500\n: ripple room ${board}\n\n`);
         // init is authoritative (full state); a replay after it only fills frames the client missed while reconnecting.
         client.send(`id: ${r.seq}\nevent: init\ndata: ${JSON.stringify({ ...this.state(board), seq: r.seq })}\n\n`);
@@ -400,7 +420,7 @@ export class RoomHub {
   }
 
   // ---------- ingest (bots, webhooks, Hermes) ----------
-  ingest(board: string, actor: Actor, raw: unknown): Ok<Obj> {
+  ingest(board: string, actor: Actor, raw: unknown, opts: { trigger?: boolean } = {}): Ok<Obj> {
     const p = parseIngest(raw);
     if (!p.ok) return p;
     const v = p.value;
@@ -416,6 +436,9 @@ export class RoomHub {
       if (r.transcripts.length > TRANSCRIPT_RING) r.transcripts.splice(0, r.transcripts.length - TRANSCRIPT_RING);
       if (t.final) this.save(r); // interim captions are relayed, not persisted on every word
       this.frame(r, 'transcript', t);
+      if (opts.trigger !== false) {
+        try { this.agent?.heard(board, t); } catch { /* the agent never fails an ingest */ }
+      }
       return { ok: true, value: { id: t.id } };
     }
     // Ghost / artifact. An `id` may only name this bot's own unrevealed ghost (an update); anything else is a human's or another's card.
@@ -449,7 +472,7 @@ export class RoomHub {
   async handle(req: Request, board: string, op: string, actor: Actor): Promise<Response> {
     const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     const reply = (o: Ok<unknown>) => (o.ok ? json({ ok: true, ...(o.value as Obj) }) : json({ error: o.error, ...(o.status === 429 ? { limit: GHOST_CAP } : {}) }, o.status ?? 400));
-    if (actor.kind === 'bot' && op !== 'ingest' && op !== 'state') return json({ error: 'token' }, 401);
+    if (actor.kind === 'bot' && !BOT_OPS.includes(op)) return json({ error: 'token' }, 401);
     const body = async (): Promise<Ok<unknown>> => {
       const len = Number(req.headers.get('content-length') ?? 0);
       if (len > BODY_MAX) return err('body too large', 413);
@@ -458,7 +481,7 @@ export class RoomHub {
       try { return { ok: true, value: JSON.parse(text) }; } catch { return err('body must be JSON'); }
     };
     if (op === 'state' && req.method === 'GET') return json(this.state(board));
-    if (op === 'events' && req.method === 'GET') return this.stream(req, board);
+    if (op === 'events' && req.method === 'GET') return this.stream(req, board, actor.kind === 'bot' ? actor.bot : undefined);
     if (req.method !== 'POST' && !(op === 'bots' && (req.method === 'GET' || req.method === 'DELETE'))) return json({ error: 'method' }, 405);
     if (op === 'bots' && req.method === 'GET') return json({ bots: this.loadBots(board).map((b) => ({ name: b.name, created: b.created })) });
     const b = await body();
@@ -466,16 +489,22 @@ export class RoomHub {
     if (op === 'presence') return reply(this.presence(board, b.value));
     if (op === 'sync') return reply(this.sync(board, b.value));
     if (op === 'ingest') return reply(this.ingest(board, actor, b.value));
+    if (op === 'ask') {
+      if (!this.agent) return json({ error: 'no room agent on this server' }, 503);
+      const o = this.agent.request(board, b.value);
+      return o.ok ? json({ ok: true, ...o.value }, 202) : json({ error: o.error }, o.status ?? 400);
+    }
     if (op === 'bots') {
       const o = b.value;
       if (!isObj(o) || only(o, ['name'])) return json({ error: 'body: {name}' }, 400);
       const name = str(o.name, 32);
       if (!name || !BOT_NAME.test(name)) return json({ error: 'name must match [a-z0-9][a-z0-9-]{0,31}' }, 400);
       if (req.method === 'DELETE') return this.revokeBot(board, name) ? json({ ok: true, revoked: name }) : json({ error: 'no such bot' }, 404);
+      if (RESERVED_BOTS.includes(name)) return json({ error: `"${name}" is reserved for the room agent` }, 400);
       if (!this.loadBots(board).some((x) => x.name === name) && this.loadBots(board).length >= BOTS_MAX) return json({ error: `at most ${BOTS_MAX} bots per board` }, 429);
       const m = this.mintBot(board, name);
-      // Shown once: only its sha256 is stored. Scope: ingest + state of this board.
-      return json({ ok: true, ...m, scope: [`/api/room/${board}/ingest`, `/api/room/${board}/state`] });
+      // Shown once: only its sha256 is stored. Scope: BOT_OPS of this board.
+      return json({ ok: true, ...m, scope: BOT_OPS.map((o) => `/api/room/${board}/${o}`) });
     }
     return json({ error: 'not found' }, 404);
   }

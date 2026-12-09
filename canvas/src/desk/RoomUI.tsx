@@ -28,6 +28,8 @@ export function PresenceBar({ room, state, following, onFollow, onInvite }: {
       <span className="rm-peers" data-testid="room-peers" data-count={others.length}>
         {others.map((p) => <PeerPill key={p.peerId} p={p} following={following === p.peerId} onFollow={onFollow} />)}
       </span>
+      <button type="button" className={`rm-btn${state.askOpen ? " is-active" : ""}`} aria-pressed={state.askOpen}
+        data-testid="room-ask-toggle" onClick={() => room.toggleAsk()}>@ripple</button>
       <button type="button" className="rm-btn rm-primary" data-testid="room-invite" onClick={onInvite}>Invite</button>
     </div>
   );
@@ -177,8 +179,9 @@ export function InviteSheet({ room, open, onClose }: { room: RoomClient; open: b
             <Copy label="Ghost card" value={curlG} multiline />
           </>}
           {tab === "hermes" && <>
-            <p>Bring a Hermes agent into this desk. It joins as a bot, reads the room, and proposes ghost cards. <code>--setup</code> turns on owner-only mode after you confirm.</p>
-            <Copy label="One line" value={hermes} testid="room-hermes-cmd" multiline />
+            <p>Bring a Hermes agent into this desk. It joins as a bot, reads the room over live SSE, and proposes ghost cards. In an active Hermes chat, paste the desk link and ask Hermes to call <code>room_join</code>, or run the CLI one-liner below (<code>--setup</code> turns on owner-only mode after you confirm).</p>
+            <Copy label="In-chat prompt (room_join)" value={`Join this Ripple room: ${link}`} testid="room-hermes-chat" />
+            <Copy label="CLI one-liner" value={hermes} testid="room-hermes-cmd" multiline />
             <p className="rm-muted">Details: docs/JOIN.md in the ripple repo.</p>
           </>}
         </div>
@@ -290,12 +293,61 @@ export function TranscriptStrip({ state }: { state: RoomState }) {
   );
 }
 
-/** The room strip below a board's header: Ghost Tray, dropped cards, transcript. Renders nothing when empty. */
+export function AskRippleBar({ room, state }: { room: RoomClient; state: RoomState }) {
+  const [prompt, setPrompt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const st = state.agentStatus;
+  const thinking = busy || st?.state === "thinking";
+  useEffect(() => { if (state.askOpen) inputRef.current?.focus(); }, [state.askOpen]);
+  const showStatus = st && (st.state === "thinking" || st.state === "capped" || st.state === "error");
+  if (!state.askOpen && !showStatus && !err) return null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = prompt.trim();
+    if (!text || thinking) return;
+    setBusy(true);
+    setErr("");
+    const r = await room.ask(text);
+    setBusy(false);
+    if (r?.error) setErr(r.error);
+    else setPrompt("");
+  };
+
+  return (
+    <div className="rm-ask" data-testid="room-ask">
+      {state.askOpen && (
+        <form className="rm-ask-form" onSubmit={(e) => void submit(e)}>
+          <span className="rm-badge">@ripple</span>
+          <input ref={inputRef} value={prompt} maxLength={2000} disabled={thinking}
+            placeholder="Ask the shared room agent (canvas ghost card only, never audio)…"
+            aria-label="Ask @ripple" data-testid="room-ask-input"
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Escape") room.setAskOpen(false); }} />
+          <button type="submit" className="rm-btn rm-primary" disabled={thinking || !prompt.trim()} data-testid="room-ask-send">
+            {thinking ? "Thinking…" : "Ask"}
+          </button>
+        </form>
+      )}
+      {(showStatus || err) && (
+        <p className={`rm-ask-status is-${err ? "error" : st?.state ?? "idle"}`} role="status" data-testid="room-agent-status">
+          {err || (st?.state === "thinking" ? "Ripple is drafting a ghost card…" : st?.detail || "")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The room strip below a board's header: Ask @ripple, Ghost Tray, dropped cards, transcript. Renders nothing when empty. */
 export function RoomStrip({ room, state, children }: { room: RoomClient; state: RoomState; children?: ReactNode }) {
   if (!state.enabled) return null;
-  if (!state.ghosts.length && !state.dropped.length && !state.transcripts.length && !children) return null;
+  const hasAgentUi = state.askOpen || (state.agentStatus && state.agentStatus.state !== "idle");
+  if (!hasAgentUi && !state.ghosts.length && !state.dropped.length && !state.transcripts.length && !children) return null;
   return (
     <section className="rm-strip rm-scope" aria-label="Room" data-testid="room-strip">
+      <AskRippleBar room={room} state={state} />
       <TranscriptStrip state={state} />
       <GhostTray room={room} state={state} />
       {children}

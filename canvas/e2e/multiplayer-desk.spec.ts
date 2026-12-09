@@ -158,6 +158,14 @@ for (const vp of VIEWPORTS) {
       await A.page.getByTestId("room-invite-close").click();
       await expect(sheet).toHaveCount(0);
 
+      // Ask @ripple toggle opens compact bar without overlapping viewport; submitting records transcript
+      await A.page.getByTestId("room-ask-toggle").click();
+      await expect(A.page.getByTestId("room-ask-input")).toBeVisible();
+      await A.page.getByTestId("room-ask-input").fill("Summarize the active physics climb");
+      await A.page.getByTestId("room-ask-send").click();
+      await expect(B.page.getByTestId("room-transcript")).toContainText("Summarize the active physics climb");
+      await A.page.getByTestId("room-ask-toggle").click();
+
       expect(A.errors, srv.log()).toEqual([]);
       expect(B.errors, srv.log()).toEqual([]);
     } finally {

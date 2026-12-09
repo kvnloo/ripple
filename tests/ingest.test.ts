@@ -185,12 +185,15 @@ describe('presence and persistence', () => {
 
 describe('handle()', () => {
   const req = (body: string, method = 'POST') => new Request('http://x/api/room/b/ingest', { method, body, headers: { 'content-type': 'application/json' } });
-  test('a body over the cap is 413; non-JSON is 400; GET ingest is 405; bot actors only reach ingest + state', async () => {
+  test('a body over the cap is 413; non-JSON is 400; GET ingest is 405; bot actors only reach ingest + state + events', async () => {
     const { hub: h } = hub();
     expect((await h.handle(req('x'.repeat(600 * 1024)), 'b', 'ingest', room)).status).toBe(413);
     expect((await h.handle(req('{nope'), 'b', 'ingest', room)).status).toBe(400);
     expect((await h.handle(new Request('http://x/api/room/b/ingest'), 'b', 'ingest', room)).status).toBe(405);
-    for (const op of ['events', 'presence', 'sync', 'bots']) {
+    const evRes = await h.handle(new Request('http://x/api/room/b/events'), 'b', 'events', bot('meet'));
+    expect(evRes.status).toBe(200);
+    await evRes.body?.cancel();
+    for (const op of ['ask', 'presence', 'sync', 'bots']) {
       expect((await h.handle(req('{}'), 'b', op, bot('meet'))).status).toBe(401);
     }
     const r = await h.handle(req(JSON.stringify({ type: 'ghost', title: 'x' })), 'b', 'ingest', bot('meet'));

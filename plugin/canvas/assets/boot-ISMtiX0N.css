@@ -2278,6 +2278,8 @@
   transition: background var(--dk-dur-fast) var(--dk-ease-out), border-color var(--dk-dur-fast) var(--dk-ease-out); white-space: nowrap;
 }
 .rm-btn:hover { background: var(--dk-surface-3); }
+.rm-btn.is-active { border-color: var(--dk-accent); color: var(--dk-accent); }
+.rm-btn:disabled { opacity: .5; cursor: not-allowed; }
 .rm-btn:focus-visible, .rm-follow:focus-visible, .rm-name:focus-visible, .rm-tabs button:focus-visible, .rm-tline:focus-visible, .rm-x:focus-visible { outline: none; box-shadow: var(--dk-focus-glow); }
 .rm-primary { background: var(--dk-accent); border-color: var(--dk-accent); color: var(--dk-on-accent); }
 .rm-primary:hover { background: var(--dk-accent-hi); }
@@ -2314,6 +2316,18 @@
 
 /* ---- room strip: transcript + ghost tray + dropped cards (in the page flow, never over content) ---- */
 .rm-strip { flex: none; display: flex; flex-direction: column; gap: var(--dk-s2); padding: var(--dk-s2) 18px; border-bottom: 1px solid var(--dk-hairline); max-height: 42vh; overflow-y: auto; background: var(--dk-bg); }
+.rm-ask { display: flex; flex-direction: column; gap: var(--dk-s1); }
+.rm-ask-form { display: flex; align-items: center; gap: var(--dk-s2); min-width: 0; }
+.rm-ask-form input {
+  flex: 1; min-width: 0; height: 32px; padding: 0 var(--dk-s3); border-radius: var(--dk-r1);
+  border: 1px solid var(--dk-hairline-strong); background: var(--dk-surface-solid); color: var(--dk-ink);
+  font: 500 var(--dk-fs-2) var(--dk-font-body);
+}
+.rm-ask-form input:focus-visible { outline: none; box-shadow: var(--dk-focus-glow); }
+.rm-ask-status { margin: 0; font-size: var(--dk-fs-2); color: var(--dk-ink-2); }
+.rm-ask-status.is-thinking { color: var(--dk-accent); }
+.rm-ask-status.is-capped { color: var(--dk-warn); }
+.rm-ask-status.is-error { color: var(--dk-err); }
 .rm-transcript { border: 1px solid var(--dk-hairline); border-radius: var(--dk-r1); background: var(--dk-surface-2); }
 .rm-tline { display: flex; align-items: center; gap: var(--dk-s2); width: 100%; min-height: 32px; padding: 0 var(--dk-s3); background: none; border: 0; color: var(--dk-ink); font: 500 var(--dk-fs-2) var(--dk-font-body); cursor: pointer; text-align: left; border-radius: var(--dk-r1); }
 .rm-tdot { width: 6px; height: 6px; border-radius: 50%; background: var(--dk-err); flex: none; animation: rm-pulse var(--dk-dur-pulse) var(--dk-ease-io) infinite alternate; }

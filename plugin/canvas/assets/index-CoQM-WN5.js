@@ -1,16 +1,13 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-C5Y9PsH2.js","assets/protocol-CxI9IX4R.js","assets/boot-CupJgQnm.css"])))=>i.map(i=>d[i]);
-import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CxI9IX4R.js";
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-D1YbwONI.js","assets/protocol-C5UNuDaS.js","assets/boot-ISMtiX0N.css"])))=>i.map(i=>d[i]);
+import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-C5UNuDaS.js";
 // ../sync/src/model/apps.ts
-var TERMINAL = /* @__PURE__ */ new Set([
+var TERMINAL$1 = /* @__PURE__ */ new Set([
 	"ok",
 	"declined",
 	"error",
 	"expired"
 ]);
-/** Room doc containers (LoroMap, one JSON value per id, last writer wins). Written only through the host. */
-var APP_CARDS = "appCards";
-var APP_CALLS = "appCalls";
-var ORDER = {
+var ORDER$1 = {
 	pending: 0,
 	pending_approval: 1,
 	running: 2,
@@ -19,44 +16,35 @@ var ORDER = {
 	error: 3,
 	expired: 3
 };
-var ID = /^[A-Za-z0-9_-]{16,64}$/;
-var TOOL = /^[A-Za-z0-9_.:/-]{1,128}$/;
-function ownerOf(card) {
+var ID$1 = /^[A-Za-z0-9_-]{16,64}$/;
+var TOOL$1 = /^[A-Za-z0-9_.:/-]{1,128}$/;
+function ownerOf$1(card) {
 	return card.data?.runsOn?.peerId || card.author.ownerPeerId || card.author.peerId;
 }
-var no$1 = (why) => ({
+var no$2 = (why) => ({
 	ok: false,
 	why
 });
-var yes = { ok: true };
-function checkCard(prev, next, writer) {
-	if (!next || next.type !== "app" || typeof next.id !== "string") return no$1("not an app card");
-	if (!prev) return ownerOf(next) === writer ? yes : no$1("only the machine that runs an app can put its card on the canvas");
-	if (ownerOf(prev) !== ownerOf(next)) return no$1("runsOn cannot change");
-	if (JSON.stringify(prev.data) !== JSON.stringify(next.data) && writer !== ownerOf(prev)) return no$1("only the app's owner changes its card data");
-	if (prev.author.peerId !== next.author.peerId) return no$1("author cannot change");
-	if (prev.state === "live" && next.state === "ghost") return no$1("a placed card does not go back to the tray");
-	return yes;
-}
-function checkCall(prev, next, writer, card) {
-	if (!next || !ID.test(next.id) || !TOOL.test(next.tool)) return no$1("malformed call");
-	if (!card) return no$1("unknown card");
+var yes$1 = { ok: true };
+function checkCall$1(prev, next, writer, card) {
+	if (!next || !ID$1.test(next.id) || !TOOL$1.test(next.tool)) return no$2("malformed call");
+	if (!card) return no$2("unknown card");
 	if (!prev) {
-		if (next.status !== "pending" || next.result !== void 0) return no$1("a new call is pending with no result");
-		if (!(next.by?.peerId === writer || next.by?.ownerPeerId === writer)) return no$1("a call is requested by its own caller");
-		if (JSON.stringify(next.arguments ?? {}).length > 65536) return no$1("arguments too large");
-		return yes;
+		if (next.status !== "pending" || next.result !== void 0) return no$2("a new call is pending with no result");
+		if (!(next.by?.peerId === writer || next.by?.ownerPeerId === writer)) return no$2("a call is requested by its own caller");
+		if (JSON.stringify(next.arguments ?? {}).length > 65536) return no$2("arguments too large");
+		return yes$1;
 	}
-	if (writer !== ownerOf(card)) return no$1("only the app's owner answers a call");
+	if (writer !== ownerOf$1(card)) return no$2("only the app's owner answers a call");
 	for (const k of [
 		"cardId",
 		"tool",
 		"at"
-	]) if (prev[k] !== next[k]) return no$1(`${k} cannot change`);
-	if (JSON.stringify(prev.arguments) !== JSON.stringify(next.arguments) || prev.by.peerId !== next.by.peerId) return no$1("request cannot change");
-	if (TERMINAL.has(prev.status)) return no$1("call already finished");
-	if (ORDER[next.status] < ORDER[prev.status]) return no$1("status cannot go back");
-	return yes;
+	]) if (prev[k] !== next[k]) return no$2(`${k} cannot change`);
+	if (JSON.stringify(prev.arguments) !== JSON.stringify(next.arguments) || prev.by.peerId !== next.by.peerId) return no$2("request cannot change");
+	if (TERMINAL$1.has(prev.status)) return no$2("call already finished");
+	if (ORDER$1[next.status] < ORDER$1[prev.status]) return no$2("status cannot go back");
+	return yes$1;
 }
 function newCallId() {
 	const b = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(18));
@@ -480,7 +468,7 @@ function requestCall(room, card, tool, args, by = authorOf(room.viewer), extra =
 		status: "pending",
 		...extra
 	};
-	const verdict = checkCall(void 0, call, room.viewer.peerId, card);
+	const verdict = checkCall$1(void 0, call, room.viewer.peerId, card);
 	let off = () => {};
 	const promise = new Promise((resolve, reject) => {
 		if (!verdict.ok) return reject(new Error(verdict.why));
@@ -489,7 +477,7 @@ function requestCall(room, card, tool, args, by = authorOf(room.viewer), extra =
 			reject(/* @__PURE__ */ new Error("no answer from the app's machine"));
 		}, CALL_TIMEOUT_MS);
 		const settle = (c) => {
-			if (c.id !== call.id || !TERMINAL.has(c.status)) return;
+			if (c.id !== call.id || !TERMINAL$1.has(c.status)) return;
 			clearTimeout(timer);
 			off();
 			if (c.status === "ok") resolve(c.result ?? {});
@@ -556,7 +544,7 @@ var OwnerLink = class {
 		});
 	}
 	mine(card) {
-		return !!card && ownerOf(card) === this.room.viewer.ownerPeerId;
+		return !!card && ownerOf$1(card) === this.room.viewer.ownerPeerId;
 	}
 	/** A pending call for one of this owner's cards goes to the owner's bridge, once, from the canvas device. */
 	maybeForward(call) {
@@ -663,7 +651,7 @@ var OwnerLink = class {
 			...m.result ? { result: m.result } : {},
 			...m.error ? { error: String(m.error) } : {}
 		};
-		if (!checkCall(prev, next, this.room.viewer.ownerPeerId, card).ok) return;
+		if (!checkCall$1(prev, next, this.room.viewer.ownerPeerId, card).ok) return;
 		this.room.putCall(next);
 		if (next.status === "ok" && next.result) {
 			const summary = {
@@ -1170,6 +1158,64 @@ function receiptLine(card) {
 	const one = String(body).replace(/\s+/g, " ").trim();
 	return `${card.type} · ${who}: ${one.length > 80 ? one.slice(0, 79) + "…" : one}`;
 }
+// ../../../repos/ripple/sync/src/model/apps.ts
+var TERMINAL = /* @__PURE__ */ new Set([
+	"ok",
+	"declined",
+	"error",
+	"expired"
+]);
+/** Room doc containers (LoroMap, one JSON value per id, last writer wins). Written only through the host. */
+var APP_CARDS = "appCards";
+var APP_CALLS = "appCalls";
+var ORDER = {
+	pending: 0,
+	pending_approval: 1,
+	running: 2,
+	ok: 3,
+	declined: 3,
+	error: 3,
+	expired: 3
+};
+var ID = /^[A-Za-z0-9_-]{16,64}$/;
+var TOOL = /^[A-Za-z0-9_.:/-]{1,128}$/;
+function ownerOf(card) {
+	return card.data?.runsOn?.peerId || card.author.ownerPeerId || card.author.peerId;
+}
+var no$1 = (why) => ({
+	ok: false,
+	why
+});
+var yes = { ok: true };
+function checkCard(prev, next, writer) {
+	if (!next || next.type !== "app" || typeof next.id !== "string") return no$1("not an app card");
+	if (!prev) return ownerOf(next) === writer ? yes : no$1("only the machine that runs an app can put its card on the canvas");
+	if (ownerOf(prev) !== ownerOf(next)) return no$1("runsOn cannot change");
+	if (JSON.stringify(prev.data) !== JSON.stringify(next.data) && writer !== ownerOf(prev)) return no$1("only the app's owner changes its card data");
+	if (prev.author.peerId !== next.author.peerId) return no$1("author cannot change");
+	if (prev.state === "live" && next.state === "ghost") return no$1("a placed card does not go back to the tray");
+	return yes;
+}
+function checkCall(prev, next, writer, card) {
+	if (!next || !ID.test(next.id) || !TOOL.test(next.tool)) return no$1("malformed call");
+	if (!card) return no$1("unknown card");
+	if (!prev) {
+		if (next.status !== "pending" || next.result !== void 0) return no$1("a new call is pending with no result");
+		if (!(next.by?.peerId === writer || next.by?.ownerPeerId === writer)) return no$1("a call is requested by its own caller");
+		if (JSON.stringify(next.arguments ?? {}).length > 65536) return no$1("arguments too large");
+		return yes;
+	}
+	if (writer !== ownerOf(card)) return no$1("only the app's owner answers a call");
+	for (const k of [
+		"cardId",
+		"tool",
+		"at"
+	]) if (prev[k] !== next[k]) return no$1(`${k} cannot change`);
+	if (JSON.stringify(prev.arguments) !== JSON.stringify(next.arguments) || prev.by.peerId !== next.by.peerId) return no$1("request cannot change");
+	if (TERMINAL.has(prev.status)) return no$1("call already finished");
+	if (ORDER[next.status] < ORDER[prev.status]) return no$1("status cannot go back");
+	return yes;
+}
 // src/apps/appRoom.ts
 var values$1 = (doc, key) => doc.toJSON()[key] ?? {};
 var LoroAppRoom = class {
@@ -1287,7 +1333,7 @@ async function attachApps(boot, role, plugin = true, toast = (w) => console.warn
 		});
 	}
 	apps.intent = (card, intent) => {
-		const owner = ownerOf(card);
+		const owner = ownerOf$1(card);
 		if (owner === s.peerId) apps.link?.forwardIntent(card.id, s.peerId, intent);
 		else if (!s.sendIntent(owner, {
 			cardId: card.id,
@@ -1343,7 +1389,7 @@ function AppNode(props) {
 		onIntent: apps.intent
 	});
 }
-// ../sync/src/b64.ts
+// ../../../repos/ripple/sync/src/b64.ts
 /** base64url without padding (RFC 4648 §5). */
 function toB64u(bytes) {
 	let s = "";
@@ -1379,7 +1425,7 @@ async function sha256$1(bytes) {
 async function sha256Hex(bytes) {
 	return toHex$1(await sha256$1(bytes));
 }
-// ../sync/src/invite.ts
+// ../../../repos/ripple/sync/src/invite.ts
 /**
 * Invite links and room key derivation (CONTRACT §4).
 *
@@ -1529,7 +1575,7 @@ async function loadOrCreateAgentIdentity(store, owner, name = "default") {
 	});
 	return agent(kp.privateKey, cert);
 }
-// ../sync/src/store.ts
+// ../../../repos/ripple/sync/src/store.ts
 function memoryStore() {
 	const m = /* @__PURE__ */ new Map();
 	return {
@@ -1749,7 +1795,7 @@ function checkAppUpdate(doc, update, writer) {
 		fork
 	};
 }
-// ../sync/src/blobs.ts
+// ../../../repos/ripple/sync/src/blobs.ts
 /**
 * Content-addressed blobs (CONTRACT §3): sha256 (lowercase hex), 64 KiB chunks
 * over the data channel, max 25 MiB. Chunks are persisted as they arrive so an
@@ -1894,7 +1940,7 @@ async function fetchBlob(store, net, ref, opts = {}) {
 	}
 	return store.finish(ref);
 }
-// ../sync/node_modules/@trystero-p2p/core/dist/primitives.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/primitives.mjs
 var encoder = /*@__PURE__*/ new TextEncoder();
 var decoder = /*@__PURE__*/ new TextDecoder();
 var libName = "Trystero";
@@ -1999,7 +2045,7 @@ var createBoundedCache = (maxSize = 4096) => {
 		entries: () => [...map.entries()]
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/emitter.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/emitter.mjs
 var noOp$1 = () => {};
 var logHandlerErr = (kind, err) => console.error(`${libName} ${kind} error:`, err);
 var createEventEmitter = (kind, onActiveChange) => {
@@ -2138,7 +2184,7 @@ var initSingleHandler = (name, onChange) => {
 		() => current?.[1]()
 	];
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/utils.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/utils.mjs
 var lockMethods = (target, methodNames) => {
 	for (const name of methodNames) {
 		const fn = target[name];
@@ -2287,7 +2333,7 @@ var createWindowCounter = (maxEntries, limit, windowMs = 3e4) => {
 		}
 	];
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/anti-entropy.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/anti-entropy.mjs
 var defaultFanout = 2;
 var defaultPullTimeoutMs = 1500;
 var defaultPeriodicIntervalMs = 15e3;
@@ -2495,7 +2541,7 @@ var createAntiEntropySync = ({ fanout = defaultFanout, pullTimeoutMs = defaultPu
 		destroy
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/crypto.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/crypto.mjs
 var ecdsaKeyAlgo = {
 	name: "ECDSA",
 	namedCurve: "P-256"
@@ -2630,7 +2676,7 @@ var decrypt = async (keyP, raw, aad) => {
 	if (packed.byteLength < 28 || toBase64Url(packed) !== raw) throw mkErr("invalid ciphertext");
 	return decodeBytes(await crypto.subtle.decrypt(gcmParams(packed.subarray(0, gcmIvBytes), aad), await keyP, packed.subarray(gcmIvBytes)));
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/identity-idb.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/identity-idb.mjs
 var lockPrefix = `${libId}:user_identity:v1:`;
 var idbDbName = `${libId}_identity_v1`;
 var idbStoreName = "identities";
@@ -2751,7 +2797,7 @@ var loadOrCreateIdbIdentity = (idbKey, generateRecord, verifyUserIdKey, verifyWi
 	const [record, wasExisting] = await checkThenAddIdbRecord(db, idbKey, await generateRecord());
 	return buildUserIdentityFromIdbRecord(wasExisting ? await validateOrRepair(record) : record);
 });
-// ../sync/node_modules/@trystero-p2p/core/dist/identity.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/identity.mjs
 var base62Radix = 62n;
 var maxCachedSigPayloadBytes = 4096;
 var maxSigCacheTotalBytes = 2097152;
@@ -3121,7 +3167,7 @@ var resolveUserIdentity = async (appId, roomId, config, clientId) => {
 	}
 	return getOrCreateEphemeralIdentity(appKey, clientId, ctrl.epoch);
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/signed-record.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/signed-record.mjs
 var zeroHlc = [0, 0];
 var defaultMaxClockSkewMs = 6e4;
 var stateMaxFutureSkewMs = 1e4;
@@ -3264,7 +3310,7 @@ var createTokenBucketLimiter = (ratePerSec, burst, maxKeys = 512) => {
 		}
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/relay-manager.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/relay-manager.mjs
 var { min } = Math;
 var defaultRetryMs = 3333;
 var maxRetryMs = 6e4;
@@ -3570,13 +3616,13 @@ var createRelayManager = (getSocket, closeRelay, isRelayClosed) => {
 		}))
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/data-limits.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/data-limits.mjs
 var maxActionFrameBytes = 16384;
 var maxBulkFrameBytes = 65536;
 var maxRoomFrameBytes = 17408;
 var pendingDataTimeoutMs = 1e4;
 var transferTimeoutMs = 12e4;
-// ../sync/node_modules/@trystero-p2p/core/dist/action-wire.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/action-wire.mjs
 var inlineKind = 0;
 var offerKind = 1;
 var chunkKind = 2;
@@ -4666,7 +4712,7 @@ var createActionWireManager = ({ resolveTransport, getPeerIds, canReceiveFromPee
 		clearPeer
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/peer-transport.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/peer-transport.mjs
 var backpressureWaitTimeoutMs = 1e4;
 var waitForBufferedAmountLow = (channel, signal, timeoutMs = backpressureWaitTimeoutMs) => {
 	if (signal?.aborted) return false;
@@ -4804,7 +4850,7 @@ var createDirectPeerTransport = (peer, isCurrent) => ({
 	},
 	close: () => peer.destroy()
 });
-// ../sync/node_modules/@trystero-p2p/core/dist/signal-handler.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/signal-handler.mjs
 var signalKeys = [
 	"offer",
 	"answer",
@@ -5556,7 +5602,7 @@ var createSignalHandler = (ctx) => {
 		}
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/offer-manager.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/offer-manager.mjs
 var offerLeaseTtlMs = 18e4;
 var defaultOfferIdSize = 20;
 var offerRoomLeftErr = /*@__PURE__*/ mkErr("room left while preparing offer");
@@ -5642,7 +5688,7 @@ var createOfferManager = (makeOffer) => {
 		}
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/peer.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/peer.mjs
 var iceTimeout = 15e3;
 var iceCandidateSettleMs = 150;
 var disconnectedCloseDelayMs = 5e3;
@@ -6141,7 +6187,7 @@ var peer_default = (initiator, config) => {
 	};
 };
 var defaultIceServers = [...alloc(3, (_, i) => `stun:stun${i || ""}.l.google.com:19302`), "stun:stun.cloudflare.com:3478"].map((url) => ({ urls: url }));
-// ../sync/node_modules/@trystero-p2p/core/dist/actions.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/actions.mjs
 var maxConcurrentRequestsPerPeer = 64;
 var requestFailedMsg = "request failed";
 var getEnvelopeRecord = (metadata) => isObj(metadata) && typeof metadata["r"] === "string" ? metadata : null;
@@ -6623,7 +6669,7 @@ var createActionManager = (deps) => {
 		}
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/handshake.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/handshake.mjs
 var peerIdentityErr = /*@__PURE__*/ mkErr("peer identity verification failed");
 var handshakeDisconnectErr = /*@__PURE__*/ mkErr("peer disconnected during handshake");
 var defaultHandshakeTimeoutMs = 1e4;
@@ -6946,7 +6992,7 @@ var createHandshakeManager = (deps) => {
 		getPeer: (id) => peerStates.get(id)?.peer
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/media.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/media.mjs
 var isStreamTracked = (entry) => entry?.phase === "waiting" || entry?.phase === "active";
 var toParsedMediaMeta = (value) => {
 	if (!isObj(value) || typeof value["k"] !== "string") return null;
@@ -7403,7 +7449,7 @@ var createMediaManager = ({ iterate, isActive, preparePeer, getPeerUserId, onPee
 		})
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/state.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/state.mjs
 var defaultMaxStateBytes = 16384;
 var maxAllowedStateBytes = 65536;
 var maxUserStateBytesPerUser = 65536;
@@ -8863,7 +8909,7 @@ var createStateManager = ({ appId, getRoomId, getSelfId, getLocalUserId, ensureR
 		destroy
 	};
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/room.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/room.mjs
 var leaveFlushGraceMs = 50;
 var unloadEvent = "beforeunload";
 var beforeUnloadRoomCleanups = /*@__PURE__*/ new Set();
@@ -10021,7 +10067,7 @@ var createRoomWithBridge = (onPeer, onPeerLeave, onSelfLeave, roomOptions = {}) 
 		}
 	}];
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/strategy.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/strategy.mjs
 var announceIntervalMs = 5333;
 var announceWarmupIntervalsMs = [
 	233,
@@ -10485,7 +10531,7 @@ var strategy_default = ({ defaultConfig, init, subscribe, announce }) => {
 		}
 	});
 };
-// ../sync/node_modules/@trystero-p2p/core/dist/topic-strategy.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/core/dist/topic-strategy.mjs
 var defaultSteadyAnnounceIntervalMs = 6e4;
 var makeTopicContext = (context, kind, rootTopic, selfTopic) => ({
 	kind,
@@ -10541,7 +10587,7 @@ var topic_strategy_default = ({ defaultConfig, steadyAnnounceIntervalMs = defaul
 		};
 	}
 });
-// ../sync/node_modules/@noble/secp256k1/index.js
+// ../../../repos/ripple/sync/node_modules/@noble/secp256k1/index.js
 /*! noble-secp256k1 - MIT License (c) 2019 Paul Miller (paulmillr.com) */
 /**
 * 5KB JS implementation of secp256k1 ECDSA / Schnorr signatures & ECDH.
@@ -11136,7 +11182,7 @@ var wNAF = (n) => {
 		f
 	};
 };
-// ../sync/node_modules/@trystero-p2p/nostr/dist/protocol.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/nostr/dist/protocol.mjs
 var eventMsgType = "EVENT";
 var subscribeClockSkewSeconds = 60;
 var nativeToHex = Uint8Array.prototype.toHex;
@@ -11177,7 +11223,7 @@ var createEvent = async (topic, content, signer) => {
 		sig: toHex(await schnorr.signAsync(id, signer.secretKey))
 	}]);
 };
-// ../sync/node_modules/@trystero-p2p/nostr/dist/index.mjs
+// ../../../repos/ripple/sync/node_modules/@trystero-p2p/nostr/dist/index.mjs
 var unreachable = (x) => {
 	throw mkErr(`unreachable: ${String(x)}`);
 };
@@ -11534,7 +11580,7 @@ var defaultRelayUrls = [
 	"wss://soloco.nl",
 	"wss://yabu.me"
 ];
-// ../sync/src/net.ts
+// ../../../repos/ripple/sync/src/net.ts
 /**
 * The slice of a P2P room this package uses. `trysteroNet` is the real
 * implementation (Trystero, Nostr strategy); `memoryHub` connects Nets
@@ -11604,7 +11650,7 @@ async function trysteroNet(o) {
 		leave: () => room.leave()
 	};
 }
-// ../sync/src/turn.ts
+// ../../../repos/ripple/sync/src/turn.ts
 /** Fetch short-lived TURN ICE servers from turn-worker (`GET <base>/turn?room=<roomId>`). */
 async function fetchIceServers(base, roomId, opts = {}) {
 	const f = opts.fetch ?? fetch;
@@ -11621,7 +11667,7 @@ async function fetchIceServers(base, roomId, opts = {}) {
 		clearTimeout(t);
 	}
 }
-// node_modules/loro-crdt/browser/snippets/loro-wasm-15a238af30223da1/inline0.js
+// ../../../repos/ripple/canvas/node_modules/loro-crdt/browser/snippets/loro-wasm-15a238af30223da1/inline0.js
 var charCodeAt = Function.call.bind(String.prototype.charCodeAt);
 function shortTextCodeUnit(text) {
 	if (typeof text !== "string") return -1;
@@ -11666,7 +11712,7 @@ function makeTreeNodeObj(id, parent, index, fractionalIndex, meta, children) {
 		children
 	};
 }
-// node_modules/loro-crdt/browser/snippets/loro-wasm-15a238af30223da1/inline1.js
+// ../../../repos/ripple/canvas/node_modules/loro-crdt/browser/snippets/loro-wasm-15a238af30223da1/inline1.js
 var kinds = [
 	"Map",
 	"List",
@@ -11724,7 +11770,7 @@ function stateSet(object, key, value) {
 		configurable: true
 	});
 }
-// node_modules/loro-crdt/browser/snippets/loro-wasm-15a238af30223da1/inline2.js
+// ../../../repos/ripple/canvas/node_modules/loro-crdt/browser/snippets/loro-wasm-15a238af30223da1/inline2.js
 var ImportStatusMap = Map;
 var setImportStatus = Function.call.bind(Map.prototype.set);
 function singlePeerImportStatus(peer, start, end) {
@@ -11738,7 +11784,7 @@ function singlePeerImportStatus(peer, start, end) {
 		pending: null
 	};
 }
-// node_modules/loro-crdt/browser/loro_wasm_bg.js
+// ../../../repos/ripple/canvas/node_modules/loro-crdt/browser/loro_wasm_bg.js
 var wasm;
 function __wbg_set_wasm(val) {
 	wasm = val;
@@ -19967,7 +20013,7 @@ for (const ContainerClass of [
 	__loroCacheContainerIdGetter(ContainerClass);
 	__loroCacheKindMethod(ContainerClass);
 }
-// node_modules/loro-crdt/browser/loro_wasm.js
+// ../../../repos/ripple/canvas/node_modules/loro-crdt/browser/loro_wasm.js
 var imports = {
 	AwarenessWasm,
 	ChangeModifier,
@@ -20152,7 +20198,7 @@ function instantiateSync(bytes, importObject) {
 	return new WebAssembly.Instance(module, importObject);
 }
 finalize(instantiateSync(loadWasmBytesSync(new URL("/assets/loro_wasm_bg-BoHSb_7w.wasm", "" + import.meta.url).href), WASM_IMPORTS).exports);
-// node_modules/loro-crdt/browser/index.js
+// ../../../repos/ripple/canvas/node_modules/loro-crdt/browser/index.js
 var CONTAINER_TYPES = [
 	"Map",
 	"Text",
@@ -20368,7 +20414,7 @@ decorateMethods(EphemeralStoreWasm.prototype, [
 	"removeOutdated"
 ]);
 decorateMethods(UndoManager.prototype, ["undo", "redo"]);
-// ../sync/src/session.ts
+// ../../../repos/ripple/sync/src/session.ts
 /**
 * RoomSession: one joined room. Loro doc sync over Trystero, host authority and
 * persistence, read-only when the host is gone, presence, blobs, agent path.
@@ -22208,7 +22254,7 @@ function optionsFromUrl(loc = location) {
 * @preventMunge
 * @preserve-invariant-messages
 */
-// node_modules/classcat/index.js
+// ../../../repos/ripple/canvas/node_modules/classcat/index.js
 var import_dist = (/* @__PURE__ */ __commonJSMin(((exports, module) => {
 	var __create = Object.create;
 	var __defProp = Object.defineProperty;
@@ -22428,7 +22474,7 @@ function cc(names) {
 	} else for (let k in names) if (names[k]) out += (out && " ") + k;
 	return out;
 }
-// node_modules/d3-dispatch/dist/d3-dispatch.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-dispatch/dist/d3-dispatch.mjs
 var noop = { value: () => {} };
 function dispatch() {
 	for (var i = 0, n = arguments.length, _ = {}, t; i < n; ++i) {
@@ -22493,7 +22539,7 @@ function set$1(type, name, callback) {
 	});
 	return type;
 }
-// node_modules/d3-selection/dist/d3-selection.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-selection/dist/d3-selection.mjs
 var xhtml = "http://www.w3.org/1999/xhtml";
 var namespaces = {
 	svg: "http://www.w3.org/2000/svg",
@@ -23173,7 +23219,7 @@ function pointer(event, node) {
 	}
 	return [event.pageX, event.pageY];
 }
-// node_modules/d3-drag/dist/d3-drag.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-drag/dist/d3-drag.mjs
 var nonpassive = { passive: false };
 var nonpassivecapture = {
 	capture: true,
@@ -23399,7 +23445,7 @@ function drag() {
 	};
 	return drag;
 }
-// node_modules/d3-color/dist/d3-color.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-color/dist/d3-color.mjs
 function define(constructor, factory, prototype) {
 	constructor.prototype = factory.prototype = prototype;
 	prototype.constructor = constructor;
@@ -24150,7 +24196,7 @@ function cubehelix(hue) {
 }
 cubehelix(hue$1);
 cubehelix(nogamma);
-// node_modules/d3-timer/dist/d3-timer.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-timer/dist/d3-timer.mjs
 var frame = 0;
 var timeout$1 = 0;
 var interval$1 = 0;
@@ -24257,7 +24303,7 @@ function timeout(callback, delay, time) {
 	}, delay, time);
 	return t;
 }
-// node_modules/d3-ease/dist/d3-ease.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-ease/dist/d3-ease.mjs
 function cubicInOut(t) {
 	return ((t *= 2) <= 1 ? t * t * t : (t -= 2) * t * t + 2) / 2;
 }
@@ -24358,7 +24404,7 @@ var period = .3;
 	};
 	return elasticInOut;
 })(amplitude, period);
-// node_modules/d3-transition/dist/d3-transition.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-transition/dist/d3-transition.mjs
 var emptyOn = dispatch("start", "end", "cancel", "interrupt");
 var emptyTween = [];
 var CREATED = 0;
@@ -24934,7 +24980,7 @@ function selection_transition(name) {
 }
 selection.prototype.interrupt = selection_interrupt;
 selection.prototype.transition = selection_transition;
-// node_modules/d3-zoom/dist/d3-zoom.mjs
+// ../../../repos/ripple/canvas/node_modules/d3-zoom/dist/d3-zoom.mjs
 var constant = (x) => () => x;
 function ZoomEvent(type, { sourceEvent, target, transform, dispatch }) {
 	Object.defineProperties(this, {
@@ -25311,7 +25357,7 @@ function zoom() {
 	};
 	return zoom;
 }
-// node_modules/@xyflow/system/dist/index.js
+// ../../../repos/ripple/canvas/node_modules/@xyflow/system/dist/index.js
 var errorMessages = {
 	error001: (lib = "react") => `Seems like you have not used ${lib === "svelte" ? "SvelteFlowProvider" : "ReactFlowProvider"} as an ancestor. Help: https://${lib}flow.dev/error#001`,
 	error002: () => "It looks like you've created a new nodeTypes or edgeTypes object. If this wasn't on purpose please define the nodeTypes/edgeTypes outside of the component or memoize them.",
@@ -28862,7 +28908,7 @@ function getSelectionChanges(items, selectedIds = /* @__PURE__ */ new Set()) {
 	}
 	return changes;
 }
-// node_modules/zustand/esm/vanilla.mjs
+// ../../../repos/ripple/canvas/node_modules/zustand/esm/vanilla.mjs
 var createStoreImpl = (createState) => {
 	let state;
 	const listeners = /* @__PURE__ */ new Set();
@@ -28890,14 +28936,14 @@ var createStoreImpl = (createState) => {
 	return api;
 };
 var createStore = ((createState) => createState ? createStoreImpl(createState) : createStoreImpl);
-// node_modules/zustand/esm/react.mjs
+// ../../../repos/ripple/canvas/node_modules/zustand/esm/react.mjs
 var identity = (arg) => arg;
 function useStore(api, selector = identity) {
 	const slice = import_react.useSyncExternalStore(api.subscribe, import_react.useCallback(() => selector(api.getState()), [api, selector]), () => selector(api.getInitialState()));
 	import_react.useDebugValue(slice);
 	return slice;
 }
-// node_modules/zustand/esm/vanilla/shallow.mjs
+// ../../../repos/ripple/canvas/node_modules/zustand/esm/vanilla/shallow.mjs
 var isIterable = (obj) => Symbol.iterator in obj;
 var hasIterableEntries = (value) => "entries" in value;
 var compareEntries = (valueA, valueB) => {
@@ -28929,7 +28975,7 @@ function shallow(valueA, valueB) {
 	}
 	return compareEntries({ entries: () => Object.entries(valueA) }, { entries: () => Object.entries(valueB) });
 }
-// node_modules/@xyflow/react/dist/index.js
+// ../../../repos/ripple/canvas/node_modules/@xyflow/react/dist/index.js
 var import_react_dom = require_react_dom();
 var vt = (0, import_react.createContext)(null);
 var yt = vt.Provider;
@@ -33245,7 +33291,7 @@ var ui = {
 function useUi(sel) {
 	return (0, import_react.useSyncExternalStore)(ui.subscribe, () => sel(state));
 }
-// node_modules/perfect-freehand/dist/esm/index.mjs
+// ../../../repos/ripple/canvas/node_modules/perfect-freehand/dist/esm/index.mjs
 var { PI: e } = Math, t = e + 1e-4, n = .5, r = [1, 1];
 function i(e, t, n, r = (e) => e) {
 	return e * r(.5 - t * (.5 - n));
@@ -38173,7 +38219,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-C5Y9PsH2.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-D1YbwONI.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {

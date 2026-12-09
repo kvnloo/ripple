@@ -1,4 +1,5 @@
-import { d as __toESM, i as parseFrameRequest, l as require_react, n as frameUrl, o as require_jsx_runtime, r as paneId, s as require_client, t as canvasId } from "./protocol-CxI9IX4R.js";
+import "./modulepreload-polyfill-DIeKMq_K.js";
+import { d as __toESM, i as parseFrameRequest, l as require_react, n as frameUrl, o as require_jsx_runtime, r as paneId, s as require_client, t as canvasId } from "./protocol-C2_szUIM.js";
 // src/host/core.ts
 /**
 * Ripple's layout core: which panes show a doc, and what a pane's requests do. No DOM, no

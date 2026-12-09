@@ -103,3 +103,4 @@
   .pcc-lenshead { padding: 6px 12px; } .pcc-evidence { width: 100%; top: auto; bottom: 0; max-height: 70%; border-left: 0; border-top: 1px solid var(--line2); border-radius: 18px 18px 0 0; animation: none; }
   .pcc-dock { padding-inline: 6px; gap: 2px; } .pcc-dock button { font-size: 13px; padding: 0 2px; }
 }
+.pcc-count { display: none; } /* the engine shows its own count pill */

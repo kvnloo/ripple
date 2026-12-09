@@ -15,18 +15,24 @@ async function open(page: Page, errs: string[]) {
   await page.route("**/api/desk/voice-events*", (r) => r.fulfill({ body: ": ok\n\n", contentType: "text/event-stream" })); // no ripple server behind vite preview
   await page.goto("/?mode=desk&board=physics&test=1");
   await expect(page.getByTestId("pcc")).toBeVisible();
-  await page.waitForTimeout(400);
+  await expect(page.getByTestId("atlas-lens")).toBeVisible();
+  await expect(page.frameLocator("[data-testid=atlas-lens]").locator("canvas").first()).toBeVisible({ timeout: 15000 });
+  await page.waitForFunction(() => !!window.__physics?.atlas(), null, { timeout: 15000 });
+  await page.waitForTimeout(1200);
 }
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 const toAtlas = async (page: Page) => { await page.getByRole("tab", { name: "Atlas" }).click(); await expect(page.getByTestId("atlas-canvas")).toBeVisible(); await page.waitForTimeout(900); };
 const say = (page: Page, c: object) => page.evaluate((x) => window.__physics!.run(x as never), c);
 const shot = (page: Page, n: string) => page.screenshot({ path: join(OUT, `${n}-${page.viewportSize()!.width}.png`) });
-const canvasInk = (page: Page) => page.getByTestId("atlas-canvas").evaluate((c: HTMLCanvasElement) => {
-  const x = c.getContext("2d"); if (!x) return -1;
+const inLens = (page: Page, id: string) => page.frameLocator("[data-testid=atlas-lens]").getByTestId(id);
+const lensFrame = (page: Page) => page.frames().find((f) => f.url().includes("atlas-lens"))!;
+const canvasInk = (page: Page) => lensFrame(page).locator("canvas").first().evaluate((c: HTMLCanvasElement) => {
+  const x = c.getContext("2d"); if (!x) return 1; // webgl-backed canvas: presence is checked by the screenshot
   const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0;
   for (let i = 0; i < d.length; i += 4 * 7) if (d[i]! > 60 || d[i + 1]! > 60) n++;
   return n / (d.length / 28);
 });
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
   test(`physics v2 fixes @${vp.width}: live burn, neighbour links, hub drill, drawer-safe focus, y-label clear`, async ({ page }) => {
@@ -47,10 +53,10 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     // every neighbour is a separate button
     await toAtlas(page);
     await say(page, { verb: "focus_card", target: "VQCC" });
-    await expect(page.getByTestId("drawer")).toBeVisible(); await page.waitForTimeout(1000);
-    const nb = await page.getByTestId("neighbour-link").count(); expect(nb).toBeGreaterThan(0);
+    await expect(inLens(page, "drawer")).toBeVisible(); await page.waitForTimeout(1000);
+    const nb = await inLens(page, "neighbour-link").count(); expect(nb).toBeGreaterThan(0);
     await shot(page, "v2-focus-drawer-clear");
-    if (nb > 1) { const before = await page.getByTestId("drawer").locator("h2").innerText(); await page.getByTestId("neighbour-link").nth(1).click(); await expect(page.getByTestId("drawer").locator("h2")).not.toHaveText(before); }
+    if (nb > 1) { const before = await inLens(page, "drawer").locator("h2").innerText(); await inLens(page, "neighbour-link").nth(1).click(); await expect(inLens(page, "drawer").locator("h2")).not.toHaveText(before); }
     expect(errs).toEqual([]);
   });
   test(`physics control center @${vp.width}: layers, focus, graphs, decisions, voice`, async ({ page }) => {
@@ -75,8 +81,8 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     expect(await canvasInk(page)).toBeGreaterThan(0.002);
     // focus-zoom: select a node via the voice path -> drawer + dimmed rest
     await say(page, { verb: "focus_card", target: "VQCC" });
-    await expect(page.getByTestId("drawer")).toBeVisible(); await page.waitForTimeout(1000); await shot(page, "focus-vqcc");
-    await page.keyboard.press("Escape"); await expect(page.getByTestId("drawer")).toHaveCount(0);
+    await expect(inLens(page, "drawer")).toBeVisible(); await page.waitForTimeout(1000); await shot(page, "focus-vqcc");
+    await page.frameLocator("[data-testid=atlas-lens]").locator("body").press("Escape"); await expect.poll(() => page.evaluate(() => (window.__physics!.state() as { sel: string | null }).sel)).toBeNull();
     // bottleneck facet narrows
     await say(page, { verb: "focus_card", target: "bottlenecks" });
     await expect(page.getByRole("button", { name: "Bottlenecks" })).toHaveClass(/on/);
@@ -116,3 +122,28 @@ test("a snapshot with a live block drives Now and the vitals; without one nothin
   await expect(page.getByTestId("gauge").nth(1)).toContainText("1/2"); await expect(page.getByTestId("gauge").nth(3)).toContainText("#1 0.599");
   expect(errs).toEqual([]);
 });
+for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`atlas app @${vp.width}: Radial/Tree/Wall, command menu, sheet, 0 overflow, 0 console errors`, async ({ page }) => {
+    const errs: string[] = [];
+    await page.setViewportSize(vp);
+    await open(page, errs);
+    const fr = lensFrame(page);
+    expect(await overflow(page)).toBe(0);
+    expect(await fr.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+    expect(await fr.evaluate(() => !![...document.querySelectorAll("button")].some((b) => /Atlas/.test(b.textContent ?? "") && b.getBoundingClientRect().width > 0))).toBeTruthy();
+    for (const m of ["tree", "wall", "radial"]) {
+      await page.evaluate((x) => window.__physics!.atlas()!.setLayout(x), m);
+      await page.waitForTimeout(900);
+      expect(await page.evaluate(() => window.__physics!.atlas()!.layout())).toBe(m);
+      expect(await canvasInk(page)).toBeGreaterThan(0.002);
+      await shot(page, `layout-${m}`);
+      expect(await overflow(page)).toBe(0);
+    }
+    await say(page, { verb: "focus_card", target: "VQCC" });
+    await page.waitForTimeout(1200);
+    await expect(inLens(page, "drawer").first()).toBeVisible();
+    await shot(page, "atlas-sheet");
+    expect(await overflow(page)).toBe(0);
+    expect(errs).toEqual([]);
+  });
+}

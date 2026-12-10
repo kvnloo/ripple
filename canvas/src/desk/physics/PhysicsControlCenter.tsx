@@ -6,6 +6,7 @@ import { AtlasPane, type AtlasApi } from "./AtlasPane";
 import { liveOf } from "./live";
 import { BurnChart, CairnChart, LivePleChart, PleChart, SquaresChart, VqccChart } from "./charts";
 import { SingularityLens } from "./SingularityLens";
+import { WarRoomLens } from "./WarRoomLens";
 import {
   DEFAULT_VIEW, LENSES, LENS_CHARTS, asZoom, atlasInput, climbNode, evidenceFor, intentOf, isLens, isSnapshot, lanesOf, laneNames,
   lensOfChart, lensOfTab, nextView, nowCard, stagesOf, visibleItems, visibleLinks, vitals,
@@ -23,7 +24,7 @@ const CHARTS: Record<string, { title: string; sub: string; el: (s: Snapshot) => 
   cairn: { title: "Cairn AutoKernel waves", sub: "speedup per kernel, wave by wave", el: (s) => <CairnChart t={s.telemetry} /> },
   burn: { title: "Compute burn and runway", sub: "Stage-1 allocation against the cap", el: (s) => <BurnChart t={s.telemetry} /> },
 };
-const LENS_TITLE: Record<Lens, string> = { singularity: "3D Singularity Arena", money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions" };
+const LENS_TITLE: Record<Lens, string> = { warroom: "War Room", singularity: "3D Singularity Arena", money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions" };
 /** A lens with no Z1 chart set of its own shows the whole sheet through Z2 only. */
 type Where = { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number };
 
@@ -199,6 +200,7 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
         )}
 
         {lens === "singularity" && <SingularityLens snap={snap} onOpenLens={go} />}
+        {lens === "warroom" && <WarRoomLens snap={snap} onOpenLens={go} />}
 
         {lens === "atlas" && (
           <section className="pcc-atlas">

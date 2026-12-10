@@ -15,8 +15,8 @@ const withLive = (o: { now?: unknown; runway?: Record<string, unknown>; ple?: Re
 const T = (id: string, cur: number | null, solver: unknown = null) => ({ id, status_code: "running", baseline: L(null), current: L(cur), trap: L(null), solver });
 
 describe("physics v2 shell model", () => {
-  it("has exactly 6 lenses and maps the old voice tabs onto them", () => {
-    expect(LENSES.map(([k]) => k)).toEqual(["singularity", "money", "climb", "compete", "atlas", "decisions"]);
+  it("has exactly 7 lenses and maps the old voice tabs onto them", () => {
+    expect(LENSES.map(([k]) => k)).toEqual(["warroom", "singularity", "money", "climb", "compete", "atlas", "decisions"]);
     expect([lensOfTab("charts"), lensOfTab("control"), lensOfTab("atlas")]).toEqual(["climb", "decisions", "atlas"]);
     expect(lensOfChart("burn")).toBe("money"); expect(lensOfChart("ple")).toBe("compete"); expect(lensOfChart("vqcc")).toBe("climb");
     expect(isLens("money")).toBe(true); expect(isLens("charts")).toBe(false);

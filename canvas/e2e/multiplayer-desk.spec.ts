@@ -57,9 +57,9 @@ async function openDesk(browser: Browser, base: string, viewport: { width: numbe
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("response", (r) => { if (r.status() >= 400 && r.url().startsWith(base)) errors.push(`${r.status()} ${r.url()}`); });
   await page.goto(`${base}/?mode=desk&board=physics`);
-  await expect(page.getByTestId("pcc")).toBeVisible();
+  await expect(page.getByTestId("board")).toBeVisible();
   await expect(page.getByTestId("room-presence")).toHaveAttribute("data-connected", "1");
-  // the presence bar sits in the PCC header, outside .dk: it must carry its own token scope (an unscoped bar renders with gap:0, no pill chrome)
+  // the presence bar sits in the board top bar, outside .dk: it must carry its own token scope (an unscoped bar renders with gap:0, no pill chrome)
   await expect(page.getByTestId("room-presence")).toHaveCSS("column-gap", "8px");
   await expect(page.getByTestId("room-invite")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   return { ctx, page, errors };
@@ -103,9 +103,9 @@ for (const vp of VIEWPORTS) {
       await expect(B.page.getByTestId("room-peer")).toContainText("Ada Lovelace");
 
       // a decision picked in A shows live in B
-      for (const p of [A.page, B.page]) await p.getByRole("tab", { name: "Decisions" }).click();
+      for (const p of [A.page, B.page]) { await p.getByTestId("view-btn").click(); await p.getByTestId("view-btn-menu").getByRole("menuitemradio", { name: /^Decisions/ }).click(); }
       const decA = A.page.getByTestId("decision").first();
-      const action = decA.locator(".pcc-acts button").first();
+      const action = decA.locator(".bd-acts button").first();
       const kind = (await action.textContent())!.trim();
       await action.click();
       await expect(action).toHaveAttribute("aria-pressed", "true");
@@ -182,7 +182,7 @@ for (const vp of VIEWPORTS) {
     try {
       const A = await openDesk(browser, srv.base, vp, "Ada Lovelace"); ctxs.push(A.ctx);
       const B = await openDesk(browser, srv.base, vp, "Bea Bot"); ctxs.push(B.ctx);
-      const mode = (p: Page) => p.getByTestId("pcc");
+      const mode = (p: Page) => p.getByTestId("board");
       // both start on Z0 Now: one primary action, four vital strips, five dock items
       for (const p of [A.page, B.page]) {
         await expect(mode(p)).toHaveAttribute("data-zoom", "0");

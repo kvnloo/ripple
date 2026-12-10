@@ -20,7 +20,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.goto("/?mode=desk&board=physics&test=1");
     await expect(page.getByTestId("pcc")).toBeVisible();
     await page.waitForTimeout(1200);
-    await page.evaluate(() => (window as any).__physics!.run({ verb: "focus_card", target: "show the graphs" }));
+    await page.getByRole("tab", { name: "Compete" }).click();
     const card = page.getByTestId("chart-ple");
     await card.scrollIntoViewIfNeeded();
     const live = JSON.parse(SNAP).live;

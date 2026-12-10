@@ -27,90 +27,57 @@ const costToX = (usd: number): number => {
 };
 const scoreToY = (s: number): number => -1.0 + Math.max(0, Math.min(1, s)) * 2.0;
 const offloadToZ = (o: number): number => -1.0 + Math.max(0, Math.min(1, o)) * 2.0;
+/** No baked-in field. Every node below comes from the live snapshot (`live.ple.arms`); hollow arms are never plotted. */
+
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const slug = (s: string) => s.replace(/^profile:/, "").replace(/^vm:/, "vm·");
 
-const COMPETITORS: Omit<ArenaNode, "group" | "color">[] = [
-  { id: "c-hermes", name: "Baseline · Hermes (Neon)", short: "Hermes 0.53", score: 0.525, usd: 18.13, offload: 0.08, detail: "Hidden-56 ref: 0.525 @ $18.13/task" },
-  { id: "c-cc", name: "Baseline · Claude-Code (Neon)", short: "CC 0.52", score: 0.519, usd: 10.71, offload: 0.14, detail: "Hidden-56 ref: 0.519 @ $10.71/task" },
-  { id: "c-agy", name: "Baseline · Agy (Neon)", short: "Agy 0.51", score: 0.507, usd: 10.13, offload: 0.15, detail: "Hidden-56 ref: 0.507 @ $10.13/task" },
-  { id: "c-opus", name: "Baseline · Opus 5.5 (OpenHands)", short: "Opus 0.49", score: 0.486, usd: 14.87, offload: 0.10, detail: "Hidden-56 ref: 0.486 @ $14.87/task" },
-  { id: "c-carbon", name: "Baseline · Carbon (Agy)", short: "Carbon 0.47", score: 0.468, usd: 7.16, offload: 0.18, detail: "Hidden-56 ref: 0.468 @ $7.16/task" },
-  { id: "c-hyd", name: "Baseline · Hydrogen (CC)", short: "Hyd 0.43", score: 0.430, usd: 4.79, offload: 0.22, detail: "Hidden-56 ref: 0.430 @ $4.79/task" },
-];
-
-function deriveArenaMetrics(live: Live | null, simT: number) {
+function deriveArenaMetrics(live: Live | null) {
   const arms = live?.ple.arms ?? [];
-  const p1Arm = arms.find((a) => /distilled-p1|pstack/i.test(a.id) || /pstack/i.test(a.label));
-  const hydArm = arms.find((a) => /hydrogen/i.test(a.id) || /hydrogen/i.test(a.label));
-  const v3Arm = arms.find((a) => /v3/i.test(a.id) || /v3/i.test(a.label));
-  const stockArm = arms.find((a) => /stock/i.test(a.id) || /stock/i.test(a.label));
-
-  const liveP1Score = val(p1Arm?.mean) ?? 0.856;
-  const liveP1Usd = val(p1Arm?.usd_per_task) ?? 7.89;
-  const liveHydScore = val(hydArm?.mean) ?? 0.880;
-  const liveHydUsd = val(hydArm?.usd_per_task) ?? 3.01;
-  const liveV3Score = val(v3Arm?.mean) ?? 0.690;
-  const liveV3Usd = val(v3Arm?.usd_per_task) ?? 10.20;
-  const liveStockScore = val(stockArm?.mean) ?? 0.525;
-  const liveStockUsd = val(stockArm?.usd_per_task) ?? 9.50;
-
+  const th = live?.ple.threshold ?? 0.9;
   const tasks = live?.ple.tasks ?? [];
-  const solvedCountLive = val(live?.ple.solvers) ?? (tasks.filter((t) => t.solver).length || 3);
-  const taskTotal = tasks.length || 15;
-  const windTask = tasks.find((t) => t.id.includes("wind-diaphragm"));
-  const windScoreLive = val(windTask?.current) ?? 0.176;
-
-  const qualityPath: ArenaNode[] = [
-    { id: "q0", name: "Stock Hermes (p1_r1)", short: "Stock", score: liveStockScore, usd: liveStockUsd, offload: 0.12, detail: `Measured ${liveStockScore.toFixed(3)} @ $${liveStockUsd.toFixed(2)} (cliff breaches)`, group: "quality", color: "#6ea8ff" },
-    { id: "q1", name: "ple-audit-v3 (p1_r1)", short: "v3", score: liveV3Score, usd: liveV3Usd, offload: 0.36, detail: `Measured ${liveV3Score.toFixed(3)} (+${(liveV3Score - liveStockScore).toFixed(3)} vs Stock, 0 cliffs)`, group: "quality", color: "#6ea8ff" },
-    { id: "q2", name: "P1 Distilled pstack (667B)", short: `P1 ${liveP1Score.toFixed(2)}`, score: liveP1Score, usd: liveP1Usd, offload: 0.56, detail: `Measured ${liveP1Score.toFixed(3)} @ $${liveP1Usd.toFixed(2)}/task · 0 cliff calls`, group: "quality", color: "#6ea8ff", isTip: simT <= 0.02 },
-  ];
-
-  const cheapPath: ArenaNode[] = [
-    { id: "x0", name: "Gemma-4 Raw (MaaS)", short: "Gemma", score: 0.196, usd: 0.16, offload: 0.16, detail: "Measured 0.196 @ $0.16/task · raw without AutoKernels", group: "cheap", color: "#6fb8ad" },
-    { id: "x1", name: "Flash Overnight e3", short: "Flash", score: 0.254, usd: 0.82, offload: 0.28, detail: "Measured 0.254 @ $0.82/task · 0.309 Sc/$", group: "cheap", color: "#6fb8ad" },
-    { id: "x2", name: "Hydrogen + PNANO", short: `Hyd ${liveHydScore.toFixed(2)} ($${liveHydUsd.toFixed(1)})`, score: liveHydScore, usd: liveHydUsd, offload: 0.72, detail: `Measured ${liveHydScore.toFixed(3)} @ $${liveHydUsd.toFixed(2)} (0 clashes, 6× cheaper)`, group: "cheap", color: "#6fb8ad", isTip: simT <= 0.02 },
-  ];
-
-  const refPath: ArenaNode[] = [
-    { id: "z0", name: "e3 Unchecked IFC", short: "e3", score: 0.310, usd: 1.50, offload: 0.20, detail: "280 hard clashes · pure LLM geometry", group: "ref", color: "#9be36b" },
-    { id: "z1", name: "e5 Geometry Gate", short: "e5", score: 0.680, usd: 1.90, offload: 0.62, detail: "0 hard clashes · deterministic ifc_geometry_gate", group: "ref", color: "#9be36b" },
-    { id: "z2", name: "Side Quest · Golden Ref (train_15)", short: `Ref 0.93 (${solvedCountLive}/${taskTotal})`, score: 0.927, usd: 0.12, offload: 0.93, detail: `Non-submission reference: ${solvedCountLive}/${taskTotal} ≥ 0.90 in 7–8s @ $0.00`, group: "ref", color: "#9be36b", isTip: simT <= 0.02 },
-  ];
-
-  if (simT > 0.02) {
-    const qScore = lerp(liveP1Score, 0.948, simT);
-    const qUsd = Math.pow(10, lerp(Math.log10(liveP1Usd), Math.log10(1.10), simT));
-    qualityPath.push({ id: "q3", name: "P5 Winners Union + Rollback", short: `P5 ${qScore.toFixed(2)}`, score: qScore, usd: qUsd, offload: lerp(0.56, 0.88, simT), detail: `Sim +${Math.round(simT * 100)}%: ${qScore.toFixed(3)} @ $${qUsd.toFixed(2)}/task`, group: "quality", color: "#6ea8ff", isTip: true, simulated: true });
-
-    const xScore = lerp(liveHydScore, 0.938, simT);
-    const xUsd = Math.pow(10, lerp(Math.log10(liveHydUsd), Math.log10(0.42), simT));
-    cheapPath.push({ id: "x3", name: "Shadow Student Cascade", short: `Shadow ${xScore.toFixed(2)} ($${xUsd.toFixed(2)})`, score: xScore, usd: xUsd, offload: lerp(0.72, 0.91, simT), detail: `Sim +${Math.round(simT * 100)}%: ${xScore.toFixed(3)} @ $${xUsd.toFixed(2)}/task`, group: "cheap", color: "#6fb8ad", isTip: true, simulated: true });
-
-    const zScore = lerp(0.927, 0.955, simT);
-    refPath.push({ id: "z3", name: "General AutoKernels v2", short: `Kernels ${zScore.toFixed(2)}`, score: zScore, usd: 0.14, offload: lerp(0.93, 0.96, simT), detail: `Sim +${Math.round(simT * 100)}%: 15/15 train_15 distilled into reusable libraries`, group: "ref", color: "#9be36b", isTip: true, simulated: true });
-  }
+  const measured = arms.filter((a) => val(a.mean) != null && val(a.usd_per_task) != null);
+  const maxN = Math.max(1, tasks.length, ...arms.map((a) => a.n));
+  const mk = (a: (typeof arms)[number], group: ArenaNode["group"], color: string): ArenaNode => {
+    const m = val(a.mean)!, u = val(a.usd_per_task)!;
+    return { id: a.id, name: slug(a.label || a.id), short: `${slug(a.label || a.id)} ${m.toFixed(2)}`, score: m, usd: u, offload: Math.min(1, a.n / maxN),
+      detail: `Measured ${m.toFixed(3)} @ $${u.toFixed(2)}/task · n=${a.n}/${maxN}${(val(a.cliff_calls) ?? 0) > 0 ? ` · ${val(a.cliff_calls)} cliff calls` : ""}`, group, color };
+  };
+  // Pareto frontier: no other measured arm is both cheaper and better.
+  const frontier = measured.filter((a) => !measured.some((b) => b !== a && val(b.usd_per_task)! <= val(a.usd_per_task)! && val(b.mean)! >= val(a.mean)! && (val(b.usd_per_task)! < val(a.usd_per_task)! || val(b.mean)! > val(a.mean)!)))
+    .sort((a, b) => val(b.usd_per_task)! - val(a.usd_per_task)!);
+  const fIds = new Set(frontier.map((a) => a.id));
+  const best = measured.reduce<(typeof arms)[number] | null>((p, a) => (p == null || val(a.mean)! > val(p.mean)! ? a : p), null);
+  const cheapest = measured.reduce<(typeof arms)[number] | null>((p, a) => (p == null || val(a.usd_per_task)! < val(p.usd_per_task)! ? a : p), null);
+  const qualityPath: ArenaNode[] = frontier.map((a, i) => ({ ...mk(a, "quality", "#6ea8ff"), isTip: i === frontier.length - 1 }));
+  const cheapPath: ArenaNode[] = [];
+  const refPath: ArenaNode[] = [];
+  const others: ArenaNode[] = measured.filter((a) => !fIds.has(a.id)).map((a) => mk(a, "comp", "#8d887c"));
+  const hollowArms = arms.filter((a) => !measured.includes(a));
 
   const crown: ArenaNode = {
-    id: "crown", name: "★ SINGULARITY CROWN", short: "★ SINGULARITY",
-    score: 0.96, usd: 0.32, offload: 0.95,
-    detail: "Guaranteed Win Apex: Score ≥ 0.95 · Cost ≤ $0.40 · AutoKernel Offload · UN-DOMINATABLE",
+    id: "crown", name: "★ TARGET", short: `★ TARGET ≥${th.toFixed(2)}`,
+    score: Math.max(th, 0.9), usd: cheapest ? val(cheapest.usd_per_task)! : 1, offload: 1,
+    detail: `Goal, not a measurement: graded mean ≥ ${th.toFixed(2)} at or below the cheapest measured arm's $/task, across all ${maxN} tasks.`,
     group: "crown", color: "#d7b986", isTip: true,
   };
 
-  const convPct = Math.round(lerp(58, 99, simT));
-  const hudQual = lerp(liveP1Score, 0.948, simT);
-  const hudCost = Math.pow(10, lerp(Math.log10(liveHydUsd), Math.log10(0.42), simT));
-  const b2Done = Math.round(lerp(solvedCountLive, taskTotal, simT));
-  const b3Score = lerp(windScoreLive, 0.92, simT);
+  const atTarget = tasks.filter((t) => (val(t.current) ?? -1) >= th).length;
+  const scored = tasks.map((t) => val(t.current)).filter((x): x is number => x != null);
+  const hardest = scored.length ? Math.min(...scored) : null;
   const burnHr = val(live?.cost.burn_hr);
   const pacePct = val(live?.cost.runway.pace_pct);
   const kaggle = live?.cost.kaggle ?? [];
+  const solvers = val(live?.ple.solvers) ?? tasks.filter((t) => t.solver).length;
+  const bestMean = best ? val(best.mean)! : null;
+  const bestUsd = best ? val(best.usd_per_task)! : null;
+  const cheapUsd = cheapest ? val(cheapest.usd_per_task)! : null;
 
   return {
-    qualityPath, cheapPath, refPath, crown,
-    convPct, hudQual, hudCost, b2Done, taskTotal, b3Score,
-    burnHr, pacePct, kaggle, liveP1Score, liveHydUsd, liveHydScore,
+    qualityPath, cheapPath, refPath, others, crown, th, hollowArms, armsTotal: arms.length, measuredTotal: measured.length,
+    taskTotal: tasks.length, atTarget, hardest, solvers, burnHr, pacePct, kaggle,
+    bestMean, bestUsd, bestLabel: best ? slug(best.label || best.id) : null, cheapUsd, cheapLabel: cheapest ? slug(cheapest.label || cheapest.id) : null,
+    fullArms: arms.filter((a) => a.n >= maxN && maxN > 1).length, frontierN: frontier.length,
   };
 }
 
@@ -134,15 +101,15 @@ function Ring({ pct, color }: { pct: number; color: string }) {
 export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLens: (l: Lens) => void }) {
   const live = useMemo(() => liveOf(snap), [snap]);
   const theme = useMemo(() => themeFromSearch(typeof window === "undefined" ? "" : window.location.search), []);
-  const [simPct, setSimPct] = useState(0);
+  
   const [cam, setCam] = useState<CamPreset>("iso");
   const [spinning, setSpinning] = useState(true);
   const [hovered, setHovered] = useState<ArenaNode | null>(null);
   const [picked, setPicked] = useState<ArenaNode | null>(null);
   const [rendererKind, setRendererKind] = useState<"webgl" | "canvas2d">("webgl");
 
-  const simT = simPct / 100;
-  const data = useMemo(() => deriveArenaMetrics(live, simT), [live, simT]);
+  const simT = 0;
+  const data = useMemo(() => deriveArenaMetrics(live), [live]);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const labelLayerRef = useRef<HTMLDivElement | null>(null);
@@ -336,8 +303,8 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
       // Field baselines
       const compGeo = new THREE.SphereGeometry(0.04, 16, 16);
       const compMat = new THREE.MeshStandardMaterial({ color: T.comp, emissive: 0x4a1a14, emissiveIntensity: 0.35, roughness: 0.4 });
-      for (const c of COMPETITORS) {
-        const node: ArenaNode = { ...c, group: "comp", color: "#d8786b" };
+      for (const c of d.others) {
+        const node: ArenaNode = c;
         const pos = new THREE.Vector3(costToX(c.usd), scoreToY(c.score), offloadToZ(c.offload));
         const m = new THREE.Mesh(compGeo, compMat);
         m.position.copy(pos);
@@ -502,9 +469,9 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
 
     // ----- 2D labels with collision repulsion -----
     const axisAnchors: LabelSpec[] = [
-      { id: "ax-x", text: "X · COST ($20 → $0.10)", pos: new THREE.Vector3(0, -1.06, 1.06), color: "#8d887c", pri: 1, kind: "axis" },
+      { id: "ax-x", text: "X · $ PER TASK (log)", pos: new THREE.Vector3(0, -1.06, 1.06), color: "#8d887c", pri: 1, kind: "axis" },
       { id: "ax-y", text: "Y · SCORE", pos: new THREE.Vector3(-1.06, 1.0, 1.06), color: "#8d887c", pri: 1, kind: "axis" },
-      { id: "ax-z", text: "Z · OFFLOAD", pos: new THREE.Vector3(1.06, -1.06, 0), color: "#8d887c", pri: 1, kind: "axis" },
+      { id: "ax-z", text: "Z · EVIDENCE n", pos: new THREE.Vector3(1.06, -1.06, 0), color: "#8d887c", pri: 1, kind: "axis" },
     ];
     const sizes = new Map<string, { w: number; h: number; text: string }>();
     const lastChoice = new Map<string, number>();
@@ -585,7 +552,7 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
 
     // ----- loop -----
     let rafId = 0;
-    let lastSig = `${simT}|${data.liveP1Score}|${data.b2Done}`;
+    let lastSig = `${simT}|${data.bestMean}|${data.atTarget}`;
     let clock = 0;
     let lastT = performance.now();
     const camDir = new THREE.Vector3();
@@ -598,7 +565,7 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
       clock += dt;
       du.uTime.value = clock;
       const st = stateRef.current;
-      const curSig = `${st.simT}|${st.data.liveP1Score}|${st.data.b2Done}`;
+      const curSig = `${st.simT}|${st.data.bestMean}|${st.data.atTarget}`;
       if (curSig !== lastSig) { lastSig = curSig; rebuildDynamic(); fitKey = ""; }
       const tg = targetRef.current;
       if (st.spinning && pointers.size === 0 && !reduced) tg.yaw += dt * 0.18;
@@ -674,13 +641,14 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const hudCostOk = data.hudCost <= 1.0;
+  const f2 = (n: number | null, d = 3) => (n == null ? "—" : n.toFixed(d));
+  const th = data.th;
   const gates = [
-    { n: 1, title: "Break the G=0 structural cliff", val: `P1 ${data.liveP1Score.toFixed(3)} · 0 cliff calls`, pct: 1, done: true, color: "var(--cy)" },
-    { n: 2, title: "Side quest · Golden Ref (train_15)", val: `${data.b2Done} / ${data.taskTotal} ≥ 0.90 · 8 s · $0`, pct: data.b2Done / data.taskTotal, done: data.b2Done >= data.taskTotal, color: "#9be36b" },
-    { n: 3, title: "Slay the hardest boss · Wind Diaphragm", val: `${data.b3Score.toFixed(3)} of 0.90 · 1.6 s`, pct: Math.min(1, data.b3Score / 0.9), done: data.b3Score >= 0.9, color: "var(--gold)" },
-    { n: 4, title: "Cheap-model parity (< $1 / task)", val: `Hydrogen ${data.liveHydScore.toFixed(2)} @ $${data.hudCost.toFixed(2)}`, pct: Math.max(0, Math.min(1, Math.log10(18.13 / data.hudCost) / Math.log10(18.13))), done: hudCostOk, color: "#6ea8ff" },
-    { n: 5, title: "Final crown · sealed 7-holdout + 2nd family", val: simT > 0.85 ? "UNLOCKED (simulated)" : "7 / 7 sealed · ready", pct: simT, done: simT > 0.85, color: "#b79cff" },
+    { n: 1, title: "Best measured arm vs target", val: data.bestMean != null ? `${data.bestLabel} ${f2(data.bestMean)} of ${th.toFixed(2)}` : "no measured arm yet", pct: data.bestMean != null ? Math.min(1, data.bestMean / th) : 0, done: data.bestMean != null && data.bestMean >= th, color: "var(--cy)" },
+    { n: 2, title: "Dev tasks at target", val: data.taskTotal ? `${data.atTarget} / ${data.taskTotal} ≥ ${th.toFixed(2)}` : "no tasks in snapshot", pct: data.taskTotal ? data.atTarget / data.taskTotal : 0, done: data.taskTotal > 0 && data.atTarget >= data.taskTotal, color: "#9be36b" },
+    { n: 3, title: "Hardest task so far", val: data.hardest != null ? `${f2(data.hardest)} of ${th.toFixed(2)}` : "no scored task yet", pct: data.hardest != null ? Math.min(1, data.hardest / th) : 0, done: data.hardest != null && data.hardest >= th, color: "var(--gold)" },
+    { n: 4, title: "Cheapest measured arm", val: data.cheapUsd != null ? `${data.cheapLabel} $${data.cheapUsd.toFixed(2)}/task` : "no measured cost yet", pct: data.cheapUsd != null ? Math.max(0, Math.min(1, 1 - Math.log10(Math.max(1, data.cheapUsd)) / 1.3)) : 0, done: data.cheapUsd != null && data.cheapUsd < 1, color: "#6ea8ff" },
+    { n: 5, title: "Kaggle submission", val: (() => { const k = data.kaggle.find((x) => /ple/i.test(x.slug + x.name)); const s = val(k?.subs); return s == null ? "unknown" : s === 0 ? "none submitted yet" : `${s} submitted`; })(), pct: 0, done: false, color: "#b79cff" },
   ];
   const clearedCount = gates.filter((g) => g.done).length;
   const activeGate = gates.find((g) => !g.done)?.n ?? 0;
@@ -690,19 +658,19 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
     <section className="pcc-sing" data-testid="singularity-lens" data-theme={theme.id} aria-label="3D Pareto Singularity Arena">
       <div className="pcc-sing-hud">
         <div className="pcc-sing-kpi">
-          <span>Singularity lock</span>
-          <b className="is-gold">{data.convPct}%</b>
-          <small>{simT > 0.8 ? "All vectors converged" : "3 vectors pulling to apex"}</small>
+          <span>Arms measured</span>
+          <b className="is-gold">{data.measuredTotal} / {data.armsTotal}</b>
+          <small>{data.hollowArms.length ? `${data.hollowArms.length} hollow, not plotted` : "all arms plotted"}</small>
         </div>
         <div className="pcc-sing-kpi">
-          <span>Frontier quality · Y</span>
-          <b className="is-cy">{data.hudQual.toFixed(3)}</b>
-          <small>+{Math.max(0, data.hudQual - 0.525).toFixed(2)} over Stock Hermes</small>
+          <span>Best quality · Y</span>
+          <b className="is-cy">{f2(data.bestMean)}</b>
+          <small>{data.bestLabel ?? "no measured arm"}{data.bestUsd != null ? ` · $${data.bestUsd.toFixed(2)}/task` : ""}</small>
         </div>
         <div className="pcc-sing-kpi">
-          <span>Target unit cost · X</span>
-          <b>${data.hudCost.toFixed(2)}</b>
-          <small>{Math.round(18.13 / data.hudCost)}× cheaper than the field top</small>
+          <span>Cheapest measured · X</span>
+          <b>{data.cheapUsd != null ? `$${data.cheapUsd.toFixed(2)}` : "—"}</b>
+          <small>{data.cheapLabel ?? "no measured cost"}</small>
         </div>
         <div className="pcc-sing-kpi">
           <span>Live GCP burn</span>
@@ -715,7 +683,7 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
         <div className="pcc-sing-bar">
           <div className="pcc-sing-title">
             <h3>3D Pareto Singularity Arena</h3>
-            <span className="pcc-sing-pill">{simT > 0 ? "SIMULATED" : "MEASURED NOW"}</span>
+            <span className="pcc-sing-pill">MEASURED NOW</span>
             <span className="pcc-sing-pill is-mute">{rendererKind === "webgl" ? `Look ${theme.id.toUpperCase()} · ${theme.name}` : "2D fallback"}</span>
           </div>
           <div className="pcc-sing-ctrls" role="group" aria-label="3D camera presets">
@@ -742,43 +710,28 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
               <dl>
                 <div><dt>Score</dt><dd>{inspect.score.toFixed(3)}</dd></div>
                 <div><dt>$ / task</dt><dd>${inspect.usd.toFixed(2)}</dd></div>
-                <div><dt>Offload</dt><dd>{Math.round(inspect.offload * 100)}%</dd></div>
+                <div><dt>Evidence</dt><dd>{Math.round(inspect.offload * 100)}% of tasks</dd></div>
               </dl>
             </>
           ) : (
             <div className="pcc-sing-inspect-main">
               <strong>Drag to orbit · pinch or scroll to zoom</strong>
-              <span>Hover or tap any node to read its score, $/task and kernel offload.</span>
+              <span>Hover or tap any node to read its score, $/task and how many tasks it was graded on.</span>
             </div>
           )}
         </div>
 
         <div className="pcc-sing-legend">
-          <span><i style={{ background: "#" + theme.crown.toString(16).padStart(6, "0") }} />★ Singularity (≥0.95, ≤$0.40)</span>
-          <span><i style={{ background: "#" + theme.quality.toString(16).padStart(6, "0") }} />Main · Profile tournament</span>
-          <span><i style={{ background: "#" + theme.cheap.toString(16).padStart(6, "0") }} />Main · Cheap-model parity</span>
-          <span><i style={{ background: "#" + theme.ref.toString(16).padStart(6, "0") }} />Side · Golden Ref</span>
-          <span><i style={{ background: "#" + theme.comp.toString(16).padStart(6, "0") }} />Hidden-56 field</span>
+          <span><i style={{ background: "#" + theme.crown.toString(16).padStart(6, "0") }} />★ Target (goal, not measured)</span>
+          <span><i style={{ background: "#" + theme.quality.toString(16).padStart(6, "0") }} />Pareto frontier (measured)</span>
+          <span><i style={{ background: "#" + theme.comp.toString(16).padStart(6, "0") }} />Other measured arms</span>
         </div>
 
-        <div className="pcc-sing-slider">
-          <div className="pcc-sing-slider-ends">
-            <button className={simPct === 0 ? "on" : ""} onClick={() => setSimPct(0)}>LIVE TODAY</button>
-            <b>{simPct === 0 ? "Measured now" : `Moonshot sim +${simPct}%`}</b>
-            <button className={simPct === 100 ? "on" : ""} onClick={() => setSimPct(100)}>MOONSHOT SIM</button>
-          </div>
-          <div className="pcc-sing-track">
-            <input id="pcc-sim-range" aria-label="Live today to moonshot simulation" type="range" min={0} max={100} step={1} value={simPct} onChange={(e) => setSimPct(Number(e.target.value))} />
-            <div className="pcc-sing-ticks" aria-hidden="true">
-              {[0, 25, 50, 75, 100].map((t) => <i key={t} className={simPct >= t ? "on" : ""} />)}
-            </div>
-          </div>
-        </div>
       </div>
 
       <article className="pcc-card pcc-gates">
         <div className="pcc-sing-sechead">
-          <h2>Boss gates</h2>
+          <h2>Gates</h2>
           <span>{clearedCount} / 5 CLEARED{activeGate ? ` · NOW GATE ${activeGate}` : ""}</span>
         </div>
         <ol className="pcc-gate-rail">
@@ -790,7 +743,7 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
               </div>
               <b>{g.title}</b>
               <small>{g.val}</small>
-              <span className="pcc-gate-state">{g.done ? "CLEARED" : g.n === activeGate ? "ACTIVE" : "SEALED"}</span>
+              <span className="pcc-gate-state">{g.done ? "CLEARED" : g.n === activeGate ? "ACTIVE" : "OPEN"}</span>
             </li>
           ))}
         </ol>
@@ -798,20 +751,20 @@ export function SingularityLens({ snap, onOpenLens }: { snap: Snapshot; onOpenLe
 
       <div className="pcc-sing-grid">
         <article className="pcc-card">
-          <div className="pcc-sing-sechead"><h2>Side quest</h2><span>NON-SUBMISSION REFERENCE</span></div>
+          <div className="pcc-sing-sechead"><h2>Deterministic solvers</h2><span>LIVE TASKS</span></div>
           <div className="pcc-side">
-            <div className="pcc-side-big"><b>{data.b2Done}<small> / {data.taskTotal}</small></b><span>train_15 ≥ 0.90</span></div>
-            <p>Golden Ref solves {data.b2Done} of {data.taskTotal} in 7–8 s at $0. It proves the kernels, it never ships. Its tools (highspy, Cholesky, FTS5, fitz) become the reusable library the main quest distils.</p>
+            <div className="pcc-side-big"><b>{data.solvers}<small> / {data.taskTotal}</small></b><span>tasks with a $0 solver</span></div>
+            <p>Tasks where a deterministic solver already exists. Source: live.ple.solvers / live.ple.tasks.</p>
           </div>
         </article>
 
         <article className="pcc-card">
-          <div className="pcc-sing-sechead"><h2>Main-quest distillation funnel</h2><span>0 WEIGHT TRAINING</span></div>
+          <div className="pcc-sing-sechead"><h2>Convergence funnel</h2><span>FROM THE LIVE LEADERBOARD</span></div>
           <ol className="pcc-funnel">
-            <li style={{ width: "100%" }}><em>M1</em><div><b>50 profiles</b><small>≤1 KB rules + tool contracts, mass-distilled on Studio</small></div><span>$0 GCP</span></li>
-            <li style={{ width: "78%" }}><em>M2</em><div><b>Lazy glance → top 5</b><small>pre-screen generality, novelty, G=0 coverage</small></div><span>50 → 5</span></li>
-            <li style={{ width: "58%" }}><em>M3</em><div><b>Hard-boss duel</b><small>beat P1 ({data.liveP1Score.toFixed(2)}) · low→high effort in one model</small></div><span>5 → 1</span></li>
-            <li style={{ width: "40%" }} className="is-crown"><em>★</em><div><b>P5 crown</b></div><span>{simT > 0 ? `${data.hudQual.toFixed(2)} sim` : "target"}</span></li>
+            <li style={{ width: "100%" }}><em>1</em><div><b>{data.armsTotal} arms</b><small>profiles and live VM probes on the shared board</small></div><span>{data.armsTotal}</span></li>
+            <li style={{ width: "78%" }}><em>2</em><div><b>{data.measuredTotal} with cost and score</b><small>hollow arms are never plotted at $0</small></div><span>{data.measuredTotal}</span></li>
+            <li style={{ width: "58%" }}><em>3</em><div><b>{data.fullArms} graded on all tasks</b><small>n equals the dev set</small></div><span>{data.fullArms}</span></li>
+            <li style={{ width: "40%" }} className="is-crown"><em>★</em><div><b>{data.frontierN} on the frontier</b></div><span>{data.bestMean != null && data.bestMean >= th ? "at target" : "target"}</span></li>
           </ol>
         </article>
       </div>

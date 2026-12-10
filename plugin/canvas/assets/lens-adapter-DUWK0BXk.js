@@ -129,6 +129,11 @@ function leaderboardOf(l) {
 		oursHollow: ours == null
 	};
 }
+/** Budget separation: the $5k Stage-1 cap and the $90k credit grant are different budgets and must never be summed or merged. */
+var budgets = (l) => ({
+	stage1Cap: val(l.cost.stage1_cap),
+	creditBudget: val(l.cost.runway.credit_budget)
+});
 // src/desk/physics/model.ts
 var isSnapshot = (v) => {
 	const s = v;
@@ -410,6 +415,8 @@ function nextView(v, i) {
 	}
 }
 var LENSES = [
+	["warroom", "War Room"],
+	["singularity", "Arena"],
 	["money", "Money"],
 	["climb", "Climb"],
 	["compete", "Compete"],
@@ -1047,4 +1054,4 @@ function buildLensAdapter(o) {
 		}
 	};
 }
-export { vitals as C, paretoOf as E, visibleLinks as S, liveOf as T, lensOfTab as _, LENSES as a, stagesOf as b, atlasInput as c, intentOf as d, isLens as f, lensOfChart as g, lanesOf as h, DEFAULT_VIEW as i, climbNode as l, laneNames as m, buildLensItems as n, LENS_CHARTS as o, isSnapshot as p, sharedNeighbours as r, asZoom as s, buildLensAdapter as t, evidenceFor as u, nextView as v, leaderboardOf as w, visibleItems as x, nowCard as y };
+export { vitals as C, paretoOf as D, liveOf as E, runwayOf as O, visibleLinks as S, leaderboardOf as T, lensOfTab as _, LENSES as a, stagesOf as b, atlasInput as c, intentOf as d, isLens as f, lensOfChart as g, lanesOf as h, DEFAULT_VIEW as i, val as k, climbNode as l, laneNames as m, buildLensItems as n, LENS_CHARTS as o, isSnapshot as p, sharedNeighbours as r, asZoom as s, buildLensAdapter as t, evidenceFor as u, nextView as v, budgets as w, visibleItems as x, nowCard as y };

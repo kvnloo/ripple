@@ -34,7 +34,40 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
         const b = await c.boundingBox(); expect(b!.x).toBeGreaterThanOrEqual(box!.x); expect(b!.x + b!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
       }
     }
-    await card.screenshot({ path: join(OUT, `compete-${vp.width}.png`) });
+    if (live) {
+      // table and chart are one control: every arm has a row (hollow ones included), rows sort, and hover/click lights the matching dot
+      await expect(card.getByTestId("lb-row")).toHaveCount(live.ple.arms.length);
+      const first = card.getByTestId("lb-row").first();
+      const sortedBefore = await card.getByTestId("lb-row").evaluateAll((r) => r.map((x) => x.getAttribute("data-arm")));
+      await card.getByTestId("lb-sort-label").click();
+      const sortedAfter = await card.getByTestId("lb-row").evaluateAll((r) => r.map((x) => x.getAttribute("data-arm")));
+      expect(sortedAfter.length).toBe(sortedBefore.length);
+      const plottedRow = card.locator('[data-testid="lb-row"]:not(.is-hollow)').first();
+      const arm = await plottedRow.getAttribute("data-arm");
+      await plottedRow.click();
+      await expect(card.locator(`[data-testid="pareto-point"][data-arm="${arm}"]`)).toHaveAttribute("data-active", "true");
+      await plottedRow.click(); // unpin
+      const dot = card.locator('[data-testid="pareto-point"]').first();
+      const dotArm = await dot.getAttribute("data-arm");
+      await dot.focus(); await page.keyboard.press("Enter");
+      await expect(card.locator(`[data-testid="lb-row"][data-arm="${dotArm}"]`)).toHaveClass(/pinned/);
+      void first;
+      for (const h of live.ple.arms.filter((a: any) => !(a.mean.v != null && a.usd_per_task.v > 0))) {
+        await expect(card.locator(`[data-testid="lb-row"][data-arm="${h.id}"]`)).toHaveClass(/is-hollow/);
+        await expect(card.locator(`[data-testid="pareto-point"][data-arm="${h.id}"]`)).toHaveCount(0);
+      }
+      // AB-21: no PLE task slug in the rendered text
+      expect(await page.locator("body").innerText()).not.toMatch(/\bple-task-|\/ple\/tasks\//i);
+    }
+    await page.screenshot({ path: join(OUT, `compete-${vp.width}.png`) });
+    if (live) {
+      await page.getByRole("tab", { name: "Money" }).click();
+      await expect(page.getByTestId("runway-strip")).toBeVisible();
+      await expect(page.getByTestId("live-burn")).toBeVisible();
+      await page.screenshot({ path: join(OUT, `burn-${vp.width}.png`) });
+      const sw = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+      expect(sw).toBe(true);
+    }
     expect(errs).toEqual([]);
   });
 }

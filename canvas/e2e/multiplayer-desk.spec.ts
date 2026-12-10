@@ -188,7 +188,7 @@ for (const vp of VIEWPORTS) {
         await expect(mode(p)).toHaveAttribute("data-zoom", "0");
         await expect(p.getByTestId("now-action")).toHaveCount(1);
         await expect(p.getByTestId("gauge")).toHaveCount(4);
-        await expect(p.getByRole("tab")).toHaveCount(5);
+        await expect(p.getByRole("tab")).toHaveCount(7);
       }
       await expect(B.page.getByTestId("room-peer")).toContainText("Ada Lovelace");
       await B.page.getByTestId("room-follow").click();

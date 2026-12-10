@@ -225,22 +225,54 @@ export function RunwayStrip({ live }: { live: Live }) {
   );
 }
 
+const usd0 = (n: number) => `$${n.toLocaleString("en", { maximumFractionDigits: 0 })}`;
+
+/** Spent-vs-cap bar. The summary sits on its own left-aligned line so it can never clip off the right edge (360-390px). */
+function SpentBar({ spent, remaining, cap }: { spent: number; remaining: number; cap: number }) {
+  const w = W - M.l - M.r, sw = Math.max(2, Math.min(1, spent / cap) * w);
+  return (
+    <svg viewBox={`0 0 ${W} 50`} className="pcc-svg" role="img" data-testid="burn-spent">
+      <rect x={M.l} y="6" width={w} height="10" fill={LINE} />
+      <rect x={M.l} y="6" width={sw} height="10" fill={TONE.bad} />
+      <text x={M.l} y="38" fill={INK} fontSize="13">spent ${spent.toFixed(2)} · remaining {usd0(remaining)} of {usd0(cap)}</text>
+    </svg>
+  );
+}
+
 export function BurnChart({ t, live }: { t: Telemetry; live?: Live | null }) {
-  const b = t.burn, bars = b.allocations.filter((a) => a.usd > 0);
-  const cap = b.budget_usd, X = (v: number) => M.l + (v / cap) * (W - M.l - M.r);
+  const b = t.burn, actual = (b.actual_by_track ?? []).filter((a) => a.usd > 0);
+  const bars = b.allocations.filter((a) => a.usd > 0), cap = b.budget_usd, w = W - M.l - M.r;
   let acc = 0;
+  const runway = live ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn.";
+  if (actual.length > 0) {
+    const total = actual.reduce((n, a) => n + a.usd, 0) || 1, X = (v: number) => M.l + (v / total) * w;
+    return (
+      <div>
+        <svg viewBox={`0 0 ${W} 74`} className="pcc-svg" role="img" data-testid="burn-actual">
+          <text x={M.l} y="18" fill={MUTE} fontSize="13">Actual spend by track · {usd0(total)} total</text>
+          {actual.map((a, i) => { const x = X(acc); acc += a.usd; return <g key={a.track}><rect x={x} y="28" width={Math.max(1, X(a.usd) - M.l)} height="34" fill={COLORS[i % COLORS.length]} fillOpacity=".85" stroke="#0c0c0a" /><title>{a.label} {usd0(a.usd)} ({a.share_pct}%){a.source ? ` · ${a.source}` : ""}</title></g>; })}
+        </svg>
+        <Legend items={actual.map((a, i) => [COLORS[i % COLORS.length]!, `${a.label} ${usd0(a.usd)} (${Math.round(a.share_pct)}%)`] as [string, string])} />
+        <SpentBar spent={b.spent_usd} remaining={b.remaining_usd} cap={cap} />
+        {live && <RunwayStrip live={live} />}
+        <LiveBurn rows={t.live_roi} />
+        <Note>Bars are measured spend by track (Vertex proxy probes plus GCP audit logs). {b.allocations_superseded ? "The Dec 8 $5k Stage-1 plan was superseded once PLE Vertex sweeps began. " : ""}{runway}</Note>
+      </div>
+    );
+  }
+  const X = (v: number) => M.l + (v / cap) * w;
   return (
     <div>
-      <svg viewBox={`0 0 ${W} 120`} className="pcc-svg" role="img">
-        <text x={M.l} y="18" fill={MUTE} fontSize="13">planned allocation of the ${cap.toLocaleString()} Stage-1 cap</text>
-        {bars.map((a, i) => { const x = X(acc); acc += a.usd; return <g key={a.problem}><rect x={x} y="28" width={Math.max(1, X(a.usd) - M.l)} height="34" fill={COLORS[i % COLORS.length]} fillOpacity=".85" stroke="#0c0c0a" /><title>{a.problem} ${a.usd}</title></g>; })}
-        <line x1={X(b.llm_hard_cap_usd)} x2={X(b.llm_hard_cap_usd)} y1="22" y2="70" stroke={INK} strokeDasharray="3 3" /><text x={X(b.llm_hard_cap_usd) + 4} y="80" fill={INK} fontSize="12.5">LLM hard cap ${b.llm_hard_cap_usd}</text>
-        <rect x={M.l} y="94" width={Math.max(2, X(b.spent_usd) - M.l)} height="10" fill="#d8786b" /><text x={M.l + Math.max(2, X(b.spent_usd) - M.l) + 8} y="103" fill={INK} fontSize="13">spent ${b.spent_usd.toFixed(2)} · remaining ${b.remaining_usd.toLocaleString()}</text>
+      <svg viewBox={`0 0 ${W} 90`} className="pcc-svg" role="img" data-testid="burn-planned">
+        <text x={M.l} y="18" fill={MUTE} fontSize="13">Planned Stage-1 cap (not actual spend) · ${cap.toLocaleString()}</text>
+        {bars.map((a, i) => { const x = X(acc); acc += a.usd; return <g key={a.problem}><rect x={x} y="28" width={Math.max(1, X(a.usd) - M.l)} height="34" fill={COLORS[i % COLORS.length]} fillOpacity=".85" stroke="#0c0c0a" /><title>{a.problem} planned ${a.usd}</title></g>; })}
+        <line x1={X(b.llm_hard_cap_usd)} x2={X(b.llm_hard_cap_usd)} y1="22" y2="70" stroke={INK} strokeDasharray="3 3" /><text x={Math.min(X(b.llm_hard_cap_usd) + 4, W - 150)} y="80" fill={INK} fontSize="12.5">LLM hard cap ${b.llm_hard_cap_usd}</text>
       </svg>
-      <Legend items={bars.map((a, i) => [COLORS[i % COLORS.length]!, `${a.problem} $${a.usd.toFixed(0)}`] as [string, string])} />
+      <Legend items={bars.map((a, i) => [COLORS[i % COLORS.length]!, `${a.problem} planned $${a.usd.toFixed(0)}`] as [string, string])} />
+      <SpentBar spent={b.spent_usd} remaining={b.remaining_usd} cap={cap} />
       {live && <RunwayStrip live={live} />}
       <LiveBurn rows={t.live_roi} />
-      <Note>Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; {live ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn."}</Note>
+      <Note>Allocation bars are the committed Stage-1 plan, not actual spend. {runway}</Note>
     </div>
   );
 }

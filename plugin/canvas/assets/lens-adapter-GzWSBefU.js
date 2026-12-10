@@ -630,13 +630,18 @@ function evidenceFor(lens, s) {
 			leafRow("Credit remaining", run?.credit_remaining, (n) => `$${n.toLocaleString()}`),
 			leafRow("Credit pace", run?.pace_pct, (n) => `${n}% of linear`),
 			{
-				label: "Stage-1 spent",
-				value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} cap`,
+				label: "Spent",
+				value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} budget`,
 				prov: "measured",
 				src: b.src?.[0] ?? "telemetry.burn"
 			},
-			{
-				label: "Stage-1 allocation",
+			b.actual_by_track?.length ? {
+				label: "Spend by track",
+				value: `${b.actual_by_track.length} tracks · ${b.actual_by_track[0].label} ${Math.round(b.actual_by_track[0].share_pct)}%`,
+				prov: "measured",
+				src: b.actual_by_track[0].source ?? b.src?.[0] ?? "telemetry.burn"
+			} : {
+				label: "Stage-1 plan (not actual)",
 				value: `${b.allocations.length} planned lanes`,
 				prov: "estimated",
 				src: b.src?.[0] ?? "telemetry.burn"

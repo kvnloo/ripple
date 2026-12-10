@@ -22,7 +22,7 @@ const CHARTS: Record<string, { title: string; sub: string; el: (s: Snapshot) => 
   squares: { title: "Squares in Squares", sub: "L(n) and the gap to the trivial packing", el: (s) => <SquaresChart t={s.telemetry} /> },
   ple: { title: "PLE model Pareto", sub: "accuracy against dollars per task", el: (s) => { const lv = liveOf(s); return lv ? <LivePleChart live={lv} /> : <PleChart t={s.telemetry} />; } },
   cairn: { title: "Cairn AutoKernel waves", sub: "speedup per kernel, wave by wave", el: (s) => <CairnChart t={s.telemetry} /> },
-  burn: { title: "Compute burn and runway", sub: "Stage-1 allocation against the cap", el: (s) => <BurnChart t={s.telemetry} live={liveOf(s)} /> },
+  burn: { title: "Compute burn and runway", sub: "Actual spend by track and credit runway", el: (s) => <BurnChart t={s.telemetry} live={liveOf(s)} /> },
 };
 const LENS_TITLE: Record<Lens, string> = { warroom: "War Room", singularity: "3D Singularity Arena", money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions" };
 /** A lens with no Z1 chart set of its own shows the whole sheet through Z2 only. */

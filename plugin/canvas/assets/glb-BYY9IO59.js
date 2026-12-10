@@ -1,6 +1,6 @@
 const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/three.module-DGZggTmd.js","assets/protocol-CKXZisPQ.js","assets/GLTFLoader-CUt5JW3i.js","assets/OrbitControls-C1dw4XnB.js"])))=>i.map(i=>d[i]);
 import { f as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CKXZisPQ.js";
-import { t as __vitePreload } from "./index-Dk-yu3hG.js";
+import { t as __vitePreload } from "./index-yvBDQD9K.js";
 // src/desk/glb.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();

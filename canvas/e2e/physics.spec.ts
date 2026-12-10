@@ -66,8 +66,8 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const errs: string[] = [];
     await page.setViewportSize(vp);
     await open(page, errs);
-    // Z0 Now: one primary action, four vital strips, five dock items, no atlas yet
-    await expect(page.getByTestId("now-action")).toHaveCount(1); await expect(page.getByTestId("gauge")).toHaveCount(4); await expect(page.getByRole("tab")).toHaveCount(5);
+    // Z0 Now: one primary action, four vital strips, seven dock items, no atlas yet
+    await expect(page.getByTestId("now-action")).toHaveCount(1); await expect(page.getByTestId("gauge")).toHaveCount(4); await expect(page.getByRole("tab")).toHaveCount(7);
     await expect(page.getByTestId("pcc")).toHaveAttribute("data-zoom", "0"); await shot(page, "v2-now"); await noOverflow(page);
     // a vital strip opens its lens (Z1); Esc climbs back to Now
     await page.getByTestId("gauge").first().click(); await expect(page.getByTestId("pcc")).toHaveAttribute("data-lens", "money");

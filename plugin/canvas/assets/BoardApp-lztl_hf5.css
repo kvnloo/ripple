@@ -120,6 +120,11 @@
 .bd-ev { list-style: none; margin: 0; padding: 0; } .bd-ev li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--line); } .bd-ev li:first-child { border-top: 0; } .bd-ev li small { grid-column: 1 / -1; color: var(--mute); font-size: 10px; overflow-wrap: anywhere; } .bd-ev li[data-prov="unknown"] b { color: var(--mute); }
 .bd-toast { position: fixed; left: 50%; bottom: calc(64px + var(--sab)); transform: translateX(-50%); z-index: 9; max-width: calc(100vw - 32px); padding: 9px 14px; border-radius: 12px; background: var(--menu); border: 1px solid var(--line2); font-size: 13px; }
 
+@media (max-width: 700px) {
+  /* presence (self + peers + Ask + Invite) is wider than the phone's title row: give it its own line so no pill sits under another */
+  .bd-top { flex-wrap: wrap; row-gap: 4px; }
+  .bd-top .rm-presence { order: 3; flex: 1 1 100%; width: 100%; overflow-x: auto; scrollbar-width: none; }
+}
 @media (min-width: 900px) {
   .bd-top { padding-left: 20px; padding-right: 20px; } .bd-main { padding: 8px 20px 72px; } .bd-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .bd-rail { padding-left: 20px; }

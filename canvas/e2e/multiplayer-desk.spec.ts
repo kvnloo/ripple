@@ -176,37 +176,30 @@ for (const vp of VIEWPORTS) {
 }
 
 for (const vp of VIEWPORTS) {
-  test(`physics v2 follow @${vp.width}: B follows A through lens + zoom without being forced onto the Atlas`, async ({ browser }) => {
+  test(`physics v2 follow @${vp.width}: B follows A across board views`, async ({ browser }) => {
     const srv = await startServer();
     const ctxs: BrowserContext[] = [];
     try {
       const A = await openDesk(browser, srv.base, vp, "Ada Lovelace"); ctxs.push(A.ctx);
       const B = await openDesk(browser, srv.base, vp, "Bea Bot"); ctxs.push(B.ctx);
       const mode = (p: Page) => p.getByTestId("board");
-      // both start on Z0 Now: one primary action, four vital strips, five dock items
-      for (const p of [A.page, B.page]) {
-        await expect(mode(p)).toHaveAttribute("data-zoom", "0");
-        await expect(p.getByTestId("now-action")).toHaveCount(1);
-        await expect(p.getByTestId("gauge")).toHaveCount(4);
-        await expect(p.getByRole("tab")).toHaveCount(7);
-      }
+      // generic board: both land on the same first view; the VIEW popup lists data-driven views
+      const view = (p: Page) => mode(p).getAttribute("data-view");
+      const first = await view(A.page);
+      expect(first).toBeTruthy();
+      await expect(mode(B.page)).toHaveAttribute("data-view", first!);
       await expect(B.page.getByTestId("room-peer")).toContainText("Ada Lovelace");
       await B.page.getByTestId("room-follow").click();
-      // A opens the Money lens, then its evidence sheet (Z2): B lands on Money, not on the Atlas, with the sheet open
-      await A.page.getByRole("tab", { name: "Money" }).click();
-      await expect(mode(B.page)).toHaveAttribute("data-lens", "money");
-      await expect(mode(B.page)).toHaveAttribute("data-zoom", "1");
-      await A.page.getByTestId("evidence-toggle").click();
-      await expect(mode(B.page)).toHaveAttribute("data-zoom", "2");
-      await expect(B.page.getByTestId("evidence")).toBeVisible();
-      await expect(B.page.getByTestId("prov").first()).toBeVisible();
-      await expect(B.page.getByTestId("live-burn")).toBeVisible();
-      // A goes to Compete, then back to Now: B mirrors both
-      await A.page.getByRole("tab", { name: "Compete" }).click();
-      await expect(mode(B.page)).toHaveAttribute("data-lens", "compete");
-      await A.page.getByRole("button", { name: "Back to Now" }).click();
-      await expect(mode(B.page)).toHaveAttribute("data-lens", "now");
-      await expect(mode(B.page)).toHaveAttribute("data-zoom", "0");
+      // A switches to another view via the VIEW popup: B (following) lands on the same view
+      const pickNth = async (p: Page, n: number) => { await p.getByTestId("view-btn").click(); await p.getByTestId("view-btn-menu").getByRole("menuitemradio").nth(n).click(); };
+      await pickNth(A.page, 1);
+      const second = await view(A.page);
+      expect(second).not.toBe(first);
+      await expect(mode(B.page)).toHaveAttribute("data-view", second!);
+      // A goes back to the first view: B mirrors it
+      await pickNth(A.page, 0);
+      await expect(mode(A.page)).toHaveAttribute("data-view", first!);
+      await expect(mode(B.page)).toHaveAttribute("data-view", first!);
       await shot2(A.page, `v2-now-${vp.width}`);
       await expect.poll(() => A.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       expect(A.errors, srv.log()).toEqual([]);

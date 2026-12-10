@@ -1,5 +1,5 @@
 (function() {
-	// node_modules/atlas-engine/src/ui/embed-worker.js
+	// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/embed-worker.js
 	let embedder = null;
 	self.onmessage = async ({ data: { id, op, tf, model, texts } }) => {
 		try {

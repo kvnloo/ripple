@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 import type { Telemetry } from "./model";
+import { leaderboardOf, paretoOf, type Live } from "./live";
 
 /** Hand-rolled SVG charts in the atlas's dark type. Every number comes from the snapshot; gaps are named, never filled in. */
-const W = 560, H = 260, M = { l: 52, r: 16, t: 14, b: 38 };
-const COLORS = ["#5fd3dc", "#ffbf4d", "#ff86b8", "#9be36b", "#b79cff", "#ff6b5f"];
-const INK = "#ece8df", MUTE = "#8f8a80", LINE = "#252c2e";
+const W = 560, H = 260, M = { l: 64, r: 16, t: 14, b: 38 };
+/** Living Night: hue = state only (teal measured, coral cliff/waste, amber caution, gold target). Categorical series get an ivory lightness ramp, never a hue. */
+export const TONE = { ok: "#6fb8ad", bad: "#d8786b", warn: "#d9a441", target: "#d7b986" };
+const COLORS = ["#ece8df", "#c4bfb2", "#9d988c", "#7a766c", "#dcd6c8", "#b0ab9f"];
+const INK = "#ece8df", MUTE = "#8d887c", LINE = "#2a2923";
 
 type Sc = (v: number) => number;
 const lin = (d0: number, d1: number, r0: number, r1: number): Sc => (v) => r0 + ((v - d0) / (d1 - d0 || 1)) * (r1 - r0);
@@ -19,7 +22,7 @@ function Frame({ xs, ys, xl, yl, xt, yt, children }: { xs: Sc; ys: Sc; xl: strin
       {yt.map((v) => <g key={`y${v}`}><line x1={M.l} x2={W - M.r} y1={ys(v)} y2={ys(v)} stroke={LINE} /><text x={M.l - 8} y={ys(v) + 4} textAnchor="end" fill={MUTE} fontSize="12.5">{fmt(v)}</text></g>)}
       {xt.map((v) => <g key={`x${v}`}><line x1={xs(v)} x2={xs(v)} y1={H - M.b} y2={H - M.b + 4} stroke={MUTE} /><text x={xs(v)} y={H - M.b + 17} textAnchor="middle" fill={MUTE} fontSize="12.5">{fmt(v)}</text></g>)}
       <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" fill={MUTE} fontSize="13">{xl}</text>
-      <text transform={`translate(13 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" fill={MUTE} fontSize="13">{yl}</text>
+      <text transform={`translate(11 ${(M.t + H - M.b) / 2}) rotate(-90)`} textAnchor="middle" fill={MUTE} fontSize="13">{yl}</text>
       {children}
     </svg>
   );
@@ -69,18 +72,18 @@ export function SquaresChart({ t }: { t: Telemetry }) {
     <div className="pcc-grid2">
       <figure><figcaption>L(n) · side length of the packing square</figcaption>
         <Frame xs={xs} ys={ysL} xl={`n (${n0}–${n1} verified; 101–300 not yet run)`} yl="L(n)" xt={ticks(n0, n1)} yt={ticks(y0, y1)}>
-          <polyline fill="none" stroke="#5fd3dc" strokeWidth="2" points={s.map((p) => `${xs(p.n)},${ysL(p.L)}`).join(" ")} />
-          {s.map((p) => <circle key={p.n} cx={xs(p.n)} cy={ysL(p.L)} r="2.6" fill={p.iv_valid === false ? "#ff6b5f" : "#5fd3dc"} />)}
+          <polyline fill="none" stroke="#6fb8ad" strokeWidth="2" points={s.map((p) => `${xs(p.n)},${ysL(p.L)}`).join(" ")} />
+          {s.map((p) => <circle key={p.n} cx={xs(p.n)} cy={ysL(p.L)} r="2.6" fill={p.iv_valid === false ? "#d8786b" : "#6fb8ad"} />)}
         </Frame>
       </figure>
       <figure><figcaption>Excess term: achieved vs trivial · shaded = gap won</figcaption>
         <Frame xs={xs} ys={ysE} xl="n" yl="excess term (lower is better)" xt={ticks(n0, n1)} yt={ticks(e0, e1)}>
-          <polygon points={area} fill="#9be36b" fillOpacity=".18" />
+          <polygon points={area} fill="#6fb8ad" fillOpacity=".18" />
           <polyline fill="none" stroke={MUTE} strokeDasharray="4 3" points={s.map((p) => `${xs(p.n)},${ysE(p.trivial_term)}`).join(" ")} />
-          <polyline fill="none" stroke="#9be36b" strokeWidth="2" points={s.map((p) => `${xs(p.n)},${ysE(p.kaggle_term)}`).join(" ")} />
+          <polyline fill="none" stroke="#6fb8ad" strokeWidth="2" points={s.map((p) => `${xs(p.n)},${ysE(p.kaggle_term)}`).join(" ")} />
         </Frame>
       </figure>
-      <Legend items={[["#5fd3dc", "L(n)"], ["#8f8a80", "trivial baseline"], ["#9be36b", "achieved"]]} />
+      <Legend items={[["#6fb8ad", "L(n)"], ["#8d887c", "trivial baseline"], ["#6fb8ad", "achieved"]]} />
       <Note>{q.n_improved_over_trivial} n beat trivial · {q.n_nagamochi_exact} are Nagamochi-exact · {q.excess_reduction_pct}% of trivial excess removed. {q.note}</Note>
     </div>
   );
@@ -92,7 +95,7 @@ export function PleChart({ t }: { t: Telemetry }) {
   const models = [...new Set(p.map((x) => x.model))];
   const [x0, x1] = [Math.min(...p.map((x) => x.usd_per_task)) / 1.6, Math.max(...p.map((x) => x.usd_per_task)) * 1.6];
   const xs = lg(x0, x1, M.l, W - M.r), [y0, y1] = [Math.min(0.9, ...p.map((x) => x.score)) - 0.02, 1.04], ys = lin(y0, y1, H - M.b, M.t);
-  const xt = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2].filter((v) => v >= x0 && v <= x1);
+  const xt = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20].filter((v) => v >= x0 && v <= x1);
   const missing = !models.some((m) => /gemma/i.test(m));
   return (
     <div>
@@ -101,8 +104,41 @@ export function PleChart({ t }: { t: Telemetry }) {
           <g key={i}>{x.conditional_audit ? <rect x={xs(x.usd_per_task) - 6} y={ys(x.score) - 6} width="12" height="12" fill={c} /> : <circle cx={xs(x.usd_per_task)} cy={ys(x.score)} r="6.5" fill="none" stroke={c} strokeWidth="2.4" />}
             <text x={xs(x.usd_per_task)} y={ys(x.score) - 12} textAnchor="middle" fill={INK} fontSize="12.5">${x.usd_per_task.toFixed(3)}</text></g>); })}
       </Frame>
-      <Legend items={models.map((m, i) => [COLORS[i % COLORS.length]!, SHORT[m] ?? m] as [string, string]).concat([["#8f8a80", "ring = full audit · square = conditional audit"]])} />
+      <Legend items={models.map((m, i) => [COLORS[i % COLORS.length]!, SHORT[m] ?? m] as [string, string]).concat([["#8d887c", "ring = full audit · square = conditional audit"]])} />
       {missing && <Note>Gemma-4-26B has no run in the committed receipts, so it is not plotted. K7 is the first real-model run.</Note>}
+    </div>
+  );
+}
+
+/**
+ * Compete Pareto from the live block: Y = local graded mean, X = $/task on a LOG axis that spans every arm (a $7/task arm is
+ * not clipped). Ring radius = calls over the 200k-token price cliff. Unscored arms are listed, never plotted at 0. The Kaggle
+ * leaderboard score is on a different scale, so it is a separate rail and never a point on this axis.
+ */
+export function LivePleChart({ live }: { live: Live }) {
+  const P = paretoOf(live), lb = leaderboardOf(live), th = live.ple.threshold;
+  if (!P.points.length) return <Note>No scored arms yet. {P.hollowArms.length} arm(s) are hollow until a graded run lands.</Note>;
+  const xs = lg(P.xDomain[0], P.xDomain[1], M.l, W - M.r), ys = lin(0, 1, H - M.b, M.t);
+  const sorted = [...P.points].sort((a, b) => a.x - b.x);
+  const front = sorted.filter((p) => p.frontier);
+  return (
+    <div>
+      <Frame xs={xs} ys={ys} xl="$ per task (log)" yl="local graded mean" xt={P.xTicks} yt={[0, 0.25, 0.5, 0.75, 1]}>
+        <line x1={M.l} x2={W - M.r} y1={ys(th)} y2={ys(th)} stroke="#9be36b" strokeDasharray="4 4" opacity="0.7" />
+        <text x={W - M.r - 2} y={ys(th) - 4} textAnchor="end" fill="#9be36b" fontSize="11">target {th.toFixed(2)}</text>
+        {front.length > 1 && <polyline fill="none" stroke={MUTE} strokeDasharray="2 3" points={front.map((p) => `${xs(p.x)},${ys(p.y)}`).join(" ")} />}
+        {sorted.map((p, i) => { const c = COLORS[i % COLORS.length]!, cx = xs(p.x), cy = ys(p.y); return (
+          <g key={p.id} data-testid="pareto-point" data-arm={p.id} data-cliff={p.cliff}>
+            {p.ring > 0 && <circle cx={cx} cy={cy} r={p.ring} fill="none" stroke="#ff6b5f" strokeWidth="1.6" opacity="0.8" />}
+            <circle cx={cx} cy={cy} r="5" fill={c} fillOpacity={p.form === "solid" ? 1 : 0.45} stroke={c} strokeWidth="1.6" />
+            <text x={cx} y={cy - p.ring - 6} textAnchor="middle" fill={INK} fontSize="11.5">{p.label} · n={p.n}</text></g>); })}
+      </Frame>
+      <Legend items={[["#8f8a80", "x = dollars per task, log scale"], ["#ff6b5f", "ring = calls over 200k tokens (the price cliff)"], ["#9be36b", "dashed = 0.90 target"]]} />
+      <div className="pcc-lb" data-testid="pareto-leaderboard" style={{ margin: "8px 0 0", padding: "8px 10px", border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 12.5, color: MUTE }}>
+        <b style={{ color: INK }}>Kaggle leaderboard (own scale, not the axis above)</b>
+        {" "}leader {lb.leader ?? "unknown"} · ours {lb.oursHollow ? "○ none submitted yet" : lb.ours}{lb.gapPct != null ? ` · gap ${lb.gapPct}%` : ""}
+      </div>
+      {P.hollowArms.length > 0 && <Note>Not plotted, no graded mean or no cost yet: {P.hollowArms.map((h) => `${h.label} (n=${h.n})`).join(", ")}.</Note>}
     </div>
   );
 }
@@ -123,7 +159,24 @@ export function CairnChart({ t }: { t: Telemetry }) {
             {rows.map((x, j) => <circle key={j} cx={xs(x.wave) + (i - 1.5) * 4} cy={ys(x.speedup!)} r="4" fill={x.passed ? c : "none"} stroke={c} strokeWidth="1.8" />)}</g>;
         })}
       </Frame>
-      <Legend items={targets.map((tg, i) => [COLORS[i % COLORS.length]!, tg] as [string, string]).concat([["#8f8a80", "filled = passed gate · hollow = failed · line = best bit-exact"]])} />
+      <Legend items={targets.map((tg, i) => [COLORS[i % COLORS.length]!, tg] as [string, string]).concat([["#8d887c", "filled = passed gate · hollow = failed · line = best bit-exact"]])} />
+    </div>
+  );
+}
+
+/** Live total $/hr from the hourly publisher; cliff (>200k) breaches are rings on the points. Unknown runway stays hollow text, not a line. */
+function LiveBurn({ rows }: { rows?: NonNullable<Telemetry["live_roi"]> }) {
+  if (!rows?.length) return <Note>No live burn rows yet — the hourly publisher has not written any.</Note>;
+  const x = rows.map((_, i) => i), y = rows.map((r) => r.total_burn_hr);
+  const [y0, y1] = [0, Math.max(...y) * 1.15], xs = lin(0, Math.max(1, rows.length - 1), M.l, W - M.r), ys = lin(y0, y1, H - M.b, M.t);
+  const last = rows.at(-1)!;
+  return (
+    <div data-testid="live-burn">
+      <Frame xs={xs} ys={ys} xl={`last ${rows.length} hourly reads · latest ${last.ts_utc.slice(11, 16)}Z`} yl="$/hr" xt={x.length > 8 ? [] : x} yt={ticks(y0, y1, 4)}>
+        <polyline fill="none" stroke={TONE.ok} strokeWidth="2.4" points={rows.map((r, i) => `${xs(i)},${ys(r.total_burn_hr)}`).join(" ")} />
+        {rows.map((r, i) => <g key={i}><circle cx={xs(i)} cy={ys(r.total_burn_hr)} r="4.5" fill={TONE.ok} />{i > 0 && r.over_200k_total > rows[i - 1]!.over_200k_total && <circle cx={xs(i)} cy={ys(r.total_burn_hr)} r="9" fill="none" stroke={TONE.bad} strokeWidth="2" />}</g>)}
+      </Frame>
+      <Legend items={[[TONE.ok, `now $${last.total_burn_hr.toFixed(2)}/hr · cum $${last.est_cum_spend_usd.toFixed(0)}`], [TONE.bad, `ring = new >200k cliff calls (${last.over_200k_total} total, +$${last.cliff_extra_usd_total.toFixed(2)} surcharge)`]]} />
     </div>
   );
 }
@@ -136,12 +189,13 @@ export function BurnChart({ t }: { t: Telemetry }) {
     <div>
       <svg viewBox={`0 0 ${W} 120`} className="pcc-svg" role="img">
         <text x={M.l} y="18" fill={MUTE} fontSize="13">planned allocation of the ${cap.toLocaleString()} Stage-1 cap</text>
-        {bars.map((a, i) => { const x = X(acc); acc += a.usd; return <g key={a.problem}><rect x={x} y="28" width={Math.max(1, X(a.usd) - M.l)} height="34" fill={COLORS[i % COLORS.length]} fillOpacity=".85" stroke="#0d1112" /><title>{a.problem} ${a.usd}</title></g>; })}
+        {bars.map((a, i) => { const x = X(acc); acc += a.usd; return <g key={a.problem}><rect x={x} y="28" width={Math.max(1, X(a.usd) - M.l)} height="34" fill={COLORS[i % COLORS.length]} fillOpacity=".85" stroke="#0c0c0a" /><title>{a.problem} ${a.usd}</title></g>; })}
         <line x1={X(b.llm_hard_cap_usd)} x2={X(b.llm_hard_cap_usd)} y1="22" y2="70" stroke={INK} strokeDasharray="3 3" /><text x={X(b.llm_hard_cap_usd) + 4} y="80" fill={INK} fontSize="12.5">LLM hard cap ${b.llm_hard_cap_usd}</text>
-        <rect x={M.l} y="94" width={Math.max(2, X(b.spent_usd) - M.l)} height="10" fill="#ff6b5f" /><text x={M.l + Math.max(2, X(b.spent_usd) - M.l) + 8} y="103" fill={INK} fontSize="13">spent ${b.spent_usd.toFixed(2)} · remaining ${b.remaining_usd.toLocaleString()}</text>
+        <rect x={M.l} y="94" width={Math.max(2, X(b.spent_usd) - M.l)} height="10" fill="#d8786b" /><text x={M.l + Math.max(2, X(b.spent_usd) - M.l) + 8} y="103" fill={INK} fontSize="13">spent ${b.spent_usd.toFixed(2)} · remaining ${b.remaining_usd.toLocaleString()}</text>
       </svg>
       <Legend items={bars.map((a, i) => [COLORS[i % COLORS.length]!, `${a.problem} $${a.usd.toFixed(0)}`] as [string, string])} />
-      <Note>Dollar burn is from the committed Stage-1 receipts. Live $/hr and Boat VM-hours remaining are not in this snapshot, so there is no runway line yet.</Note>
+      <LiveBurn rows={t.live_roi} />
+      <Note>Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; the credit balance and freeze date are not in the snapshot, so no runway is drawn.</Note>
     </div>
   );
 }
@@ -150,7 +204,7 @@ export function Gauge({ label, pct, text, sub, beat }: { label: string; pct: num
   const R = 44, C = 2 * Math.PI * R, k = pct == null ? (beat ? 1 : 0) : Math.max(0, Math.min(1, pct / 100));
   return (
     <div className="pcc-gauge" data-testid="gauge">
-      <svg viewBox="0 0 110 110"><circle cx="55" cy="55" r={R} fill="none" stroke={LINE} strokeWidth="9" /><circle cx="55" cy="55" r={R} fill="none" stroke={beat ? "#9be36b" : "#5fd3dc"} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${k * C} ${C}`} transform="rotate(-90 55 55)" opacity={pct == null && !beat ? 0.25 : 1} />
+      <svg viewBox="0 0 110 110"><circle cx="55" cy="55" r={R} fill="none" stroke={LINE} strokeWidth="9" /><circle cx="55" cy="55" r={R} fill="none" stroke={beat ? "#6fb8ad" : "#6fb8ad"} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${k * C} ${C}`} transform="rotate(-90 55 55)" opacity={pct == null && !beat ? 0.25 : 1} />
         <text x="55" y="61" textAnchor="middle" fill={INK} fontSize="19" fontWeight="600">{text}</text></svg>
       <b>{label}</b><small>{sub}</small>
     </div>

@@ -2017,6 +2017,11 @@
  ],
  "schema": "physics-snapshot/1",
  "telemetry": {
+  "live_roi": [
+   {"cliff_extra_usd_total": 4.91, "est_cum_spend_usd": 213.07, "infra_overhead_pct": 9.1, "infra_usd_hr": 5.6978, "llm_usd_60m": 56.815, "over_200k_total": 47, "total_burn_hr": 62.5128, "ts_utc": "2026-12-09T21:59:35.742798+00:00"},
+   {"cliff_extra_usd_total": 11.09, "est_cum_spend_usd": 252.99, "infra_overhead_pct": 3.5, "infra_usd_hr": 2.8966, "llm_usd_60m": 78.7736, "over_200k_total": 97, "total_burn_hr": 81.6702, "ts_utc": "2026-12-09T22:22:31.523178+00:00"},
+   {"cliff_extra_usd_total": 13.11, "est_cum_spend_usd": 351.02, "infra_overhead_pct": 2.0, "infra_usd_hr": 2.8966, "llm_usd_60m": 141.1219, "over_200k_total": 114, "total_burn_hr": 144.0185, "ts_utc": "2026-12-09T23:00:19.520608+00:00"}
+  ],
   "burn": {
    "allocations": [
     {

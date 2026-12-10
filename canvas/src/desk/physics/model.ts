@@ -20,8 +20,12 @@ export interface Snapshot {
   schema: "physics-snapshot/1"; board: "physics";
   atlas: { layers: string[]; items: Item[]; links: Link[]; dimensions?: unknown[] };
   telemetry: Telemetry; decisions: Decision[];
+  /** Additive, optional (physics-snapshot/1 is unchanged). Absent => render exactly as before. See ./live.ts. */
+  live?: import("./live").Live;
 }
 export interface Telemetry {
+  /** Additive, optional: hourly publisher rows (numeric aggregates only). */
+  live_roi?: { ts_utc: string; total_burn_hr: number; llm_usd_60m: number; infra_usd_hr: number; est_cum_spend_usd: number; over_200k_total: number; cliff_extra_usd_total: number }[];
   burn: { allocations: { priority: string; problem: string; share_pct: number; usd: number }[]; budget_usd: number; llm_hard_cap_usd: number; remaining_usd: number; spent_usd: number; src?: string[] };
   climbs: {
     cairn?: { receipts: { target: string; wave: number; speedup: number | null; passed: boolean; bit_exact: boolean | null; claim?: string; created_utc?: string }[] };
@@ -106,7 +110,7 @@ export function atlasInput(all: Item[], v: View): AtlasInput {
 }
 
 // ---- drawer facts -------------------------------------------------------------------------------------------------
-export interface Fact { label: string; value: string; href?: string; tone?: "bad" | "ok" | "warn"; go?: string }
+export interface Fact { label: string; value: string; href?: string; tone?: "bad" | "ok" | "warn"; go?: string; gos?: { id: string; name: string }[] }
 const REPO = "https://github.com/kvnloo/sci-fi/blob/main/";
 const isPath = (s?: string) => !!s && /[/.]/.test(s) && !/\s/.test(s);
 
@@ -116,7 +120,7 @@ export function drawerFacts(item: Item, all: Item[], links: Link[]): Fact[] {
   const of = (k: string) => near.filter((n) => n.kind === k);
   const src: Fact[] = item.src ? [{ label: "Receipt / source", value: item.src, href: isPath(item.src.split(" ")[0]) ? REPO + item.src.split(" ")[0] : undefined }] : [];
   const lane: Fact[] = item.lane ? [{ label: "Lane", value: `Lane ${item.lane}${laneNames(all)[item.lane] ? ` · ${laneNames(all)[item.lane]}` : ""}` }] : [];
-  const nearFacts = (label: string, xs: Item[]): Fact[] => xs.length ? [{ label, value: xs.map((x) => x.name).join(" · "), go: xs[0]!.id }] : [];
+  const nearFacts = (label: string, xs: Item[]): Fact[] => xs.length ? [{ label, value: xs.map((x) => x.name).join(" · "), go: xs[0]!.id, gos: xs.map((x) => ({ id: x.id, name: x.name })) }] : [];
   if (item.layer === "crm") {
     const act = of("activity")[0];
     return [
@@ -196,4 +200,94 @@ export function nextView(v: View, i: Intent): View {
     case "clear": return DEFAULT_VIEW;
     default: return v;
   }
+}
+
+// ---- v2 shell: lens + zoom, Z0 "Now", vital strips, Z2 evidence ---------------------------------------------------
+/** Z1 lenses (bottom dock). The old Tab ids stay as voice aliases: charts -> climb, control -> decisions, atlas -> atlas. */
+export type Lens = "money" | "climb" | "compete" | "atlas" | "decisions";
+/** 0 = Now, 1 = a lens, 2 = the evidence sheet over a lens. */
+export type Zoom = 0 | 1 | 2;
+export const LENSES: [Lens, string][] = [["money", "Money"], ["climb", "Climb"], ["compete", "Compete"], ["atlas", "Atlas"], ["decisions", "Decisions"]];
+export const lensOfTab = (t: Tab): Lens => (t === "charts" ? "climb" : t === "control" ? "decisions" : "atlas");
+export const isLens = (v: unknown): v is Lens => LENSES.some(([k]) => k === v);
+export const asZoom = (v: unknown): Zoom | null => (v === 0 || v === 1 || v === 2 ? v : null);
+/** Which chart ids belong to which lens (Z2 opens a chart from its row; existing chart-* testids are kept). */
+export const LENS_CHARTS: Record<"money" | "climb" | "compete", string[]> = { money: ["burn"], climb: ["vqcc", "squares", "cairn"], compete: ["ple"] };
+export const lensOfChart = (id: string): Lens => (id === "burn" ? "money" : id === "ple" ? "compete" : "climb");
+
+import { chipText, climbRows, liveOf, runwayOf, solverChips, val, type Prov } from "./live";
+export type { Prov };
+export { liveOf };
+
+const words = (s: string, n: number) => { const w = s.trim().split(/\s+/); return w.length <= n ? s.trim() : `${w.slice(0, n - 1).join(" ")}…`; };
+
+export interface NowCard { sentence: string; verb: string; owner: string; decisionId: string | null; kind: string | null; prov: Prov }
+/** Z0 action: the publisher's `live.now` when present, else the first blocked decision (then the first with an action). */
+export function nowCard(s: Snapshot): NowCard | null {
+  const l = liveOf(s)?.now;
+  if (l?.sentence && l.verb) return { sentence: words(l.sentence, 18), verb: words(l.verb, 4), owner: l.owner ?? "Kevin", decisionId: l.decision_id ?? null, kind: s.decisions.find((d) => d.id === l.decision_id)?.actions[0]?.kind ?? null, prov: "projected" };
+  const d = s.decisions.find((x) => /block/i.test(x.status) && x.actions.length) ?? s.decisions.find((x) => x.actions.length);
+  if (!d) return null;
+  const kind = d.actions[0]!.kind;
+  return { sentence: words(d.title, 18), verb: words(kind.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), 4), owner: d.owner ?? "Kevin", decisionId: d.id, kind, prov: "unknown" };
+}
+
+export type Mark = "solid" | "hatched" | "hollow";
+export type Tone = "ok" | "bad" | "warn" | "target";
+export interface Vital { id: "runway" | "quality" | "zero" | "compete"; label: string; lens: Lens; big: string; sub: string; tone: Tone; marks: { v: number | null; mark: Mark; tone: Tone }[]; line?: number[] }
+/** Four vital strips. Every one renders from real fields; what the snapshot cannot say is a hollow mark and the word "unknown". */
+export function vitals(s: Snapshot): Vital[] {
+  const live = liveOf(s), roi = s.telemetry.live_roi ?? [], th = live?.ple.threshold ?? 0.9;
+  const hr = roi.at(-1)?.total_burn_hr;
+  const rw = live ? runwayOf(live) : null;
+  const runway: Vital = rw && rw.pacePct != null
+    ? { id: "runway", label: "Runway", lens: "money", big: `${Math.round(rw.pacePct)}%`, sub: `of linear pace${rw.daysToFreeze != null ? ` · ${Math.round(rw.daysToFreeze)}d to freeze` : ""}`, tone: rw.underUse ? "warn" : "ok", marks: [], line: roi.map((r) => r.total_burn_hr) } // under-use is amber, never green
+    : { id: "runway", label: "Runway", lens: "money", big: hr != null ? `$${hr.toFixed(0)}/hr` : "unknown", sub: hr != null ? "live burn · credit pace unknown" : "no live burn published", tone: hr != null ? "ok" : "warn", marks: [], line: roi.map((r) => r.total_burn_hr) };
+  const pts = s.telemetry.climbs.ple?.points ?? [];
+  const rows = live ? climbRows(live) : null;
+  const dots: Vital["marks"] = rows
+    ? rows.map((r) => (r.current == null ? { v: null, mark: "hollow" as Mark, tone: "warn" as Tone } : { v: r.current, mark: (r.atTarget ? "solid" : "hatched") as Mark, tone: (r.atTarget ? "ok" : "bad") as Tone }))
+    : pts.map((p) => ({ v: p.score, mark: "solid" as Mark, tone: p.score >= th ? "ok" as Tone : "bad" as Tone }));
+  const hit = dots.filter((d) => d.v != null && d.v >= th).length;
+  const quality: Vital = { id: "quality", label: "Quality", lens: "climb", big: dots.length ? `${hit}/${dots.length}` : "unknown", sub: dots.length ? `${rows ? "tasks" : "model runs"} ≥ ${th.toFixed(2)}` : "no scored tasks published", tone: dots.length && hit === dots.length ? "ok" : "bad", marks: dots };
+  const chips = live ? solverChips(live) : [];
+  const zero: Vital = live && rows
+    ? { id: "zero", label: "Zero-LLM", lens: "climb", big: String(chips.length), sub: chips.length ? `solvers · ${chipText(chips[0]!)}` : "no deterministic solver yet", tone: chips.length ? "ok" : "warn", marks: live.ple.tasks.map((t) => (solverChips({ ...live, ple: { ...live.ple, tasks: [t] } }).length ? { v: 1, mark: "solid" as Mark, tone: "ok" as Tone } : { v: null, mark: "hollow" as Mark, tone: "warn" as Tone })) }
+    : { id: "zero", label: "Zero-LLM", lens: "climb", big: "unknown", sub: "no solver data published", tone: "warn", marks: [0, 1, 2, 3].map(() => ({ v: null, mark: "hollow" as Mark, tone: "warn" as Tone })) };
+  const lb = live?.ple.leaderboard, leader = val(lb?.leader), ours = val(lb?.ours), subs = val(lb?.subs);
+  const compete: Vital = leader != null
+    ? { id: "compete", label: "Compete", lens: "compete", big: ours != null ? ours.toFixed(3) : `${subs ?? 0} subs`, sub: `ours vs #1 ${leader.toFixed(3)}`, tone: "target", marks: [{ v: ours, mark: ours != null ? "solid" : "hollow", tone: "ok" }, { v: leader, mark: "solid", tone: "target" }] }
+    : { id: "compete", label: "Compete", lens: "compete", big: "unknown", sub: "leaderboard not published", tone: "warn", marks: [{ v: null, mark: "hollow", tone: "warn" }, { v: null, mark: "hollow", tone: "target" }] };
+  return [runway, quality, zero, compete];
+}
+
+export interface EvidenceRow { label: string; value: string; prov: Prov; as_of?: string; src: string }
+/** Z2 rows: every figure carries its provenance tag, timestamp and origin. Tags live only here, never on Z0/Z1. */
+export function evidenceFor(lens: Lens, s: Snapshot): EvidenceRow[] {
+  const t = s.telemetry, live = liveOf(s), asOf = live?.as_of ?? t.live_roi?.at(-1)?.ts_utc;
+  const leafRow = (label: string, l: { v: unknown; prov: Prov; src: string } | undefined, fmt: (n: number) => string): EvidenceRow => (typeof l?.v === "number" ? { label, value: fmt(l.v), prov: l.prov, as_of: asOf, src: l.src } : unk(label, l?.src ?? "not in snapshot"));
+  const unk = (label: string, src: string): EvidenceRow => ({ label, value: "unknown", prov: "unknown", src });
+  if (lens === "money") {
+    const r = t.live_roi?.at(-1), b = t.burn, run = live?.cost.runway;
+    return [
+      r ? { label: "Live burn", value: `$${r.total_burn_hr.toFixed(2)}/hr`, prov: "measured", as_of: r.ts_utc, src: "hourly_roi_history.jsonl" } : unk("Live burn", "hourly_roi_history.jsonl"),
+      r ? { label: ">200k cliff surcharge", value: `${r.over_200k_total} calls · $${r.cliff_extra_usd_total.toFixed(2)}`, prov: "measured", as_of: r.ts_utc, src: "hourly_roi_history.jsonl" } : unk(">200k cliff surcharge", "hourly_roi_history.jsonl"),
+      leafRow("Credit remaining", run?.credit_remaining, (n) => `$${n.toLocaleString()}`),
+      leafRow("Credit pace", run?.pace_pct, (n) => `${n}% of linear`),
+      { label: "Stage-1 spent", value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} cap`, prov: "measured", src: b.src?.[0] ?? "telemetry.burn" },
+      { label: "Stage-1 allocation", value: `${b.allocations.length} planned lanes`, prov: "estimated", src: b.src?.[0] ?? "telemetry.burn" },
+    ];
+  }
+  if (lens === "climb") {
+    const rows: EvidenceRow[] = t.distance_to_target.map((d) => ({ label: d.climb, value: typeof d.current === "number" ? `${d.current}${d.target != null ? ` of ${d.target}` : ""} ${d.unit ?? ""}`.trim() : `${Object.keys(d.current).length} kernels`, prov: "measured" as Prov, src: (d as { src?: string }).src ?? "telemetry.distance_to_target" }));
+    for (const x of live ? climbRows(live) : []) rows.push({ label: x.id, value: x.current == null ? "unknown" : x.current.toFixed(2), prov: x.current == null ? "unknown" : "measured", as_of: asOf, src: "live.ple.tasks" });
+    return rows;
+  }
+  if (lens === "compete") {
+    const rows: EvidenceRow[] = (t.climbs.ple?.points ?? []).map((p) => ({ label: `${p.model}${p.conditional_audit ? " + audit" : ""}`, value: `${p.score.toFixed(2)} @ $${p.usd_per_task}/task`, prov: "measured" as Prov, src: (t.climbs.ple as { src?: string }).src ?? "telemetry.climbs.ple" }));
+    rows.push(leafRow("Leaderboard #1", live?.ple.leaderboard.leader, (n) => n.toFixed(3)));
+    return rows;
+  }
+  if (lens === "decisions") return s.decisions.map((d) => ({ label: d.id.replace("dec:", ""), value: d.status, prov: "measured" as Prov, src: d.src ?? "decisions" }));
+  return [{ label: "Atlas nodes", value: String(s.atlas.items.length), prov: "measured", src: "atlas.items" }, { label: "Cross-links", value: String(s.atlas.links.length), prov: "measured", src: "atlas.links" }];
 }

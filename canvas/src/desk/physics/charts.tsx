@@ -135,7 +135,7 @@ export function LivePleChart({ live }: { live: Live }) {
             {on && <circle cx={cx} cy={cy} r={p.ring + 9} fill="none" stroke={INK} strokeWidth="1.4" />}
             {p.ring > 0 && <circle cx={cx} cy={cy} r={p.ring} fill="none" stroke="#ff6b5f" strokeWidth="1.6" opacity="0.8" />}
             <circle cx={cx} cy={cy} r="5" fill={c} fillOpacity={p.form === "solid" ? 1 : 0.45} stroke={c} strokeWidth="1.6" />
-            <text x={cx} y={cy - p.ring - 6} textAnchor="middle" fill={INK} fontSize="11.5">{p.label} · n={p.n}</text></g>); })}
+            <text x={cx} y={cy - p.ring - 6} textAnchor={cx > W - M.r - 150 ? "end" : cx < M.l + 150 ? "start" : "middle"} fill={INK} fontSize="11.5">{p.label} · n={p.n}</text></g>); })}
       </Frame>
       <Legend items={[["#8f8a80", "x = dollars per task, log scale"], ["#ff6b5f", "ring = calls over 200k tokens (the price cliff)"], ["#9be36b", "dashed = 0.90 target"]]} />
       <div className="pcc-lb" data-testid="pareto-leaderboard" style={{ margin: "8px 0 0", padding: "8px 10px", border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 12.5, color: MUTE }}>

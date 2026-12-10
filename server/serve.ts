@@ -304,6 +304,8 @@ async function handle(req: Request): Promise<Response> {
   if (path === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) return json({ ok: true });
   const size = url.searchParams.get('mode');
   if (path === '/' && (size === 'dock' || size === 'canvas' || size === 'desk')) return serveCanvasShell();
+  // A board link (`/?board=<id>`) opens the canvas board app; `mode=review` keeps the review page.
+  if ((path === '/' || path === '/index.html') && url.searchParams.has('board') && size !== 'review') return serveCanvasShell();
   if (path === '/' || path === '/index.html') return serveFile(join(ROOT, 'web'), 'index.html');
   if (path.startsWith('/assets/')) return serveFile(join(CANVAS, 'assets'), path.slice(8));
   if (path === '/atlas-lens.html') return serveFile(CANVAS, 'atlas-lens.html'); // the Physics atlas lens frame (radial-atlas owns its own html/body)

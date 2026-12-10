@@ -1,8 +1,8 @@
-import { f as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-BojcbiBS.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-Dg1tkTHu.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-rfac6qko.js";
+import { f as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CKXZisPQ.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-CDaAja8Q.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-BxfLT_-U.js";
 import { C as vitals, D as paretoOf, E as liveOf, O as runwayOf, S as visibleLinks, T as leaderboardOf, _ as lensOfTab, a as LENSES, b as stagesOf, c as atlasInput, d as intentOf, f as isLens, g as lensOfChart, h as lanesOf, i as DEFAULT_VIEW, k as val, l as climbNode, m as laneNames, o as LENS_CHARTS, p as isSnapshot, r as sharedNeighbours, s as asZoom, u as evidenceFor, v as nextView, w as budgets, x as visibleItems, y as nowCard } from "./lens-adapter-DUWK0BXk.js";
-import { At as Vector2, D as Line, G as MeshStandardMaterial, H as Mesh, Nt as WebGLRenderer, O as LineBasicMaterial, Tt as TorusGeometry, U as MeshBasicMaterial, c as CatmullRomCurve3, et as PerspectiveCamera, ft as RingGeometry, g as Float32BufferAttribute, ht as ShaderMaterial, it as Points, j as LineSegments, jt as Vector3, k as LineDashedMaterial, kt as TubeGeometry, mt as Scene, n as AmbientLight, nt as PlaneGeometry, o as BufferAttribute, p as DirectionalLight, s as BufferGeometry, u as Color, ut as Raycaster, v as Group, yt as SphereGeometry } from "./three.module-Dh7b3kGj.js";
+import { At as Vector2, D as Line, G as MeshStandardMaterial, H as Mesh, Nt as WebGLRenderer, O as LineBasicMaterial, Tt as TorusGeometry, U as MeshBasicMaterial, c as CatmullRomCurve3, et as PerspectiveCamera, ft as RingGeometry, g as Float32BufferAttribute, ht as ShaderMaterial, it as Points, j as LineSegments, jt as Vector3, k as LineDashedMaterial, kt as TubeGeometry, mt as Scene, n as AmbientLight, nt as PlaneGeometry, o as BufferAttribute, p as DirectionalLight, s as BufferGeometry, u as Color, ut as Raycaster, v as Group, yt as SphereGeometry } from "./three.module-DGZggTmd.js";
 // src/desk/physics/AtlasPane.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();

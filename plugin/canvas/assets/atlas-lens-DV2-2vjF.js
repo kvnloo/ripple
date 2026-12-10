@@ -1,6 +1,6 @@
 import "./modulepreload-polyfill-DIeKMq_K.js";
 import { n as buildLensItems, t as buildLensAdapter } from "./lens-adapter-DUWK0BXk.js";
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/layout.js
+// node_modules/atlas-engine/src/core/layout.js
 var TAU$2 = Math.PI * 2;
 var LAYOUT = Object.freeze({
 	rows: 7,
@@ -435,7 +435,7 @@ function atlasLayout(items, { mode = "radial", ...opts } = {}) {
 	if (mode === "wall") return wallLayout(items, opts);
 	return radialLayout(items, opts);
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/color.js
+// node_modules/atlas-engine/src/core/color.js
 var clamp$3 = (x, a, b) => Math.max(a, Math.min(b, x));
 var parse = (c) => {
 	let m = /^#([0-9a-f]{6})$/i.exec(c);
@@ -550,7 +550,7 @@ var ramp = (stops, x) => {
 	return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(",")})`;
 };
 var quant = (x) => Math.round(clamp$3(x, 0, 1) * 10) / 10;
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/motion.js
+// node_modules/atlas-engine/src/core/motion.js
 var TAU$1 = Math.PI * 2;
 var frac$1 = (x) => x - Math.floor(x);
 var smooth = (x) => x * x * (3 - 2 * x);
@@ -592,7 +592,7 @@ function seedOf(id) {
 	for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
 	return (h >>> 0) / 4294967296;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/render/dance.js
+// node_modules/atlas-engine/src/render/dance.js
 var REST = Object.freeze({
 	k: 1,
 	da: 0,
@@ -619,7 +619,7 @@ function tuftOf(lens, gid, gi, bpm) {
 		zeta: TUFT.zeta + .1
 	};
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/render/atlas.js
+// node_modules/atlas-engine/src/render/atlas.js
 var DOT = 4.4;
 var LOOK_R = 1560;
 var TAU = Math.PI * 2;
@@ -3032,7 +3032,7 @@ function attachVectors(items, buf, dim = 384) {
 	for (let i = 0; i < n; i++) items[i].v = vec.subarray(i * dim, (i + 1) * dim);
 	return n;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/similar.js
+// node_modules/atlas-engine/src/core/similar.js
 var clamp$1 = (x, a, b) => Math.max(a, Math.min(b, x));
 function neighbours(seed, pool, scorers, { k = 8, whyAt = .6, fallback = "close overall" } = {}) {
 	const rows = [];
@@ -3102,7 +3102,7 @@ function tuneMatch(seed, target, pool, { k = 6, withSeed = false, words = {}, ti
 		};
 	});
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/measure.js
+// node_modules/atlas-engine/src/core/measure.js
 function percentiles(items, keys) {
 	const sorted = {};
 	for (const k of keys) sorted[k] = items.map((t) => t.m?.[k]).filter((v) => v != null && Number.isFinite(+v)).map(Number).sort((a, b) => a - b);
@@ -3167,7 +3167,7 @@ function bandLens(key, names, stops, inner) {
 	});
 	return lens$1(groups, (t) => t.p?.[key] == null ? null : groups[Math.min(n - 1, Math.floor(t.p[key] * n))].id, inner);
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/adapter.js
+// node_modules/atlas-engine/src/core/adapter.js
 var isColor = (c) => typeof c === "string" && /^(#[0-9a-f]{6}|rgb\(|hsl\()/i.test(c);
 function validateAdapter(A) {
 	const err = [];
@@ -3505,7 +3505,7 @@ function validateSurface(adapter) {
 		capabilities
 	};
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/hash.js
+// node_modules/atlas-engine/src/core/hash.js
 var join$2 = (s) => [...s].join(",");
 function encode$1(state, { defaultLens = "path", defaultView = "library", defaultBrowse = "groups", defaultLayout = "radial", selInPath = false } = {}) {
 	const h = new URLSearchParams();
@@ -3568,7 +3568,7 @@ function decode(hash, valid = {}) {
 	out.room = h.get("room");
 	return out;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/browse.js
+// node_modules/atlas-engine/src/core/browse.js
 var keyOf = (s) => String(s ?? "").trim().toLowerCase().replace(/^the\s+/, "");
 var byName = (a, b) => keyOf(a.name).localeCompare(keyOf(b.name));
 function groupsBy(items, mode) {
@@ -3615,7 +3615,7 @@ function shuffled(ids, rand = Math.random) {
 	}
 	return a;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/links.js
+// node_modules/atlas-engine/src/core/links.js
 var kebab = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
 function slugIndex(items, slugOf = (t) => t.name) {
 	const bySlug = /* @__PURE__ */ new Map(), byId = /* @__PURE__ */ new Map();
@@ -3644,7 +3644,7 @@ function readPath(pathname, noun = "item") {
 		k
 	};
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/beats.js
+// node_modules/atlas-engine/src/core/beats.js
 function grid(t, { bpm = 100, down = 0 } = {}) {
 	const len = 60 / (bpm || 100), n = (t - down) / len, i = Math.floor(n), pos = (i % 16 + 16) % 16;
 	return {
@@ -3696,7 +3696,7 @@ function track(B) {
 		};
 	};
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/haptics.js
+// node_modules/atlas-engine/src/ui/haptics.js
 var ANDROID_CONSTANTS = Object.freeze({
 	CLOCK_TICK: 4,
 	CONTEXT_CLICK: 6,
@@ -4490,7 +4490,7 @@ function pressable(root, sel, { onFire, onEnd, color, fireHaptic = "press" }) {
 		if (e.target.closest(sel)) e.preventDefault();
 	});
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/config.js
+// node_modules/atlas-engine/src/ui/config.js
 var CFG = {
 	api: null,
 	ns: "atlas",
@@ -4501,7 +4501,7 @@ function configure(o = {}) {
 	return CFG;
 }
 var online = () => !!CFG.api;
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/social.js
+// node_modules/atlas-engine/src/ui/social.js
 var BEAT_MS = 25e3;
 var sidKey = `${CFG.ns}-sid`;
 var sid = (() => {
@@ -4721,7 +4721,7 @@ function radioNext({ kind, cur, all, byId, playedIds, neighbours, rand = Math.ra
 	return any.length ? any[Math.floor(rand() * any.length)] : null;
 }
 var compact = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "m" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/cast.js
+// node_modules/atlas-engine/src/ui/cast.js
 var ROOM = /^[a-z0-9]{6}$/;
 var DASHCAST = "84912283";
 var NS = "urn:x-cast:com.madmod.dashcast";
@@ -5135,7 +5135,7 @@ async function castGoogle() {
 	send.session = s;
 	begin(room, "cast", name);
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/party.js
+// node_modules/atlas-engine/src/ui/party.js
 var POLL_MS = 1e3;
 var TICK_MS = 200;
 var JUMP = .25;
@@ -5367,7 +5367,7 @@ function leave(quiet = false) {
 	H.audio.playbackRate = 1;
 	if (!quiet) H.onChange();
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/qr.js
+// node_modules/atlas-engine/src/ui/qr.js
 var QrCodeDataType = /* @__PURE__ */ ((QrCodeDataType2) => {
 	QrCodeDataType2[QrCodeDataType2["Border"] = -1] = "Border";
 	QrCodeDataType2[QrCodeDataType2["Data"] = 0] = "Data";
@@ -6243,7 +6243,7 @@ function renderSVG(data, options = {}) {
 	svg += "</svg>";
 	return svg;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/model.js
+// node_modules/atlas-engine/src/ui/model.js
 var TF = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 var MODEL = "Xenova/all-MiniLM-L6-v2";
 var embedder = null;
@@ -6251,7 +6251,7 @@ var loading = null;
 function inWorker() {
 	const w = new Worker(new URL(
 		/* @vite-ignore */
-		"/assets/embed-worker-wUEmJC2A.js",
+		"/assets/embed-worker-jHeuip9l.js",
 		"" + import.meta.url
 	), { type: "module" }), wait = /* @__PURE__ */ new Map();
 	let n = 0;
@@ -6325,7 +6325,7 @@ async function embed(texts) {
 	}
 	return vs;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/dom.js
+// node_modules/atlas-engine/src/ui/dom.js
 var $ = (s, r = document) => r.querySelector(s);
 var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
 	"&": "&amp;",
@@ -6385,7 +6385,7 @@ async function sendLink(url, title, what) {
 	await copy(url);
 	toast(`${what} copied`);
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/app/shell.js
+// node_modules/atlas-engine/src/app/shell.js
 var ALL_VIEWS = [
 	"track",
 	"similar",
@@ -6486,7 +6486,7 @@ ${hasLightbox ? `<div id="lbx" class="lbx" role="dialog" aria-modal="true" aria-
 <div id="toast" class="toast" role="status"></div>
 <audio id="audio" preload="none"></audio>`;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/ask.js
+// node_modules/atlas-engine/src/ui/ask.js
 function sseReader() {
 	let buf = "";
 	return (chunk) => {
@@ -6550,7 +6550,7 @@ function formatAnswer(text) {
 	}
 	return out.join("");
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/ui/briefing.js
+// node_modules/atlas-engine/src/ui/briefing.js
 var SAFE = /^(https?:\/\/|\/(?!\/)|\.{1,2}\/|#)/i;
 var safeHref = (h) => typeof h === "string" && SAFE.test(h.trim()) ? h.trim() : null;
 var ext = (h) => /^https?:/i.test(h);
@@ -6692,7 +6692,7 @@ function sectionHTML(s) {
 function headerHTML({ kicker = [], name, sub, tone, aside = "" } = {}) {
 	return `<header class="bhd"${tone ? ` style="--c:${esc(tone)}"` : ""}>${aside ? `<div class="bhx">${aside}</div>` : ""}${kicker.length ? `<p class="bk">${kicker.filter(has).map((k) => `<span>${esc(k)}</span>`).join("")}</p>` : ""}<h2>${esc(name)}</h2>${has(sub) ? `<p class="bsub">${esc(sub)}</p>` : ""}</header>`;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/portfolio.js
+// node_modules/atlas-engine/src/core/portfolio.js
 var empty = (v) => v == null || v === "" || typeof v === "number" && !Number.isFinite(v);
 var cellValue = (col, t) => {
 	try {
@@ -6778,7 +6778,7 @@ function portfolioModel(items, { columns, sort, groupOf, order, fmt = (v) => v =
 		total: items.length
 	};
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/core/sheet.js
+// node_modules/atlas-engine/src/core/sheet.js
 function snapOnSelect({ wide = false, target = "peek", view = null, briefing = false, play = false, media = false } = {}) {
 	if (wide) return null;
 	if (briefing && view === "track") return target === "full" ? null : "half";
@@ -6797,7 +6797,7 @@ function inAppSlug(href, { noun = "item", origin = "" } = {}) {
 	const m = new RegExp(`^/${noun}/([^/?#]+)/?$`).exec(u.pathname);
 	return m ? decodeURIComponent(m[1]).toLowerCase() : null;
 }
-// ../../../../../Users/kvn/workspace/sandbox/repos/ripple/canvas/node_modules/atlas-engine/src/app/app.js
+// node_modules/atlas-engine/src/app/app.js
 async function createAtlasApp({ root = document.body, adapter: AD, base = null } = {}) {
 	const bad = validateAdapter(AD);
 	if (bad.length) throw new Error("adapter: " + bad.join("; "));

@@ -34,6 +34,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { join, normalize, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { physicsFromBoard } from '../src/review/physics';
+import { BoardDemandHub } from '../src/review/boardDemand';
 import { CARD_CSP, docTitle, isDocName, LIMITS, withSizeReporter, type CardDoc } from '../src/review/cards';
 import { bridgeStatus } from './hermes-bridge';
 import {
@@ -350,7 +351,10 @@ async function handle(req: Request): Promise<Response> {
     // /ask is for humans: a bot-shaped token is refused even on a tokenless loopback desk.
     if (op === 'ask' && tok.startsWith('rpb_')) return json({ error: 'token' }, 401);
     if (TOKEN && !same(tok, TOKEN)) return json({ error: 'token' }, 401);
-    if (op === 'events') server?.timeout(req, 0);
+    if (op === 'events') {
+      server?.timeout(req, 0);
+      boardDemand.onBoardRead(board);
+    }
     return rooms.handle(req, board, op, { kind: 'room' });
   }
   // Everything below reads or writes the session: tailnet mode needs the review token.
@@ -365,6 +369,23 @@ async function handle(req: Request): Promise<Response> {
     });
     return json(list);
   }
+  const demandM = /^\/api\/boards\/([^/]+)\/(demand(?:\/stream)?|refresh)$/.exec(path);
+  if (demandM) {
+    const id = decodeURIComponent(demandM[1]!);
+    const op = demandM[2]!;
+    if (!BOARD_ID.test(id)) return json({ error: 'board id' }, 400);
+    if (privateBoard(id)) return json({ error: 'desk-local: not served in public mode' }, 404);
+    if (op === 'demand/stream' && req.method === 'GET') {
+      server?.timeout(req, 0);
+      return boardDemand.stream(id, req);
+    }
+    if (op === 'demand' && req.method === 'GET') return json(boardDemand.status(id));
+    if (op === 'refresh' && req.method === 'POST') {
+      const emitted = boardDemand.onRefreshRequest(id);
+      return json({ ok: true, emitted, ...boardDemand.status(id) });
+    }
+    return new Response('method not allowed', { status: 405 });
+  }
   const boardM = /^\/api\/boards\/([^/]+)$/.exec(path);
   if (boardM) {
     const id = decodeURIComponent(boardM[1]!);
@@ -373,6 +394,8 @@ async function handle(req: Request): Promise<Response> {
     const file = join(BOARDS, `${id}.json`);
     const current = () => (existsSync(file) ? sha256(readFileSync(file)) : null);
     if (req.method === 'GET') {
+      const isSync = req.headers.get('x-ripple-sync') === '1' || (req.headers.get('user-agent') ?? '').startsWith('Bun/');
+      if (!isSync) boardDemand.onBoardRead(id);
       if (!existsSync(file)) return json({ error: 'no such board' }, 404);
       const buf = readFileSync(file);
       return new Response(buf, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', etag: `"${sha256(buf)}"` } });
@@ -385,6 +408,7 @@ async function handle(req: Request): Promise<Response> {
       const serverSha256 = current();
       if (precondition(req, serverSha256)) return json({ conflict: true, serverSha256 }, 409);
       atomicWrite(file, text);
+      boardDemand.onBoardPut(id);
       // Peers in this board's Multiplayer Room reload the Decision Deck from the new snapshot.
       rooms.broadcast(id, 'snapshot_updated', { sha256: sha256(text) });
       return json({ saved: id, bytes: Buffer.byteLength(text), sha256: sha256(text) });
@@ -398,6 +422,7 @@ async function handle(req: Request): Promise<Response> {
   }
   // Physics Control Center: the snapshot is a plain board, so this read route is public-mode safe (not /api/hq).
   if (path === '/api/desk/physics-snapshot' && req.method === 'GET') {
+    boardDemand.onBoardRead('physics');
     const file = join(BOARDS, 'physics.json');
     const snap = existsSync(file) ? physicsFromBoard(readFileSync(file, 'utf8')) : null;
     return snap ? json(snap) : json({ error: 'no physics snapshot; PUT /api/boards/physics' }, 404);
@@ -595,6 +620,7 @@ async function handle(req: Request): Promise<Response> {
 const voice = new VoiceHub();
 const rooms = new RoomHub(join(DATA, 'rooms'));
 rooms.agent = new RoomAgent(rooms, { boardsDir: BOARDS });
+const boardDemand = new BoardDemandHub({ viewerCount: (id) => rooms.viewerCount(id) });
 /** A PR, readable on the desk (GitHub refuses to be iframed): `gh pr view` as markdown, or `gh pr diff`. Cached 60 s. */
 const prMemo = new Map<string, { at: number; text: string; status: number }>();
 async function prView(repo: string, n: number, view: 'diff' | 'summary'): Promise<{ text: string; status: number }> {

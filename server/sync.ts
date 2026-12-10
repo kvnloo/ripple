@@ -134,7 +134,7 @@ export async function syncOnce(o: SyncOptions): Promise<SyncSummary> {
 
   // ---------- remote calls ----------
   const call = async (method: string, path: string, init: { body?: BodyInit; headers?: Record<string, string> } = {}) => {
-    const headers: Record<string, string> = { authorization: `Bearer ${o.token}`, ...init.headers };
+    const headers: Record<string, string> = { authorization: `Bearer ${o.token}`, 'x-ripple-sync': '1', ...init.headers };
     if (method !== 'GET' && method !== 'HEAD') headers['x-ripple'] = '1';
     const r = await fetch(remote + path, { method, headers, body: init.body, signal: AbortSignal.timeout(o.timeoutMs ?? 30_000), redirect: 'error' });
     if (r.status === 401) throw new RemoteError(401, 'remote rejected the token (401)');

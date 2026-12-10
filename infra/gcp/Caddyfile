@@ -29,6 +29,12 @@
 			flush_interval -1
 		}
 	}
+	@boardDemand path_regexp boardDemand ^/api/boards/[^/]+/demand/stream$
+	handle @boardDemand {
+		reverse_proxy ripple:43290 {
+			flush_interval -1
+		}
+	}
 	@roomEvents path_regexp roomEvents ^/api/room/[^/]+/events$
 	handle @roomEvents {
 		reverse_proxy ripple:43290 {

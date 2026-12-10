@@ -1,7 +1,7 @@
 import { f as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-BojcbiBS.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-wwcjOFub.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-D-x2Wh2o.js";
-import { C as vitals, D as val, E as paretoOf, S as visibleLinks, T as liveOf, _ as lensOfTab, a as LENSES, b as stagesOf, c as atlasInput, d as intentOf, f as isLens, g as lensOfChart, h as lanesOf, i as DEFAULT_VIEW, l as climbNode, m as laneNames, o as LENS_CHARTS, p as isSnapshot, r as sharedNeighbours, s as asZoom, u as evidenceFor, v as nextView, w as leaderboardOf, x as visibleItems, y as nowCard } from "./lens-adapter-fDvlipSm.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-Dg1tkTHu.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-rfac6qko.js";
+import { C as vitals, D as paretoOf, E as liveOf, O as runwayOf, S as visibleLinks, T as leaderboardOf, _ as lensOfTab, a as LENSES, b as stagesOf, c as atlasInput, d as intentOf, f as isLens, g as lensOfChart, h as lanesOf, i as DEFAULT_VIEW, k as val, l as climbNode, m as laneNames, o as LENS_CHARTS, p as isSnapshot, r as sharedNeighbours, s as asZoom, u as evidenceFor, v as nextView, w as budgets, x as visibleItems, y as nowCard } from "./lens-adapter-DUWK0BXk.js";
 import { At as Vector2, D as Line, G as MeshStandardMaterial, H as Mesh, Nt as WebGLRenderer, O as LineBasicMaterial, Tt as TorusGeometry, U as MeshBasicMaterial, c as CatmullRomCurve3, et as PerspectiveCamera, ft as RingGeometry, g as Float32BufferAttribute, ht as ShaderMaterial, it as Points, j as LineSegments, jt as Vector3, k as LineDashedMaterial, kt as TubeGeometry, mt as Scene, n as AmbientLight, nt as PlaneGeometry, o as BufferAttribute, p as DirectionalLight, s as BufferGeometry, u as Color, ut as Raycaster, v as Group, yt as SphereGeometry } from "./three.module-Dh7b3kGj.js";
 // src/desk/physics/AtlasPane.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -399,6 +399,8 @@ function PleChart({ t }) {
 */
 function LivePleChart({ live }) {
 	const P = paretoOf(live), lb = leaderboardOf(live), th = live.ple.threshold;
+	const [hov, setHov] = (0, import_react.useState)(null), [selA, setSelA] = (0, import_react.useState)(null);
+	const act = hov ?? selA;
 	if (!P.points.length) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: [
 		"No scored arms yet. ",
 		P.hollowArms.length,
@@ -446,12 +448,39 @@ function LivePleChart({ live }) {
 					points: front.map((p) => `${xs(p.x)},${ys(p.y)}`).join(" ")
 				}),
 				sorted.map((p, i) => {
-					const c = COLORS[i % COLORS.length], cx = xs(p.x), cy = ys(p.y);
+					const c = COLORS[i % COLORS.length], cx = xs(p.x), cy = ys(p.y), on = act === p.id;
 					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
 						"data-testid": "pareto-point",
 						"data-arm": p.id,
 						"data-cliff": p.cliff,
+						"data-active": on,
+						tabIndex: 0,
+						role: "button",
+						"aria-label": `${p.label}, mean ${p.y.toFixed(3)}, $${p.x.toFixed(2)} per task`,
+						style: {
+							cursor: "pointer",
+							outline: "none"
+						},
+						onMouseEnter: () => setHov(p.id),
+						onMouseLeave: () => setHov(null),
+						onFocus: () => setHov(p.id),
+						onBlur: () => setHov(null),
+						onClick: () => setSelA(selA === p.id ? null : p.id),
+						onKeyDown: (e) => {
+							if (e.key === "Enter" || e.key === " ") {
+								e.preventDefault();
+								setSelA(selA === p.id ? null : p.id);
+							}
+						},
 						children: [
+							on && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+								cx,
+								cy,
+								r: p.ring + 9,
+								fill: "none",
+								stroke: INK,
+								strokeWidth: "1.4"
+							}),
 							p.ring > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
 								cx,
 								cy,
@@ -516,12 +545,97 @@ function LivePleChart({ live }) {
 				lb.gapPct != null ? ` · gap ${lb.gapPct}%` : ""
 			]
 		}),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LbTable, {
+			live,
+			act,
+			sel: selA,
+			setHov,
+			setSel: setSelA
+		}),
 		P.hollowArms.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: [
-			"Not plotted, no graded mean or no cost yet: ",
-			P.hollowArms.map((h) => `${h.label} (n=${h.n})`).join(", "),
-			"."
+			"Hollow rows (○) are not plotted: no graded mean or no cost yet (",
+			P.hollowArms.map((h) => `${h.label} n=${h.n}`).join(", "),
+			"). They are never drawn at $0."
 		] })
 	] });
+}
+/** Sortable profile table bound to the chart: hover or focus a row and its dot lights up (and the reverse); click pins it. Unmeasured cells read "—". */
+function LbTable({ live, act, sel, setHov, setSel }) {
+	const [key, setKey] = (0, import_react.useState)("mean"), [dir, setDir] = (0, import_react.useState)(-1);
+	const th = live.ple.threshold;
+	const rows = (0, import_react.useMemo)(() => {
+		const k = (a) => key === "label" ? a.label : key === "n" ? a.n : key === "mean" ? val(a.mean) ?? -1 : key === "cost" ? val(a.usd_per_task) ?? 1e400 : val(a.cliff_calls) ?? -1;
+		return [...live.ple.arms].sort((a, b) => {
+			const x = k(a), y = k(b);
+			return (x < y ? -1 : x > y ? 1 : 0) * dir;
+		});
+	}, [
+		live,
+		key,
+		dir
+	]);
+	const head = (k, label) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+		scope: "col",
+		"aria-sort": key === k ? dir === 1 ? "ascending" : "descending" : "none",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+			"data-testid": `lb-sort-${k}`,
+			onClick: () => {
+				if (key === k) setDir((d) => d === 1 ? -1 : 1);
+				else {
+					setKey(k);
+					setDir(k === "label" || k === "cost" ? 1 : -1);
+				}
+			},
+			children: [label, key === k ? dir === 1 ? " ▲" : " ▼" : ""]
+		})
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "pcc-lbt",
+		"data-testid": "lb-table",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [
+			head("label", "Profile"),
+			head("mean", "Mean"),
+			head("n", "n"),
+			head("cost", "$/task"),
+			head("cliff", ">200k calls")
+		] }) }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: rows.map((a) => {
+			const m = val(a.mean), c = val(a.usd_per_task), cl = val(a.cliff_calls), plotted = m != null && c != null && c > 0;
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+				"data-testid": "lb-row",
+				"data-arm": a.id,
+				className: `${act === a.id ? "on" : ""}${sel === a.id ? " pinned" : ""}${plotted ? "" : " is-hollow"}`,
+				tabIndex: 0,
+				"aria-selected": sel === a.id,
+				onMouseEnter: () => setHov(a.id),
+				onMouseLeave: () => setHov(null),
+				onFocus: () => setHov(a.id),
+				onBlur: () => setHov(null),
+				onClick: () => setSel(sel === a.id ? null : a.id),
+				onKeyDown: (e) => {
+					if (e.key === "Enter" || e.key === " ") {
+						e.preventDefault();
+						setSel(sel === a.id ? null : a.id);
+					}
+				},
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("th", {
+						scope: "row",
+						children: [plotted ? "" : "○ ", a.label]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+						className: m != null && m >= th ? "is-at" : "",
+						children: m == null ? "—" : m.toFixed(4)
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: a.n }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: c == null ? "—" : `$${c.toFixed(2)}` }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+						className: cl != null && cl > 0 ? "is-bad" : "",
+						children: cl == null ? "—" : cl
+					})
+				]
+			}, a.id);
+		}) })] })
+	});
 }
 function CairnChart({ t }) {
 	const r = t.climbs.cairn?.receipts.filter((x) => x.speedup != null);
@@ -602,7 +716,41 @@ function LiveBurn({ rows }) {
 		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: [[TONE.ok, `now $${last.total_burn_hr.toFixed(2)}/hr · cum $${last.est_cum_spend_usd.toFixed(0)}`], [TONE.bad, `ring = new >200k cliff calls (${last.over_200k_total} total, +$${last.cliff_extra_usd_total.toFixed(2)} surcharge)`]] })]
 	});
 }
-function BurnChart({ t }) {
+/** $90k credit runway, kept apart from the $5k Stage-1 cap. Hollow leaves read "—". */
+function RunwayStrip({ live }) {
+	const r = runwayOf(live), rw = live.cost.runway, b = budgets(live), d = (n) => n == null ? "—" : `$${n.toLocaleString("en", { maximumFractionDigits: 0 })}`;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "pcc-runway",
+		"data-testid": "runway-strip",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Credit left" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: d(val(rw.credit_remaining)) }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("small", { children: [
+					"of ",
+					d(b.creditBudget),
+					" grant"
+				] })
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Burn pace" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: r.pacePct == null ? "—" : `${r.pacePct}%` }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: r.underUse ? "under linear pace" : r.pacePct == null ? "pace unknown" : "on or above pace" })
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Freeze" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: r.daysToFreeze == null ? "—" : `${r.daysToFreeze.toFixed(1)} d` }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "Dec 20 credit freeze" })
+			] }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Stage-1 cap" }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: d(b.stage1Cap) }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("small", { children: "separate budget, never summed" })
+			] })
+		]
+	});
+}
+function BurnChart({ t, live }) {
 	const b = t.burn, bars = b.allocations.filter((a) => a.usd > 0);
 	const cap = b.budget_usd, X = (v) => M.l + v / cap * (W - M.l - M.r);
 	let acc = 0;
@@ -677,8 +825,9 @@ function BurnChart({ t }) {
 			]
 		}),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: bars.map((a, i) => [COLORS[i % COLORS.length], `${a.problem} $${a.usd.toFixed(0)}`]) }),
+		live && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunwayStrip, { live }),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveBurn, { rows: t.live_roi }),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Note, { children: "Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; the credit balance and freeze date are not in the snapshot, so no runway is drawn." })
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: ["Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; ", live ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn."] })
 	] });
 }
 // src/desk/physics/singularity-theme.ts
@@ -2396,7 +2545,10 @@ var CHARTS = {
 	burn: {
 		title: "Compute burn and runway",
 		sub: "Stage-1 allocation against the cap",
-		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BurnChart, { t: s.telemetry })
+		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BurnChart, {
+			t: s.telemetry,
+			live: liveOf(s)
+		})
 	}
 };
 var LENS_TITLE = {

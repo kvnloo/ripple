@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-D7TaapBw.js","assets/protocol-BojcbiBS.js","assets/index-wwcjOFub.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-BFsNtoOE.js","assets/lens-adapter-fDvlipSm.js","assets/three.module-Dh7b3kGj.js","assets/PhysicsControlCenter-s7IaoFBL.css","assets/Stage-CGs6CLDz.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-Dc674seO.js","assets/protocol-BojcbiBS.js","assets/index-Dg1tkTHu.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/PhysicsControlCenter-BFbccXsd.js","assets/lens-adapter-DUWK0BXk.js","assets/three.module-Dh7b3kGj.js","assets/PhysicsControlCenter-DFGyXyBt.css","assets/Stage-BAhQbBuL.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { f as __toESM, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-BojcbiBS.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-wwcjOFub.js";
+import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-Dg1tkTHu.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -19739,7 +19739,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-D7TaapBw.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-Dc674seO.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -22980,7 +22980,7 @@ async function mountDesk(root) {
 	const q = new URLSearchParams(location.search);
 	if (q.get("board") === "physics") {
 		const { PhysicsControlCenter } = await __vitePreload(async () => {
-			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-BFsNtoOE.js");
+			const { PhysicsControlCenter } = await import("./PhysicsControlCenter-BFbccXsd.js");
 			return { PhysicsControlCenter };
 		}, __vite__mapDeps([5,1,2,3,4,6,7,8]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhysicsControlCenter, { test: q.has("test") }));
@@ -22990,7 +22990,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-CGs6CLDz.js");
+			const { AttentionStage } = await import("./Stage-BAhQbBuL.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([9,1,10]));
 		const theme = pickTheme(board.id);

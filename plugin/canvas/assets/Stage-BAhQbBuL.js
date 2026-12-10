@@ -1,5 +1,5 @@
 import { c as require_react_dom, f as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-BojcbiBS.js";
-import { c as prRef, s as connectStageVoice } from "./boot-D-x2Wh2o.js";
+import { c as prRef, s as connectStageVoice } from "./boot-rfac6qko.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();

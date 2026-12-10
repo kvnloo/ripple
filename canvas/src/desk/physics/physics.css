@@ -276,3 +276,18 @@
 .pcc-wr-k { text-align: left; border: 1px solid var(--line2); border-radius: 12px; background: #151511; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
 .pcc-wr-k:hover { border-color: var(--gold); } .pcc-wr-k b { font: 600 15px var(--serif); } .pcc-wr-k span, .pcc-wr-k small { color: var(--mute); font-size: 12px; }
 @media (max-width: 760px) { .pcc-wr-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pcc-wr-champs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pcc-wr { padding: 10px 10px 90px; } }
+/* Compete leaderboard table bound to the Pareto chart; runway strip on Money */
+.pcc-lbt { margin-top: 10px; overflow-x: auto; }
+.pcc-lbt table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pcc-lbt th, .pcc-lbt td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+.pcc-lbt thead th { color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.pcc-lbt thead th button { background: none; border: 0; color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; min-height: 32px; padding: 0 2px; cursor: pointer; }
+.pcc-lbt tbody tr { cursor: pointer; } .pcc-lbt tbody tr.on, .pcc-lbt tbody tr:hover { background: rgba(215,185,134,.1); } .pcc-lbt tbody tr.pinned { box-shadow: inset 3px 0 0 var(--gold); }
+.pcc-lbt tbody tr:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.pcc-lbt tbody th { font-weight: 600; color: var(--ink); } .pcc-lbt td.is-at { color: var(--ok); } .pcc-lbt td.is-bad { color: var(--bad); }
+.pcc-lbt tr.is-hollow th, .pcc-lbt tr.is-hollow td { color: var(--mute); font-style: italic; }
+.pcc-svg g[data-testid="pareto-point"]:focus-visible circle:last-of-type { stroke-width: 3; }
+.pcc-runway { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.pcc-runway div { border: 1px solid var(--line2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; background: #13130f; }
+.pcc-runway span, .pcc-runway small { font-size: 11px; color: var(--mute); } .pcc-runway b { font: 600 20px var(--serif); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .pcc-runway { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -1,7 +1,7 @@
 import { f as __toESM, l as require_react, o as require_jsx_runtime } from "./protocol-CKXZisPQ.js";
-import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-Dk-yu3hG.js";
-import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-BNF7fxvS.js";
-import { C as vitals, D as paretoOf, E as liveOf, O as runwayOf, S as visibleLinks, T as leaderboardOf, _ as lensOfTab, a as LENSES, b as stagesOf, c as atlasInput, d as intentOf, f as isLens, g as lensOfChart, h as lanesOf, i as DEFAULT_VIEW, k as val, l as climbNode, m as laneNames, o as LENS_CHARTS, p as isSnapshot, r as sharedNeighbours, s as asZoom, u as evidenceFor, v as nextView, w as budgets, x as visibleItems, y as nowCard } from "./lens-adapter-DUWK0BXk.js";
+import { c as rippleSequencer, o as withT, s as gateEvent } from "./index-yvBDQD9K.js";
+import { a as useFollow, i as RoomStrip, n as PresenceBar, o as useRoom, r as RemoteCursors, s as connectStageVoice, t as InviteSheet } from "./boot-hfDi6LkQ.js";
+import { C as vitals, D as paretoOf, E as liveOf, O as runwayOf, S as visibleLinks, T as leaderboardOf, _ as lensOfTab, a as LENSES, b as stagesOf, c as atlasInput, d as intentOf, f as isLens, g as lensOfChart, h as lanesOf, i as DEFAULT_VIEW, k as val, l as climbNode, m as laneNames, o as LENS_CHARTS, p as isSnapshot, r as sharedNeighbours, s as asZoom, u as evidenceFor, v as nextView, w as budgets, x as visibleItems, y as nowCard } from "./lens-adapter-GzWSBefU.js";
 import { At as Vector2, D as Line, G as MeshStandardMaterial, H as Mesh, Nt as WebGLRenderer, O as LineBasicMaterial, Tt as TorusGeometry, U as MeshBasicMaterial, c as CatmullRomCurve3, et as PerspectiveCamera, ft as RingGeometry, g as Float32BufferAttribute, ht as ShaderMaterial, it as Points, j as LineSegments, jt as Vector3, k as LineDashedMaterial, kt as TubeGeometry, mt as Scene, n as AmbientLight, nt as PlaneGeometry, o as BufferAttribute, p as DirectionalLight, s as BufferGeometry, u as Color, ut as Raycaster, v as Group, yt as SphereGeometry } from "./three.module-DGZggTmd.js";
 // src/desk/physics/AtlasPane.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -750,26 +750,121 @@ function RunwayStrip({ live }) {
 		]
 	});
 }
+var usd0 = (n) => `$${n.toLocaleString("en", { maximumFractionDigits: 0 })}`;
+/** Spent-vs-cap bar. The summary sits on its own left-aligned line so it can never clip off the right edge (360-390px). */
+function SpentBar({ spent, remaining, cap }) {
+	const w = W - M.l - M.r, sw = Math.max(2, Math.min(1, spent / cap) * w);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+		viewBox: `0 0 ${W} 50`,
+		className: "pcc-svg",
+		role: "img",
+		"data-testid": "burn-spent",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: M.l,
+				y: "6",
+				width: w,
+				height: "10",
+				fill: LINE
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+				x: M.l,
+				y: "6",
+				width: sw,
+				height: "10",
+				fill: TONE.bad
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+				x: M.l,
+				y: "38",
+				fill: INK,
+				fontSize: "13",
+				children: [
+					"spent $",
+					spent.toFixed(2),
+					" · remaining ",
+					usd0(remaining),
+					" of ",
+					usd0(cap)
+				]
+			})
+		]
+	});
+}
 function BurnChart({ t, live }) {
-	const b = t.burn, bars = b.allocations.filter((a) => a.usd > 0);
-	const cap = b.budget_usd, X = (v) => M.l + v / cap * (W - M.l - M.r);
+	const b = t.burn, actual = (b.actual_by_track ?? []).filter((a) => a.usd > 0);
+	const bars = b.allocations.filter((a) => a.usd > 0), cap = b.budget_usd, w = W - M.l - M.r;
 	let acc = 0;
+	const runway = live ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn.";
+	if (actual.length > 0) {
+		const total = actual.reduce((n, a) => n + a.usd, 0) || 1, X = (v) => M.l + v / total * w;
+		return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+				viewBox: `0 0 ${W} 74`,
+				className: "pcc-svg",
+				role: "img",
+				"data-testid": "burn-actual",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
+					x: M.l,
+					y: "18",
+					fill: MUTE,
+					fontSize: "13",
+					children: [
+						"Actual spend by track · ",
+						usd0(total),
+						" total"
+					]
+				}), actual.map((a, i) => {
+					const x = X(acc);
+					acc += a.usd;
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+						x,
+						y: "28",
+						width: Math.max(1, X(a.usd) - M.l),
+						height: "34",
+						fill: COLORS[i % COLORS.length],
+						fillOpacity: ".85",
+						stroke: "#0c0c0a"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("title", { children: [
+						a.label,
+						" ",
+						usd0(a.usd),
+						" (",
+						a.share_pct,
+						"%)",
+						a.source ? ` · ${a.source}` : ""
+					] })] }, a.track);
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: actual.map((a, i) => [COLORS[i % COLORS.length], `${a.label} ${usd0(a.usd)} (${Math.round(a.share_pct)}%)`]) }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SpentBar, {
+				spent: b.spent_usd,
+				remaining: b.remaining_usd,
+				cap
+			}),
+			live && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunwayStrip, { live }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveBurn, { rows: t.live_roi }),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: [
+				"Bars are measured spend by track (Vertex proxy probes plus GCP audit logs). ",
+				b.allocations_superseded ? "The Dec 8 $5k Stage-1 plan was superseded once PLE Vertex sweeps began. " : "",
+				runway
+			] })
+		] });
+	}
+	const X = (v) => M.l + v / cap * w;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
 		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-			viewBox: `0 0 ${W} 120`,
+			viewBox: `0 0 ${W} 90`,
 			className: "pcc-svg",
 			role: "img",
+			"data-testid": "burn-planned",
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
 					x: M.l,
 					y: "18",
 					fill: MUTE,
 					fontSize: "13",
-					children: [
-						"planned allocation of the $",
-						cap.toLocaleString(),
-						" Stage-1 cap"
-					]
+					children: ["Planned Stage-1 cap (not actual spend) · $", cap.toLocaleString()]
 				}),
 				bars.map((a, i) => {
 					const x = X(acc);
@@ -784,7 +879,7 @@ function BurnChart({ t, live }) {
 						stroke: "#0c0c0a"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("title", { children: [
 						a.problem,
-						" $",
+						" planned $",
 						a.usd
 					] })] }, a.problem);
 				}),
@@ -797,37 +892,23 @@ function BurnChart({ t, live }) {
 					strokeDasharray: "3 3"
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
-					x: X(b.llm_hard_cap_usd) + 4,
+					x: Math.min(X(b.llm_hard_cap_usd) + 4, 410),
 					y: "80",
 					fill: INK,
 					fontSize: "12.5",
 					children: ["LLM hard cap $", b.llm_hard_cap_usd]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
-					x: M.l,
-					y: "94",
-					width: Math.max(2, X(b.spent_usd) - M.l),
-					height: "10",
-					fill: "#d8786b"
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("text", {
-					x: M.l + Math.max(2, X(b.spent_usd) - M.l) + 8,
-					y: "103",
-					fill: INK,
-					fontSize: "13",
-					children: [
-						"spent $",
-						b.spent_usd.toFixed(2),
-						" · remaining $",
-						b.remaining_usd.toLocaleString()
-					]
 				})
 			]
 		}),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: bars.map((a, i) => [COLORS[i % COLORS.length], `${a.problem} $${a.usd.toFixed(0)}`]) }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Legend, { items: bars.map((a, i) => [COLORS[i % COLORS.length], `${a.problem} planned $${a.usd.toFixed(0)}`]) }),
+		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SpentBar, {
+			spent: b.spent_usd,
+			remaining: b.remaining_usd,
+			cap
+		}),
 		live && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunwayStrip, { live }),
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveBurn, { rows: t.live_roi }),
-		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: ["Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; ", live ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn."] })
+		/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Note, { children: ["Allocation bars are the committed Stage-1 plan, not actual spend. ", runway] })
 	] });
 }
 // src/desk/physics/singularity-theme.ts
@@ -2544,7 +2625,7 @@ var CHARTS = {
 	},
 	burn: {
 		title: "Compute burn and runway",
-		sub: "Stage-1 allocation against the cap",
+		sub: "Actual spend by track and credit runway",
 		el: (s) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BurnChart, {
 			t: s.telemetry,
 			live: liveOf(s)

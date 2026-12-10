@@ -26,7 +26,7 @@ export interface Snapshot {
 export interface Telemetry {
   /** Additive, optional: hourly publisher rows (numeric aggregates only). */
   live_roi?: { ts_utc: string; total_burn_hr: number; llm_usd_60m: number; infra_usd_hr: number; est_cum_spend_usd: number; over_200k_total: number; cliff_extra_usd_total: number }[];
-  burn: { allocations: { priority: string; problem: string; share_pct: number; usd: number }[]; budget_usd: number; llm_hard_cap_usd: number; remaining_usd: number; spent_usd: number; src?: string[] };
+  burn: { allocations: { priority: string; problem: string; share_pct: number; usd: number }[]; budget_usd: number; llm_hard_cap_usd: number; remaining_usd: number; spent_usd: number; src?: string[]; /** Additive: measured spend per track; supersedes the stale Day-0 `allocations` plan. */ actual_by_track?: { track: string; label: string; usd: number; share_pct: number; source?: string }[]; allocations_superseded?: boolean };
   climbs: {
     cairn?: { receipts: { target: string; wave: number; speedup: number | null; passed: boolean; bit_exact: boolean | null; claim?: string; created_utc?: string }[] };
     ple?: { points: { model: string; score: number; thinking?: string; usd_per_task: number; conditional_audit: boolean }[] };
@@ -274,8 +274,10 @@ export function evidenceFor(lens: Lens, s: Snapshot): EvidenceRow[] {
       r ? { label: ">200k cliff surcharge", value: `${r.over_200k_total} calls · $${r.cliff_extra_usd_total.toFixed(2)}`, prov: "measured", as_of: r.ts_utc, src: "hourly_roi_history.jsonl" } : unk(">200k cliff surcharge", "hourly_roi_history.jsonl"),
       leafRow("Credit remaining", run?.credit_remaining, (n) => `$${n.toLocaleString()}`),
       leafRow("Credit pace", run?.pace_pct, (n) => `${n}% of linear`),
-      { label: "Stage-1 spent", value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} cap`, prov: "measured", src: b.src?.[0] ?? "telemetry.burn" },
-      { label: "Stage-1 allocation", value: `${b.allocations.length} planned lanes`, prov: "estimated", src: b.src?.[0] ?? "telemetry.burn" },
+      { label: "Spent", value: `$${b.spent_usd.toFixed(2)} of $${b.budget_usd.toLocaleString()} budget`, prov: "measured", src: b.src?.[0] ?? "telemetry.burn" },
+      b.actual_by_track?.length
+        ? { label: "Spend by track", value: `${b.actual_by_track.length} tracks · ${b.actual_by_track[0]!.label} ${Math.round(b.actual_by_track[0]!.share_pct)}%`, prov: "measured", src: b.actual_by_track[0]!.source ?? b.src?.[0] ?? "telemetry.burn" }
+        : { label: "Stage-1 plan (not actual)", value: `${b.allocations.length} planned lanes`, prov: "estimated", src: b.src?.[0] ?? "telemetry.burn" },
     ];
   }
   if (lens === "climb") {

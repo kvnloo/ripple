@@ -254,6 +254,14 @@ export class RoomHub {
     if (r) this.frame(r, event, data);
   }
 
+  /** Number of active live viewers (peers or open SSE streams) watching a board right now. */
+  viewerCount(board: string): number {
+    const r = this.rooms.get(board);
+    if (!r) return 0;
+    this.prune(r);
+    return Math.max(r.peers.size, r.clients.size);
+  }
+
   private peers(r: Room) {
     return [...r.peers.values()].map(({ seen: _s, ...p }) => p);
   }

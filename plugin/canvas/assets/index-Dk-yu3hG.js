@@ -1,6 +1,6 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-CfztgK27.js","assets/protocol-C2_szUIM.js","assets/boot-ISMtiX0N.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-BNF7fxvS.js","assets/protocol-CKXZisPQ.js","assets/boot-ISMtiX0N.css"])))=>i.map(i=>d[i]);
 import "./modulepreload-polyfill-DIeKMq_K.js";
-import { a as parseHostReply, c as require_react_dom, d as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-C2_szUIM.js";
+import { a as parseHostReply, c as require_react_dom, f as __toESM$1, l as require_react, o as require_jsx_runtime, s as require_client, u as __commonJSMin } from "./protocol-CKXZisPQ.js";
 // ../sync/src/model/apps.ts
 var TERMINAL = /* @__PURE__ */ new Set([
 	"ok",
@@ -38174,7 +38174,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-CfztgK27.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-BNF7fxvS.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {

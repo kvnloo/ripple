@@ -204,10 +204,10 @@ export function nextView(v: View, i: Intent): View {
 
 // ---- v2 shell: lens + zoom, Z0 "Now", vital strips, Z2 evidence ---------------------------------------------------
 /** Z1 lenses (bottom dock). The old Tab ids stay as voice aliases: charts -> climb, control -> decisions, atlas -> atlas. */
-export type Lens = "money" | "climb" | "compete" | "atlas" | "decisions";
+export type Lens = "warroom" | "singularity" | "money" | "climb" | "compete" | "atlas" | "decisions";
 /** 0 = Now, 1 = a lens, 2 = the evidence sheet over a lens. */
 export type Zoom = 0 | 1 | 2;
-export const LENSES: [Lens, string][] = [["money", "Money"], ["climb", "Climb"], ["compete", "Compete"], ["atlas", "Atlas"], ["decisions", "Decisions"]];
+export const LENSES: [Lens, string][] = [["warroom", "War Room"], ["singularity", "Arena"], ["money", "Money"], ["climb", "Climb"], ["compete", "Compete"], ["atlas", "Atlas"], ["decisions", "Decisions"]];
 export const lensOfTab = (t: Tab): Lens => (t === "charts" ? "climb" : t === "control" ? "decisions" : "atlas");
 export const isLens = (v: unknown): v is Lens => LENSES.some(([k]) => k === v);
 export const asZoom = (v: unknown): Zoom | null => (v === 0 || v === 1 || v === 2 ? v : null);

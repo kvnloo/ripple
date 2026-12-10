@@ -5,6 +5,8 @@ import { connectStageVoice, type VoiceCommand } from "../voiceBridge";
 import { AtlasPane, type AtlasApi } from "./AtlasPane";
 import { liveOf } from "./live";
 import { BurnChart, CairnChart, LivePleChart, PleChart, SquaresChart, VqccChart } from "./charts";
+import { SingularityLens } from "./SingularityLens";
+import { WarRoomLens } from "./WarRoomLens";
 import {
   DEFAULT_VIEW, LENSES, LENS_CHARTS, asZoom, atlasInput, climbNode, evidenceFor, intentOf, isLens, isSnapshot, lanesOf, laneNames,
   lensOfChart, lensOfTab, nextView, nowCard, stagesOf, visibleItems, visibleLinks, vitals,
@@ -20,9 +22,9 @@ const CHARTS: Record<string, { title: string; sub: string; el: (s: Snapshot) => 
   squares: { title: "Squares in Squares", sub: "L(n) and the gap to the trivial packing", el: (s) => <SquaresChart t={s.telemetry} /> },
   ple: { title: "PLE model Pareto", sub: "accuracy against dollars per task", el: (s) => { const lv = liveOf(s); return lv ? <LivePleChart live={lv} /> : <PleChart t={s.telemetry} />; } },
   cairn: { title: "Cairn AutoKernel waves", sub: "speedup per kernel, wave by wave", el: (s) => <CairnChart t={s.telemetry} /> },
-  burn: { title: "Compute burn and runway", sub: "Stage-1 allocation against the cap", el: (s) => <BurnChart t={s.telemetry} /> },
+  burn: { title: "Compute burn and runway", sub: "Stage-1 allocation against the cap", el: (s) => <BurnChart t={s.telemetry} live={liveOf(s)} /> },
 };
-const LENS_TITLE: Record<Lens, string> = { money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions" };
+const LENS_TITLE: Record<Lens, string> = { warroom: "War Room", singularity: "3D Singularity Arena", money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions" };
 /** A lens with no Z1 chart set of its own shows the whole sheet through Z2 only. */
 type Where = { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number };
 
@@ -48,7 +50,15 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<View>(DEFAULT_VIEW);
-  const [lens, setLens] = useState<Lens | null>(null); // null = Z0 Now
+  const [lens, setLens] = useState<Lens | null>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("lens");
+      return isLens(q) ? q : null;
+    } catch { return null; }
+  }); // null = Z0 Now, or ?lens=singularity
+  const theme = useMemo(() => {
+    try { return new URLSearchParams(window.location.search).get("theme") || "living-night"; } catch { return "living-night"; }
+  }, []);
   const [ev, setEv] = useState(false); // Z2 evidence sheet over a lens
   const [sel, setSel] = useState<string | null>(null);
   const [chartFocus, setChartFocus] = useState<string | null>(null);
@@ -155,7 +165,7 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
   const nowDec = now?.decisionId ? snap.decisions.find((d) => d.id === now.decisionId) ?? null : null;
   const charts = lens === "money" || lens === "climb" || lens === "compete" ? LENS_CHARTS[lens] : [];
   return (
-    <div className="pcc" data-testid="pcc" data-layer={view.layer} data-tab={tab} data-lens={lens ?? "now"} data-zoom={zoom}>
+    <div className="pcc" data-testid="pcc" data-theme={theme} data-layer={view.layer} data-tab={tab} data-lens={lens ?? "now"} data-zoom={zoom}>
       <header className="pcc-top">
         <div className="pcc-brand"><b>Physics Control Center</b><small>{all.length} nodes · {snap.decisions.length} open decisions · {blocked.length} blocked</small></div>
         {rs.enabled && <PresenceBar room={room} state={rs} following={following} onFollow={setFollowing} onInvite={() => setInvite(true)} />}
@@ -169,9 +179,12 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
             <div className="pcc-nowcard" data-testid="now-card">
               <small className="pcc-eyebrow">Needs you now{now ? ` · ${now.owner}` : ""}</small>
               <h1>{now ? now.sentence : "Nothing is waiting on you."}</h1>
-              {now && nowDec && now.kind
-                ? <button className="pcc-primary" data-testid="now-action" onClick={() => void pick(nowDec, now.kind!)}>{now.verb}</button>
-                : <button className="pcc-primary" data-testid="now-action" onClick={() => go("decisions")}>{now ? "Open decisions" : "Review decisions"}</button>}
+              <div className="pcc-now-actions">
+                {now && nowDec && now.kind
+                  ? <button className="pcc-primary" data-testid="now-action" onClick={() => void pick(nowDec, now.kind!)}>{now.verb}</button>
+                  : <button className="pcc-primary" data-testid="now-action" onClick={() => go("decisions")}>{now ? "Open decisions" : "Review decisions"}</button>}
+                <button className="pcc-secondary" data-testid="open-singularity" onClick={() => go("singularity")}>3D Singularity Arena →</button>
+              </div>
               {nowDec && <small className="pcc-nowfoot">Records your pick; nothing runs until the owner approves.</small>}
             </div>
             <div className="pcc-vitals" aria-label="Vital signs">{vs.map((v) => <VitalStrip key={v.id} v={v} onOpen={() => go(v.lens)} />)}</div>
@@ -185,6 +198,9 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
             {lens !== "atlas" && <button className={`pcc-evbtn${ev ? " on" : ""}`} aria-pressed={ev} data-testid="evidence-toggle" onClick={() => setEv((x) => !x)}>Evidence</button>}
           </div>
         )}
+
+        {lens === "singularity" && <SingularityLens snap={snap} onOpenLens={go} />}
+        {lens === "warroom" && <WarRoomLens snap={snap} onOpenLens={go} />}
 
         {lens === "atlas" && (
           <section className="pcc-atlas">

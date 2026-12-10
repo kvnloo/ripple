@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { Telemetry } from "./model";
-import { leaderboardOf, paretoOf, type Live } from "./live";
+import { leaderboardOf, paretoOf, val, runwayOf, budgets, type Live } from "./live";
 
 /** Hand-rolled SVG charts in the atlas's dark type. Every number comes from the snapshot; gaps are named, never filled in. */
 const W = 560, H = 260, M = { l: 64, r: 16, t: 14, b: 38 };
@@ -117,6 +117,8 @@ export function PleChart({ t }: { t: Telemetry }) {
  */
 export function LivePleChart({ live }: { live: Live }) {
   const P = paretoOf(live), lb = leaderboardOf(live), th = live.ple.threshold;
+  const [hov, setHov] = useState<string | null>(null), [selA, setSelA] = useState<string | null>(null);
+  const act = hov ?? selA;
   if (!P.points.length) return <Note>No scored arms yet. {P.hollowArms.length} arm(s) are hollow until a graded run lands.</Note>;
   const xs = lg(P.xDomain[0], P.xDomain[1], M.l, W - M.r), ys = lin(0, 1, H - M.b, M.t);
   const sorted = [...P.points].sort((a, b) => a.x - b.x);
@@ -127,18 +129,47 @@ export function LivePleChart({ live }: { live: Live }) {
         <line x1={M.l} x2={W - M.r} y1={ys(th)} y2={ys(th)} stroke="#9be36b" strokeDasharray="4 4" opacity="0.7" />
         <text x={W - M.r - 2} y={ys(th) - 4} textAnchor="end" fill="#9be36b" fontSize="11">target {th.toFixed(2)}</text>
         {front.length > 1 && <polyline fill="none" stroke={MUTE} strokeDasharray="2 3" points={front.map((p) => `${xs(p.x)},${ys(p.y)}`).join(" ")} />}
-        {sorted.map((p, i) => { const c = COLORS[i % COLORS.length]!, cx = xs(p.x), cy = ys(p.y); return (
-          <g key={p.id} data-testid="pareto-point" data-arm={p.id} data-cliff={p.cliff}>
+        {sorted.map((p, i) => { const c = COLORS[i % COLORS.length]!, cx = xs(p.x), cy = ys(p.y), on = act === p.id; return (
+          <g key={p.id} data-testid="pareto-point" data-arm={p.id} data-cliff={p.cliff} data-active={on} tabIndex={0} role="button" aria-label={`${p.label}, mean ${p.y.toFixed(3)}, $${p.x.toFixed(2)} per task`} style={{ cursor: "pointer", outline: "none" }}
+            onMouseEnter={() => setHov(p.id)} onMouseLeave={() => setHov(null)} onFocus={() => setHov(p.id)} onBlur={() => setHov(null)} onClick={() => setSelA(selA === p.id ? null : p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelA(selA === p.id ? null : p.id); } }}>
+            {on && <circle cx={cx} cy={cy} r={p.ring + 9} fill="none" stroke={INK} strokeWidth="1.4" />}
             {p.ring > 0 && <circle cx={cx} cy={cy} r={p.ring} fill="none" stroke="#ff6b5f" strokeWidth="1.6" opacity="0.8" />}
             <circle cx={cx} cy={cy} r="5" fill={c} fillOpacity={p.form === "solid" ? 1 : 0.45} stroke={c} strokeWidth="1.6" />
-            <text x={cx} y={cy - p.ring - 6} textAnchor="middle" fill={INK} fontSize="11.5">{p.label} · n={p.n}</text></g>); })}
+            <text x={cx} y={cy - p.ring - 6} textAnchor={cx > W - M.r - 150 ? "end" : cx < M.l + 150 ? "start" : "middle"} fill={INK} fontSize="11.5">{p.label} · n={p.n}</text></g>); })}
       </Frame>
       <Legend items={[["#8f8a80", "x = dollars per task, log scale"], ["#ff6b5f", "ring = calls over 200k tokens (the price cliff)"], ["#9be36b", "dashed = 0.90 target"]]} />
       <div className="pcc-lb" data-testid="pareto-leaderboard" style={{ margin: "8px 0 0", padding: "8px 10px", border: `1px solid ${LINE}`, borderRadius: 8, fontSize: 12.5, color: MUTE }}>
         <b style={{ color: INK }}>Kaggle leaderboard (own scale, not the axis above)</b>
         {" "}leader {lb.leader ?? "unknown"} · ours {lb.oursHollow ? "○ none submitted yet" : lb.ours}{lb.gapPct != null ? ` · gap ${lb.gapPct}%` : ""}
       </div>
-      {P.hollowArms.length > 0 && <Note>Not plotted, no graded mean or no cost yet: {P.hollowArms.map((h) => `${h.label} (n=${h.n})`).join(", ")}.</Note>}
+      <LbTable live={live} act={act} sel={selA} setHov={setHov} setSel={setSelA} />
+      {P.hollowArms.length > 0 && <Note>Hollow rows (○) are not plotted: no graded mean or no cost yet ({P.hollowArms.map((h) => `${h.label} n=${h.n}`).join(", ")}). They are never drawn at $0.</Note>}
+    </div>
+  );
+}
+
+type LbKey = "label" | "n" | "mean" | "cost" | "cliff";
+/** Sortable profile table bound to the chart: hover or focus a row and its dot lights up (and the reverse); click pins it. Unmeasured cells read "—". */
+function LbTable({ live, act, sel, setHov, setSel }: { live: Live; act: string | null; sel: string | null; setHov: (id: string | null) => void; setSel: (id: string | null) => void }) {
+  const [key, setKey] = useState<LbKey>("mean"), [dir, setDir] = useState<1 | -1>(-1);
+  const th = live.ple.threshold;
+  const rows = useMemo(() => {
+    const k = (a: Live["ple"]["arms"][number]): number | string => key === "label" ? a.label : key === "n" ? a.n : key === "mean" ? val(a.mean) ?? -1 : key === "cost" ? val(a.usd_per_task) ?? Infinity : val(a.cliff_calls) ?? -1;
+    return [...live.ple.arms].sort((a, b) => { const x = k(a), y = k(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  }, [live, key, dir]);
+  const head = (k: LbKey, label: string) => <th scope="col" aria-sort={key === k ? (dir === 1 ? "ascending" : "descending") : "none"}><button data-testid={`lb-sort-${k}`} onClick={() => { if (key === k) setDir((d) => (d === 1 ? -1 : 1)); else { setKey(k); setDir(k === "label" || k === "cost" ? 1 : -1); } }}>{label}{key === k ? (dir === 1 ? " ▲" : " ▼") : ""}</button></th>;
+  return (
+    <div className="pcc-lbt" data-testid="lb-table">
+      <table>
+        <thead><tr>{head("label", "Profile")}{head("mean", "Mean")}{head("n", "n")}{head("cost", "$/task")}{head("cliff", ">200k calls")}</tr></thead>
+        <tbody>{rows.map((a) => { const m = val(a.mean), c = val(a.usd_per_task), cl = val(a.cliff_calls), plotted = m != null && c != null && c > 0; return (
+          <tr key={a.id} data-testid="lb-row" data-arm={a.id} className={`${act === a.id ? "on" : ""}${sel === a.id ? " pinned" : ""}${plotted ? "" : " is-hollow"}`} tabIndex={0} aria-selected={sel === a.id}
+            onMouseEnter={() => setHov(a.id)} onMouseLeave={() => setHov(null)} onFocus={() => setHov(a.id)} onBlur={() => setHov(null)} onClick={() => setSel(sel === a.id ? null : a.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSel(sel === a.id ? null : a.id); } }}>
+            <th scope="row">{plotted ? "" : "○ "}{a.label}</th>
+            <td className={m != null && m >= th ? "is-at" : ""}>{m == null ? "—" : m.toFixed(4)}</td><td>{a.n}</td>
+            <td>{c == null ? "—" : `$${c.toFixed(2)}`}</td><td className={cl != null && cl > 0 ? "is-bad" : ""}>{cl == null ? "—" : cl}</td>
+          </tr>); })}</tbody>
+      </table>
     </div>
   );
 }
@@ -181,7 +212,20 @@ function LiveBurn({ rows }: { rows?: NonNullable<Telemetry["live_roi"]> }) {
   );
 }
 
-export function BurnChart({ t }: { t: Telemetry }) {
+/** $90k credit runway, kept apart from the $5k Stage-1 cap. Hollow leaves read "—". */
+export function RunwayStrip({ live }: { live: Live }) {
+  const r = runwayOf(live), rw = live.cost.runway, b = budgets(live), d = (n: number | null) => (n == null ? "—" : `$${n.toLocaleString("en", { maximumFractionDigits: 0 })}`);
+  return (
+    <div className="pcc-runway" data-testid="runway-strip">
+      <div><span>Credit left</span><b>{d(val(rw.credit_remaining))}</b><small>of {d(b.creditBudget)} grant</small></div>
+      <div><span>Burn pace</span><b>{r.pacePct == null ? "—" : `${r.pacePct}%`}</b><small>{r.underUse ? "under linear pace" : r.pacePct == null ? "pace unknown" : "on or above pace"}</small></div>
+      <div><span>Freeze</span><b>{r.daysToFreeze == null ? "—" : `${r.daysToFreeze.toFixed(1)} d`}</b><small>Dec 20 credit freeze</small></div>
+      <div><span>Stage-1 cap</span><b>{d(b.stage1Cap)}</b><small>separate budget, never summed</small></div>
+    </div>
+  );
+}
+
+export function BurnChart({ t, live }: { t: Telemetry; live?: Live | null }) {
   const b = t.burn, bars = b.allocations.filter((a) => a.usd > 0);
   const cap = b.budget_usd, X = (v: number) => M.l + (v / cap) * (W - M.l - M.r);
   let acc = 0;
@@ -194,8 +238,9 @@ export function BurnChart({ t }: { t: Telemetry }) {
         <rect x={M.l} y="94" width={Math.max(2, X(b.spent_usd) - M.l)} height="10" fill="#d8786b" /><text x={M.l + Math.max(2, X(b.spent_usd) - M.l) + 8} y="103" fill={INK} fontSize="13">spent ${b.spent_usd.toFixed(2)} · remaining ${b.remaining_usd.toLocaleString()}</text>
       </svg>
       <Legend items={bars.map((a, i) => [COLORS[i % COLORS.length]!, `${a.problem} $${a.usd.toFixed(0)}`] as [string, string])} />
+      {live && <RunwayStrip live={live} />}
       <LiveBurn rows={t.live_roi} />
-      <Note>Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; the credit balance and freeze date are not in the snapshot, so no runway is drawn.</Note>
+      <Note>Allocation bars are the committed Stage-1 plan. The live line is the hourly publisher; {live ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn."}</Note>
     </div>
   );
 }

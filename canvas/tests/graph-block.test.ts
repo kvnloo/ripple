@@ -44,6 +44,12 @@ describe("graph reach / focus / lit", () => {
     expect(edgePath(L.places.get("a1")!, L.places.get("b1")!)).toMatch(/^M[\d.]+ [\d.]+ C/);
     expect(edgePath(L.places.get("b1")!, L.places.get("a1")!)).toMatch(/^M[\d.]+ [\d.]+ C/);
   });
+  it("a same-layer edge runs straight down the node centres instead of looping around", () => {
+    const a = { n: chain.nodes[0]!, x: 100, y: 0 }, z = { n: chain.nodes[1]!, x: 100, y: 120 };
+    const nums = (d: string) => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const xs = nums(edgePath(a, z)).filter((_, i) => i % 2 === 0);
+    expect(new Set(xs).size).toBe(1); // every control point shares one x: no sideways bulge
+  });
 });
 
 describe("<Graph>", () => {

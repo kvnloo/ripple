@@ -68,6 +68,10 @@ export function layoutGraph(b: GraphBlock) {
 }
 
 export function edgePath(a: Place, z: Place): string {
+  if (z.x === a.x) { // same layer: leave from the facing edge and arrive on the facing edge, never loop around the node
+    const down = z.y >= a.y, cx = a.x + COL_W / 2, y1 = down ? a.y + NODE_H : a.y, y2 = down ? z.y : z.y + NODE_H, c = Math.max(12, Math.abs(y2 - y1) / 2);
+    return `M${cx} ${y1} C${cx} ${y1 + (down ? c : -c)} ${cx} ${y2 - (down ? c : -c)} ${cx} ${y2}`;
+  }
   const forward = z.x > a.x;
   const x1 = forward ? a.x + COL_W : a.x, y1 = a.y + NODE_H / 2, x2 = forward ? z.x : z.x + COL_W, y2 = z.y + NODE_H / 2;
   const c = Math.max(36, Math.abs(x2 - x1) / 2);

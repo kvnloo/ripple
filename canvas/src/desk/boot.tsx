@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
-import { initToken } from "@ripple/web/auth";
+import { initToken, withT } from "@ripple/web/auth";
+import { toBoard } from "./board/compat";
 import { Desk, pickTheme } from "./Desk";
 import { openBoard, pickStore } from "./store";
 import { installSurfaceSync } from "./surfaceSync";
@@ -15,9 +16,10 @@ export async function mountDesk(root: HTMLElement) {
   installSurfaceSync(); // before initToken, which drops the whole #hash (incl. #z0token=)
   initToken();
   const q = new URLSearchParams(location.search);
-  if (q.get("board") === "physics") { // a data board: the snapshot is served by GET /api/desk/physics-snapshot, not a window layout
-    const { PhysicsControlCenter } = await import("./physics/PhysicsControlCenter");
-    createRoot(root).render(<PhysicsControlCenter test={q.has("test")} />);
+  const want = q.get("board");
+  if (want && (want === "physics" || (await isDataBoard(want)))) { // a data board (board/1, or a legacy snapshot the compat shim adapts): rendered by the generic engine
+    const { BoardApp } = await import("./board/BoardApp");
+    createRoot(root).render(<BoardApp boardId={want} test={q.has("test")} />);
     return;
   }
   const store = await pickStore();
@@ -29,6 +31,17 @@ export async function mountDesk(root: HTMLElement) {
     return;
   }
   createRoot(root).render(<Desk initial={board} store={store} test={q.has("test")} film={q.has("film")} />);
+}
+
+/** Does GET /api/boards/:id hold something the board engine can draw (board/1 or a shimmed legacy snapshot)? Window-layout boards say no. */
+async function isDataBoard(id: string): Promise<boolean> {
+  try {
+    const r = await fetch(withT(`/api/boards/${encodeURIComponent(id)}`), { cache: "no-store" });
+    if (r.status === 401) return true; // locked room: the board app asks for the token itself
+    if (!r.ok) return false;
+    const j = await r.json();
+    return toBoard(j?.snapshot ?? j, id) !== null;
+  } catch { return false; }
 }
 
 /** An HQ board is one whose windows render live HQ views; those open on the attention stage (`?view=windows` = tiled desk). */

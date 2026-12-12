@@ -7,6 +7,9 @@ import { liveOf } from "./live";
 import { BurnChart, CairnChart, LivePleChart, PleChart, SquaresChart, VqccChart } from "./charts";
 import { SingularityLens } from "./SingularityLens";
 import { WarRoomLens } from "./WarRoomLens";
+import { FeatureDependencyGraph } from "./FeatureDependencyGraph";
+import { parseFeatureGraph } from "./feature-graph";
+import { DEFAULT_FEATURE_GRAPH } from "./feature-graph-data";
 import {
   DEFAULT_VIEW, LENSES, LENS_CHARTS, asZoom, atlasInput, climbNode, evidenceFor, intentOf, isLens, isSnapshot, lanesOf, laneNames,
   lensOfChart, lensOfTab, nextView, nowCard, stagesOf, visibleItems, visibleLinks, vitals,
@@ -24,7 +27,7 @@ const CHARTS: Record<string, { title: string; sub: string; el: (s: Snapshot) => 
   cairn: { title: "Cairn AutoKernel waves", sub: "speedup per kernel, wave by wave", el: (s) => <CairnChart t={s.telemetry} /> },
   burn: { title: "Compute burn and runway", sub: "Actual spend by track and credit runway", el: (s) => <BurnChart t={s.telemetry} live={liveOf(s)} /> },
 };
-const LENS_TITLE: Record<Lens, string> = { warroom: "War Room", singularity: "3D Singularity Arena", money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions" };
+const LENS_TITLE: Record<Lens, string> = { warroom: "War Room", singularity: "3D Singularity Arena", money: "Money", climb: "Climb", compete: "Compete", atlas: "Atlas", decisions: "Decisions", causal: "Causal Feature Graph" };
 /** A lens with no Z1 chart set of its own shows the whole sheet through Z2 only. */
 type Where = { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number };
 
@@ -86,6 +89,7 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
   const lanes = useMemo(() => lanesOf(all), [all]);
   const names = useMemo(() => laneNames(all), [all]);
   const stages = useMemo(() => stagesOf(all), [all]);
+  const fg = useMemo(() => parseFeatureGraph(snap?.featureGraph) ?? DEFAULT_FEATURE_GRAPH, [snap]);
   const now = useMemo(() => (snap ? nowCard(snap) : null), [snap]);
   const vs = useMemo(() => (snap ? vitals(snap) : []), [snap]);
   const onAtlas = useCallback((a: AtlasApi) => { atlas.current = a; }, []);
@@ -200,6 +204,7 @@ export function PhysicsControlCenter({ test = false }: { test?: boolean }) {
         )}
 
         {lens === "singularity" && <SingularityLens snap={snap} onOpenLens={go} />}
+        {lens === "causal" && <section className="pcc-charts" aria-label="Causal feature graph"><FeatureDependencyGraph data={fg} /></section>}
         {lens === "warroom" && <WarRoomLens snap={snap} onOpenLens={go} />}
 
         {lens === "atlas" && (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { fmtCell, numOf, provOf, raw, sortRows, srcOf, type ChartBlock, type Column, type DecisionsBlock, type KpiBlock, type Row, type TableBlock } from "./contract";
+import { fmtCell, numOf, provOf, raw, sortRows, srcOf, type BannerBlock, type BarsBlock, type Cell, type ChartBlock, type Column, type DecisionsBlock, type Fmt, type KpiBlock, type NoteBlock, type Row, type TableBlock } from "./contract";
 import { Sheet, useNarrow, buzz } from "./AtlasControls";
 
 export function Kpis({ b, onGoto }: { b: KpiBlock; onGoto: (id: string) => void }) {
@@ -74,17 +74,22 @@ export function Chart({ b }: { b: ChartBlock }) {
   const hollow = pts.filter((p) => !ok.includes(p as never)).map((p) => p.label ?? "?");
   if (ok.length === 0) return <section className="bd-card" data-testid={`chart-${b.id}`}><h2>{b.title}</h2><p className="bd-none">No measured points yet{hollow.length ? ` (${hollow.length} unknown)` : ""}.</p></section>;
   const T = (v: number) => (b.x.log ? Math.log10(v) : v);
-  const xs = ok.map((p) => T(p.x)), x0 = Math.min(...xs) - (b.x.log ? 0.25 : 0), x1 = Math.max(...xs) + (b.x.log ? 0.25 : 0) || x0 + 1;
+  const xs = ok.map((p) => T(p.x)), lo = Math.min(...xs), hi = Math.max(...xs);
+  // Log axes snap outward to whole decades so the axis always grows to hold the largest point; linear axes hug the data.
+  const x0 = b.x.log ? Math.floor(lo - 0.05) : lo;
+  const x1 = b.x.log ? Math.max(Math.ceil(hi + 0.05), x0 + 1) : hi === lo ? lo + 1 : hi;
   const ys = ok.map((p) => p.y), y0 = b.y.min ?? Math.min(...ys), y1 = b.y.max ?? Math.max(...ys);
   const X = (v: number) => P.l + ((T(v) - x0) / (x1 - x0 || 1)) * (W - P.l - P.r), Y = (v: number) => H - P.b - ((v - y0) / (y1 - y0 || 1)) * (H - P.t - P.b);
-  const xt = b.x.log ? Array.from({ length: Math.floor(x1) - Math.ceil(x0) + 1 }, (_, i) => 10 ** (Math.ceil(x0) + i)) : [x0, (x0 + x1) / 2, x1];
+  const step = Math.max(1, Math.ceil((x1 - x0) / 6));
+  const xt = b.x.log ? Array.from({ length: Math.floor((x1 - x0) / step) + 1 }, (_, i) => 10 ** (x0 + i * step)) : [x0, (x0 + x1) / 2, x1];
+  const tickLabel = (t: number) => (b.x.log ? (t >= 1 ? String(Math.round(t)) : String(+t.toPrecision(2))) : String(+t.toFixed(2)));
   const maxR = Math.max(0, ...ok.map((p) => p.r ?? 0));
   return (
     <section className="bd-card" data-testid={`chart-${b.id}`}>
       <h2>{b.title}</h2>{b.sub && <p className="bd-sub">{b.sub}</p>}
       <svg viewBox={`0 0 ${W} ${H}`} className="bd-chart" role="img" aria-label={b.title}>
         {[0, 0.5, 1].map((f) => <g key={f}><line x1={P.l} x2={W - P.r} y1={Y(y0 + f * (y1 - y0))} y2={Y(y0 + f * (y1 - y0))} className="grid" /><text x={P.l - 5} y={Y(y0 + f * (y1 - y0)) + 3} textAnchor="end">{+(y0 + f * (y1 - y0)).toFixed(2)}</text></g>)}
-        {xt.map((t) => <text key={t} x={X(b.x.log ? t : t)} y={H - 12} textAnchor="middle">{b.x.log ? `$${t}` : +t.toFixed(2)}</text>)}
+        {xt.map((t) => <g key={t}><line x1={X(t)} x2={X(t)} y1={P.t} y2={H - P.b} className="grid v" /><text x={X(t)} y={H - 14} textAnchor="middle">{tickLabel(t)}</text></g>)}
         {b.kind === "line" && b.series.map((_, si) => { const sp = ok.filter((p) => p.si === si).sort((a, c) => a.x - c.x); return sp.length > 1 ? <polyline key={si} className="ln" points={sp.map((p) => `${X(p.x)},${Y(p.y)}`).join(" ")} /> : null; })}
         {ok.map((p, i) => <g key={i}>{p.r ? <circle cx={X(p.x)} cy={Y(p.y)} r={4 + 8 * Math.sqrt(p.r / (maxR || 1))} className="halo" /> : null}<circle cx={X(p.x)} cy={Y(p.y)} r="3.4" className="pt"><title>{`${p.label ?? ""} · ${b.x.label} ${numOf(p.x)} · ${b.y.label} ${numOf(p.y)}`}</title></circle></g>)}
         <text x={W / 2} y={H - 1} textAnchor="middle" className="ax">{b.x.label}</text>
@@ -107,5 +112,47 @@ export function Decisions({ b, picks, onPick }: { b: DecisionsBlock; picks: Reco
         </article>
       ); })}
     </section>
+  );
+}
+
+const FACT = (f: { label: string; value: Cell; fmt?: Fmt }) => (
+  <div key={f.label} className={`bd-fact${raw(f.value) == null ? " hollow" : ""}`} data-prov={provOf(f.value)}><dt>{f.label}</dt><dd className="mono">{fmtCell(f.value, f.fmt)}</dd></div>
+);
+
+/** A headline sentence with optional facts: the one thing the board wants read first. */
+export function Banner({ b }: { b: BannerBlock }) {
+  return (
+    <section className={`bd-banner${b.tone ? ` t-${b.tone}` : ""}`} data-testid={`banner-${b.id}`} aria-label={b.kicker ?? b.title}>
+      {b.kicker && <small className="bd-kick">{b.kicker}</small>}
+      <h2>{b.title}</h2>
+      {b.sub && <p>{b.sub}</p>}
+      {b.facts && b.facts.length > 0 && <dl className="bd-bfacts">{b.facts.map(FACT)}</dl>}
+    </section>
+  );
+}
+
+export function Bars({ b }: { b: BarsBlock }) {
+  return (
+    <section className="bd-card bd-bars" data-testid={`bars-${b.id}`} aria-label={b.title}>
+      <h2>{b.title}</h2>{b.sub && <p className="bd-sub">{b.sub}</p>}
+      {b.items.length === 0 ? <p className="bd-none">Nothing here yet.</p> : (
+        <ul>{b.items.map((i) => (
+          <li key={i.id} className={`${i.tone ? `t-${i.tone}` : ""}${i.pct == null ? " hollow" : ""}`} data-testid="bar-row" data-prov={provOf(i.value)}>
+            <span className="bl">{i.label}</span><span className="bv mono">{fmtCell(i.value, i.fmt)}{i.pct != null && <small> {Math.round(i.pct)}%</small>}</span>
+            <span className="bt"><i style={{ width: `${Math.max(0, Math.min(100, i.pct ?? 0))}%` }} /></span>
+          </li>
+        ))}</ul>
+      )}
+    </section>
+  );
+}
+
+/** A reference card, kept visually apart from the data cards so its figures are never read against their axes. */
+export function Note({ b }: { b: NoteBlock }) {
+  return (
+    <aside className={`bd-card bd-note${b.tone ? ` t-${b.tone}` : ""}`} data-testid={`note-${b.id}`} aria-label={b.title}>
+      <h2>{b.title}</h2>{b.sub && <p className="bd-sub">{b.sub}</p>}
+      <dl className="bd-bfacts">{b.facts.map(FACT)}</dl>
+    </aside>
   );
 }

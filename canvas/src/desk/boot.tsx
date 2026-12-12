@@ -37,6 +37,7 @@ export async function mountDesk(root: HTMLElement) {
 async function isDataBoard(id: string): Promise<boolean> {
   try {
     const r = await fetch(withT(`/api/boards/${encodeURIComponent(id)}`), { cache: "no-store" });
+    if (r.status === 401) return true; // locked room: the board app asks for the token itself
     if (!r.ok) return false;
     const j = await r.json();
     return toBoard(j?.snapshot ?? j, id) !== null;

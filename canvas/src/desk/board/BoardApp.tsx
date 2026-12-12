@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { withT } from "@ripple/web/auth";
+import { setToken, withT } from "@ripple/web/auth";
 import { gateEvent, rippleSequencer } from "../../ripple/events";
 import { connectStageVoice, type VoiceCommand } from "../voiceBridge";
 import { useRoom } from "../multiplayer";
 import { InviteSheet, PresenceBar, RemoteCursors, RoomStrip, useFollow } from "../RoomUI";
 import { toBoard } from "./compat";
 import { evidenceOf, type AtlasBlock, type Board, type TableBlock, type View } from "./contract";
-import { Chip, Sheet, SortBtn, buzz, type Opt } from "./AtlasControls";
-import { Chart, DataTable, Decisions, Kpis } from "./blocks";
+import { Chip, Sheet, SortBtn, buzz, useNarrow, type Opt } from "./AtlasControls";
+import { Banner, Bars, Chart, DataTable, Decisions, Kpis, Note } from "./blocks";
+import { Graph } from "./GraphBlock";
 import { AtlasPane } from "./atlas/AtlasPane";
 import { ALL, lensInput, visible, visibleLinks, type Sel } from "./atlas/adapter";
 import "../../../node_modules/atlas-engine/src/ui/fonts.css";
@@ -16,20 +17,45 @@ import "./board.css";
 type Where = { layer?: string; focusedNodeId?: string | null; lens?: string; zoom?: number };
 declare global { interface Window { __board?: { run(c: Partial<VoiceCommand> & { verb: string }): string; state(): unknown } } }
 
-const countOf = (v: View): number => v.blocks.reduce((n, b) => n + (b.t === "table" ? b.rows.length : b.t === "atlas" ? b.items.length : b.t === "decisions" ? b.items.length : b.t === "kpis" ? b.items.length : b.series.reduce((m, s) => m + s.points.length, 0)), 0);
+const countOf = (v: View): number => v.blocks.reduce((n, b) => n + (b.t === "table" ? b.rows.length : b.t === "atlas" ? b.items.length : b.t === "decisions" ? b.items.length : b.t === "kpis" ? b.items.length : b.t === "graph" ? b.nodes.length : b.t === "bars" ? b.items.length : b.t === "banner" ? 1 : b.t === "note" ? b.facts.length : b.series.reduce((m, s) => m + s.points.length, 0)), 0);
 const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length > 2);
 
-async function loadBoard(id: string): Promise<{ board: Board | null; err: string | null }> {
+type Loaded = { board: Board | null; err: string | null; auth: boolean };
+async function loadBoard(id: string): Promise<Loaded> {
   const r = await fetch(withT(`/api/boards/${encodeURIComponent(id)}`), { cache: "no-store" });
   const j = await r.json().catch(() => null);
-  if (!r.ok) return { board: null, err: j?.error ?? `HTTP ${r.status}` };
+  if (r.status === 401 || j?.error === "token") return { board: null, err: "token", auth: true };
+  if (!r.ok) return { board: null, err: j?.error ?? `HTTP ${r.status}`, auth: false };
   const board = toBoard(j?.snapshot ?? j, id, typeof j?.name === "string" ? j.name : undefined);
-  return board ? { board, err: null } : { board: null, err: "This board holds data the viewer does not know how to draw." };
+  return board ? { board, err: null, auth: false } : { board: null, err: "This board holds data the viewer does not know how to draw.", auth: false };
+}
+
+/** Shown when the room wants a token: a masked field, one button, a crisp error if the token is refused. */
+export function RoomAccess({ boardId, onUnlock, rejected, busy }: { boardId: string; onUnlock: (token: string) => void; rejected: boolean; busy: boolean }) {
+  const [tok, setTok] = useState("");
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (tok.trim()) onUnlock(tok.trim()); };
+  return (
+    <div className="bd bd-empty" data-testid="room-access">
+      <form className="bd-access" onSubmit={submit} autoComplete="off">
+        <small className="bd-kick">Room access</small>
+        <h1>{boardId}</h1>
+        <p>This board is private. Enter the room token to open it.</p>
+        <label htmlFor="room-token">Room token</label>
+        <input id="room-token" data-testid="room-token" type="password" autoComplete="off" autoCapitalize="off" spellCheck={false} value={tok} onChange={(e) => setTok(e.target.value)} aria-invalid={rejected} aria-describedby={rejected ? "room-token-err" : "room-token-note"} />
+        {rejected && <p id="room-token-err" className="bd-access-err" role="alert" data-testid="room-error">That token was not accepted. Check it and try again.</p>}
+        <button type="submit" data-testid="room-unlock" disabled={busy || !tok.trim()}>{busy ? "Checking…" : "Unlock board"}</button>
+        <p id="room-token-note" className="bd-access-note">Invite links that end in <code>#t=&lt;token&gt;</code> sign in automatically.</p>
+      </form>
+    </div>
+  );
 }
 
 export function BoardApp({ boardId, test = false }: { boardId: string; test?: boolean }) {
   const [board, setBoard] = useState<Board | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [auth, setAuth] = useState(false);
+  const [tries, setTries] = useState(0); // bumped by Room Access to retry with the token it just stored
+  const [checking, setChecking] = useState(false);
   const [viewId, setViewId] = useState<string | null>(() => { try { return new URLSearchParams(location.search).get("view"); } catch { return null; } });
   const [sorts, setSorts] = useState<Record<string, { col: string; dir: "asc" | "desc" }>>({});
   const [sel, setSel] = useState<string | null>(null);
@@ -43,12 +69,15 @@ export function BoardApp({ boardId, test = false }: { boardId: string; test?: bo
   const [pending, setPending] = useState(false);
   const { room, state: rs } = useRoom(boardId);
   const seqAtTap = useRef(0);
+  const wide = !useNarrow(960); // from 960px up the Evidence drawer sits beside the content; below it, a bottom sheet
+  const tried = useRef(false); // true once a typed token has been sent, so a second 401 means "rejected"
+  const unlock = (t: string) => { tried.current = true; setToken(t); setChecking(true); setTries((n) => n + 1); };
 
   useEffect(() => {
     let live = true;
-    loadBoard(boardId).then((r) => { if (!live) return; if (r.board) { setBoard(r.board); setErr(null); setFetchedAt(Date.now()); } else setErr(r.err); setPending(false); }).catch((e) => live && setErr(String(e)));
+    loadBoard(boardId).then((r) => { if (!live) return; if (r.board) { setBoard(r.board); setErr(null); setAuth(false); setFetchedAt(Date.now()); } else { setErr(r.err); setAuth(r.auth); } setPending(false); setChecking(false); }).catch((e) => { if (live) { setErr(String(e)); setChecking(false); } });
     return () => { live = false; };
-  }, [boardId, rs.snapshotSeq]); // snapshot_updated from the room reloads the board in place
+  }, [boardId, rs.snapshotSeq, tries]); // snapshot_updated from the room reloads the board in place
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   useEffect(() => { if (pending && rs.snapshotSeq > seqAtTap.current) setPending(false); }, [pending, rs.snapshotSeq]);
   useEffect(() => { if (!pending) return; const t = window.setTimeout(() => setPending(false), 20000); return () => window.clearTimeout(t); }, [pending]);
@@ -114,6 +143,7 @@ export function BoardApp({ boardId, test = false }: { boardId: string; test?: bo
     if (!r || !r.ok) { setPending(false); tone("Could not ask for a refresh."); }
   };
 
+  if (auth && !board) return <RoomAccess boardId={boardId} onUnlock={unlock} rejected={tried.current && !checking} busy={checking} />;
   if (err && !board) return <div className="bd bd-empty" data-testid="board-error"><h1>{boardId}</h1><p>{err}</p></div>;
   if (!board || !view) return <div className="bd bd-empty"><h1>{boardId}</h1><p>Loading…</p></div>;
 
@@ -140,12 +170,17 @@ export function BoardApp({ boardId, test = false }: { boardId: string; test?: bo
       </header>
       <RoomStrip room={room} state={rs} />
 
+      <div className={`bd-body${wide && ev ? " drawer" : ""}`}>
       <main className={`bd-main${full ? " full" : ""}`}>
         {view.blocks.map((b, i) => {
           switch (b.t) {
             case "kpis": return <Kpis key={i} b={b} onGoto={go} />;
             case "table": return <DataTable key={b.id} b={b} sort={sortOf(b)} onSort={(col) => setSorts((s) => { const cur = sortOf(b); return { ...s, [b.id]: { col, dir: cur.col === col && cur.dir === "desc" ? "asc" : cur.col === col ? "desc" : b.columns.find((c) => c.id === col)?.num ? "desc" : "asc" } }; })} />;
             case "chart": return <Chart key={b.id} b={b} />;
+            case "graph": return <Graph key={b.id} b={b} />;
+            case "banner": return <Banner key={b.id} b={b} />;
+            case "bars": return <Bars key={b.id} b={b} />;
+            case "note": return <Note key={b.id} b={b} />;
             case "decisions": return <Decisions key={b.id} b={b} picks={rs.decisions} onPick={(id, k) => void pick(id, k)} />;
             case "atlas": return (
               <div key={b.id} className="bd-stage" data-testid="atlas-stage">
@@ -155,6 +190,13 @@ export function BoardApp({ boardId, test = false }: { boardId: string; test?: bo
           }
         })}
       </main>
+      {wide && ev && (
+        <aside className="bd-drawer" role="complementary" aria-label="Evidence" data-testid="evidence">
+          <header><div><small className="sk">{view.title}</small><h3>Evidence</h3></div><button type="button" className="bd-x" aria-label="Close" data-testid="evidence-close" onClick={() => setEv(false)}>×</button></header>
+          <ul className="bd-ev">{evidence.map((r, i) => <li key={i} data-prov={r.prov}><span>{r.label}</span><b className="mono">{r.value}</b><small className="mono">{r.prov}{r.src ? ` · ${r.src}` : ""}</small></li>)}</ul>
+        </aside>
+      )}
+      </div>
 
       <nav className="bd-rail" aria-label="Board controls">
         <SortBtn testid="view-btn" kicker="View" value={view.title} options={viewOpts} active={view.id} onPick={go} />
@@ -167,7 +209,7 @@ export function BoardApp({ boardId, test = false }: { boardId: string; test?: bo
         {evidence.length > 0 && <Chip testid="evidence-btn" onClick={() => setEv(true)}>Evidence</Chip>}
       </nav>
 
-      <Sheet open={ev} title="Evidence" kicker={view.title} onClose={() => setEv(false)} testid="evidence">
+      <Sheet open={ev && !wide} title="Evidence" kicker={view.title} onClose={() => setEv(false)} testid="evidence">
         <ul className="bd-ev">{evidence.map((r, i) => <li key={i} data-prov={r.prov}><span>{r.label}</span><b className="mono">{r.value}</b><small className="mono">{r.prov}{r.src ? ` · ${r.src}` : ""}</small></li>)}</ul>
       </Sheet>
       {toast && <div className="bd-toast" role="status">{toast}</div>}

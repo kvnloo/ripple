@@ -28,7 +28,35 @@ export interface AtlasLink { from: string; to: string; relation: string }
 export interface AtlasBlock { t: "atlas"; id: string; groups: { id: string; name: string }[]; items: AtlasItem[]; links: AtlasLink[] }
 export interface DecisionItem { id: string; title: string; status: string; why: string; owner?: string; tone?: Tone; actions: { kind: string }[] }
 export interface DecisionsBlock { t: "decisions"; id: string; items: DecisionItem[] }
-export type Block = KpiBlock | TableBlock | ChartBlock | AtlasBlock | DecisionsBlock;
+
+/** A headline sentence: kicker, title, optional facts. Generic "what is decided right now" strip. */
+export interface BannerFact { label: string; value: Cell; fmt?: Fmt }
+export interface BannerBlock { t: "banner"; id: string; kicker?: string; title: string; sub?: string; tone?: Tone; facts?: BannerFact[] }
+/** Horizontal share bars; `pct` null = hollow (unknown). */
+export interface BarItem { id: string; label: string; value: Cell; fmt?: Fmt; pct: number | null; tone?: Tone }
+export interface BarsBlock { t: "bars"; id: string; title: string; sub?: string; items: BarItem[] }
+/** A note card, optionally separated (e.g. a reference figure that must not share an axis with local scores). */
+export interface NoteBlock { t: "note"; id: string; title: string; facts: BannerFact[]; sub?: string; tone?: Tone }
+
+export type GraphTone = "ok" | "warn" | "bad" | "pilot" | "pending" | "neutral";
+export interface GraphColumn { id: string; title: string; subtitle?: string }
+export interface GraphNode {
+  id: string; col: string; group?: string; label: string; sub?: string; metric?: string;
+  status: GraphTone; statusLabel: string; summary: string; evidence?: string[]; focuses?: string[];
+}
+export interface GraphEdge { from: string; to: string; tone: GraphTone; weight?: number; note?: string; focuses?: string[]; }
+export interface GraphFocus { id: string; label: string }
+export interface GraphRanking {
+  id: string; title: string;
+  items: { nodeId?: string; label: string; value: string; pct: number; tone: GraphTone }[];
+}
+export interface GraphExcluded { id: string; title: string; reason: string; impact: string; }
+export interface GraphBlock {
+  t: "graph"; id: string; title: string; sub?: string; updated?: string;
+  columns: GraphColumn[]; nodes: GraphNode[]; edges: GraphEdge[];
+  focuses?: GraphFocus[]; rankings?: GraphRanking[]; excluded?: GraphExcluded[];
+}
+export type Block = KpiBlock | TableBlock | ChartBlock | AtlasBlock | DecisionsBlock | BannerBlock | BarsBlock | NoteBlock | GraphBlock;
 export interface View { id: string; title: string; blocks: Block[] }
 export interface Board { schema: "board/1"; id: string; title: string; as_of?: string; views: View[] }
 
@@ -77,6 +105,9 @@ export function evidenceOf(v: View): { label: string; value: string; prov: Prov;
   const out: { label: string; value: string; prov: Prov; src: string }[] = [];
   for (const b of v.blocks) {
     if (b.t === "kpis") for (const k of b.items) out.push({ label: k.label, value: fmtCell(k.value, k.fmt), prov: provOf(k.value), src: srcOf(k.value) ?? "" });
+    if (b.t === "banner" || b.t === "note") for (const f of b.facts ?? []) out.push({ label: f.label, value: fmtCell(f.value, f.fmt), prov: provOf(f.value), src: srcOf(f.value) ?? "" });
+    if (b.t === "bars") for (const i of b.items) out.push({ label: `${b.title} · ${i.label}`, value: fmtCell(i.value, i.fmt), prov: provOf(i.value), src: srcOf(i.value) ?? "" });
+    if (b.t === "graph") for (const n of b.nodes) out.push({ label: n.label, value: n.metric ?? n.statusLabel, prov: "measured", src: n.evidence?.[0] ?? "" });
     if (b.t === "table") for (const r of b.rows) for (const c of b.columns) if (isLeaf(r.cells[c.id])) out.push({ label: `${fmtCell(r.cells[b.columns[0]!.id])} · ${c.label}`, value: fmtCell(r.cells[c.id], c.fmt), prov: provOf(r.cells[c.id]), src: srcOf(r.cells[c.id]) ?? "" });
   }
   return out;

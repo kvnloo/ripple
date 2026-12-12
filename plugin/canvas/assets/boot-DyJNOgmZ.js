@@ -1,7 +1,7 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-B3G1PZup.js","assets/rolldown-runtime-nwr4M8im.js","assets/protocol-CG0BT5HN.js","assets/index-5AYmwsQA.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/BoardApp-CveNlbNn.js","assets/adapter-Dp7LpBPQ.js","assets/adapter-ylhOHsOp.css","assets/BoardApp-lztl_hf5.css","assets/Stage-Dr8hmrTk.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CUCkPgla.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/index-D6U7uebn.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/BoardApp-C1ZQakKM.js","assets/adapter-Dp7LpBPQ.js","assets/adapter-ylhOHsOp.css","assets/BoardApp-6h-f0wHT.css","assets/Stage-D3RLi_va.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
-import { l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CG0BT5HN.js";
-import { a as stored, d as strokePath, f as AppCardNode, i as initToken, l as Sequencer, n as servedByReview, o as withT, p as CARD_CSP, r as currentToken, t as __vitePreload, u as parseEnvelope } from "./index-5AYmwsQA.js";
+import { a as stored, f as require_jsx_runtime, h as require_react, o as withT, p as require_client, r as initToken, t as currentToken } from "./auth-CS1Z3fw7.js";
+import { a as Sequencer, c as AppCardNode, l as CARD_CSP, n as servedByReview, o as parseEnvelope, s as strokePath, t as __vitePreload } from "./index-D6U7uebn.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -1608,6 +1608,24 @@ function evidenceOf(v) {
 			prov: provOf(k.value),
 			src: srcOf$1(k.value) ?? ""
 		});
+		if (b.t === "banner" || b.t === "note") for (const f of b.facts ?? []) out.push({
+			label: f.label,
+			value: fmtCell(f.value, f.fmt),
+			prov: provOf(f.value),
+			src: srcOf$1(f.value) ?? ""
+		});
+		if (b.t === "bars") for (const i of b.items) out.push({
+			label: `${b.title} · ${i.label}`,
+			value: fmtCell(i.value, i.fmt),
+			prov: provOf(i.value),
+			src: srcOf$1(i.value) ?? ""
+		});
+		if (b.t === "graph") for (const n of b.nodes) out.push({
+			label: n.label,
+			value: n.metric ?? n.statusLabel,
+			prov: "measured",
+			src: n.evidence?.[0] ?? ""
+		});
 		if (b.t === "table") {
 			for (const r of b.rows) for (const c of b.columns) if (isLeaf(r.cells[c.id])) out.push({
 				label: `${fmtCell(r.cells[b.columns[0].id])} · ${c.label}`,
@@ -1636,6 +1654,204 @@ var GROUP_NAME = {
 	cross: "Cross"
 };
 var FLAGGED = /block|quota|stuck|fail|retire/i;
+var usd0 = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
+var usd2 = (n) => `$${n.toLocaleString("en-US", {
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 2
+})}`;
+var cap = (n) => n % 1e3 === 0 ? `$${n / 1e3}k` : usd0(n);
+var str$1 = (v) => typeof v === "string" ? v : typeof v === "number" ? String(v) : "";
+/** The decided action: `live.now`, else the first blocked decision. */
+function nowBanner(live, s) {
+	const now = live && obj(live.now) ? live.now : null;
+	if (now && str$1(now.sentence) && str$1(now.verb)) {
+		const facts = [
+			{
+				label: "Action",
+				value: str$1(now.verb)
+			},
+			...str$1(now.owner) ? [{
+				label: "Owner",
+				value: str$1(now.owner)
+			}] : [],
+			{
+				label: "At stake",
+				value: cellOf(now.usd_at_stake),
+				fmt: "usd"
+			}
+		];
+		return {
+			t: "banner",
+			id: "now",
+			kicker: "Decided action",
+			title: str$1(now.sentence),
+			sub: str$1(now.rule) ? `Rule: ${str$1(now.rule).replace(/_/g, " ")}` : void 0,
+			tone: "warn",
+			facts
+		};
+	}
+	const d = arr(s.decisions).find((x) => /block/i.test(String(x.status)));
+	if (!d) return null;
+	return {
+		t: "banner",
+		id: "now",
+		kicker: "Next decision",
+		title: String(d.title ?? d.id),
+		sub: str$1(d.why) || void 0,
+		tone: "warn",
+		facts: str$1(d.owner) ? [{
+			label: "Owner",
+			value: str$1(d.owner)
+		}] : []
+	};
+}
+/** #49: actual spend by track; the planned cap only as a clearly labelled fallback. Never mixed with the credit runway. */
+function spendBlock(s, hasRunway) {
+	const burn = obj(s.telemetry) && obj(s.telemetry.burn) ? s.telemetry.burn : null;
+	if (!burn) return null;
+	const budget = num$1(burn.budget_usd) ?? 5e3, spent = num$1(burn.spent_usd), remaining = num$1(burn.remaining_usd);
+	const sep = hasRunway ? "The $90k credit runway above is a separate budget from the $5k Stage-1 cap." : "The credit balance and freeze date are not in this snapshot, so no runway is drawn.";
+	const actual = arr(burn.actual_by_track).filter((t) => (num$1(t.usd) ?? 0) > 0);
+	if (actual.length) {
+		const total = actual.reduce((a, t) => a + (num$1(t.usd) ?? 0), 0);
+		const sub = [
+			spent != null ? `spent ${usd2(spent)}${remaining != null ? ` · remaining ${usd0(remaining)} of ${cap(budget)}` : ""}` : "",
+			burn.allocations_superseded ? "The Dec 8 $5k Stage-1 plan was superseded once PLE Vertex sweeps began." : "",
+			sep
+		].filter(Boolean).join(" · ");
+		return {
+			t: "bars",
+			id: "spend",
+			title: `Actual spend by track · ${usd0(total)} total`,
+			sub,
+			items: actual.map((t) => ({
+				id: String(t.track ?? t.label),
+				label: String(t.label ?? t.track),
+				value: {
+					v: num$1(t.usd),
+					prov: "measured",
+					src: str$1(t.source) || void 0
+				},
+				fmt: "usd",
+				pct: num$1(t.share_pct)
+			}))
+		};
+	}
+	const alloc = arr(burn.allocations);
+	const hard = num$1(burn.llm_hard_cap_usd);
+	return {
+		t: "bars",
+		id: "spend",
+		title: `Planned Stage-1 cap (not actual spend) · ${cap(budget)}`,
+		sub: [
+			spent != null ? `spent ${usd2(spent)}` : "",
+			hard != null ? `LLM hard cap ${usd0(hard)}` : "",
+			"Allocation bars are the committed Stage-1 plan, not actual spend.",
+			sep
+		].filter(Boolean).join(" · "),
+		items: alloc.map((a) => ({
+			id: String(a.problem),
+			label: `${String(a.problem)} planned`,
+			value: {
+				v: num$1(a.usd),
+				prov: "projected"
+			},
+			fmt: "usd",
+			pct: num$1(a.share_pct)
+		}))
+	};
+}
+var TONES = {
+	ok: "ok",
+	good: "ok",
+	pass: "ok",
+	green: "ok",
+	teal: "ok",
+	warn: "warn",
+	warning: "warn",
+	amber: "warn",
+	bad: "bad",
+	fail: "bad",
+	coral: "bad",
+	red: "bad",
+	pilot: "pilot",
+	gold: "pilot",
+	pending: "pending",
+	unknown: "pending",
+	neutral: "neutral"
+};
+var tone = (v, d = "neutral") => TONES[String(v ?? "").toLowerCase()] ?? d;
+var strs = (v) => Array.isArray(v) ? v.map((x) => obj(x) ? str$1(x.text ?? x.label ?? x.id) : String(x)).filter(Boolean) : void 0;
+/** Tolerant mapper: whatever the publisher sends as a layered causal graph becomes a generic `graph` block. */
+function graphBlock(src) {
+	if (!obj(src)) return null;
+	const nodesIn = arr(src.nodes), edgesIn = arr(src.edges ?? src.links);
+	if (!nodesIn.length) return null;
+	let colsIn = arr(src.columns ?? src.layers);
+	if (!colsIn.length) colsIn = [...new Set(nodesIn.map((n) => String(n.col ?? n.layer ?? n.column ?? "1")))].map((id) => ({ id }));
+	const columns = colsIn.map((c) => ({
+		id: String(c.id),
+		title: String(c.title ?? c.label ?? c.id),
+		subtitle: str$1(c.subtitle ?? c.sub) || void 0
+	}));
+	const first = columns[0].id;
+	const nodes = nodesIn.map((n) => ({
+		id: String(n.id),
+		col: String(n.col ?? n.layer ?? n.column ?? first),
+		group: str$1(n.group) || void 0,
+		label: String(n.label ?? n.name ?? n.id),
+		sub: str$1(n.sub ?? n.subtitle) || void 0,
+		metric: n.metric != null ? String(obj(n.metric) ? n.metric.v ?? "" : n.metric) || void 0 : void 0,
+		status: tone(n.status ?? n.tone),
+		statusLabel: String(n.statusLabel ?? n.status_label ?? n.status ?? ""),
+		summary: String(n.summary ?? n.desc ?? ""),
+		evidence: strs(n.evidence),
+		focuses: strs(n.focuses)
+	}));
+	const ids = new Set(nodes.map((n) => n.id));
+	const edges = edgesIn.filter((e) => ids.has(String(e.from ?? e.source)) && ids.has(String(e.to ?? e.target))).map((e) => ({
+		from: String(e.from ?? e.source),
+		to: String(e.to ?? e.target),
+		tone: tone(e.tone ?? e.status),
+		weight: num$1(e.weight) ?? void 0,
+		note: str$1(e.note ?? e.label) || void 0,
+		focuses: strs(e.focuses)
+	}));
+	const rankings = arr(src.rankings).map((r) => ({
+		id: String(r.id),
+		title: String(r.title ?? r.id),
+		items: arr(r.items).map((i) => ({
+			nodeId: i.nodeId != null ? String(i.nodeId) : i.node_id != null ? String(i.node_id) : void 0,
+			label: String(i.label ?? i.nodeId ?? ""),
+			value: String(obj(i.value) ? i.value.v ?? "" : i.value ?? ""),
+			pct: Math.max(0, Math.min(100, num$1(i.pct) ?? 0)),
+			tone: tone(i.tone)
+		}))
+	}));
+	const focuses = arr(src.focuses ?? src.focus_filters).map((f) => ({
+		id: String(f.id),
+		label: String(f.label ?? f.id)
+	}));
+	const excluded = arr(src.excluded).map((x) => ({
+		id: String(x.id),
+		title: String(x.title ?? x.id),
+		reason: String(x.reason ?? ""),
+		impact: String(x.impact ?? "")
+	}));
+	return {
+		t: "graph",
+		id: "causal-graph",
+		title: "Causal Graph",
+		sub: str$1(src.sub ?? src.subtitle) || void 0,
+		updated: str$1(src.updated ?? src.as_of) || void 0,
+		columns,
+		nodes,
+		edges,
+		focuses: focuses.length ? focuses : void 0,
+		rankings: rankings.length ? rankings : void 0,
+		excluded: excluded.length ? excluded : void 0
+	};
+}
 function atlasBlock(s) {
 	const items = arr(s.atlas.items).map((i) => ({
 		id: String(i.id),
@@ -1665,12 +1881,119 @@ function atlasBlock(s) {
 		}))
 	};
 }
-function liveViews(live) {
+function runwayKpis(live, burn) {
+	const rw = live && obj(live.cost) && obj(live.cost.runway) ? live.cost.runway : null;
+	const remaining = rw ? cellOf(rw.credit_remaining) : burn ? {
+		v: num$1(burn.credit_remaining_usd),
+		prov: "estimated"
+	} : null;
+	const daily = rw ? cellOf(rw.daily_burn) : burn ? {
+		v: num$1(burn.daily_burn_rate_usd),
+		prov: "measured"
+	} : null;
+	const days = rw ? cellOf(rw.days_to_freeze) : burn ? {
+		v: num$1(burn.days_to_freeze),
+		prov: "measured"
+	} : null;
+	if (remaining == null && daily == null && days == null) return [];
+	const target = rw ? num$1(rw.target_daily) : burn ? num$1(burn.target_daily_pace_usd) : null;
+	const d = num$1(daily), pace = d != null && target ? d / target * 100 : rw ? num$1(rw.pace_pct) : burn ? num$1(burn.credit_utilization_pace_pct) : null;
+	const under = pace != null && pace < 100 ? "warn" : void 0;
+	return [
+		{
+			id: "credit",
+			label: "Credit remaining",
+			value: remaining ?? null,
+			fmt: "usd",
+			sub: "of the $90k credit grant · separate from the $5k Stage-1 cap",
+			tone: under
+		},
+		{
+			id: "daily",
+			label: "Burn / day",
+			value: daily ?? null,
+			fmt: "usd2",
+			sub: target != null ? `target ${usd0(target)} / day` : void 0,
+			tone: under
+		},
+		{
+			id: "freeze",
+			label: "Days to freeze",
+			value: days ?? null,
+			fmt: "num",
+			sub: "at the current burn"
+		},
+		{
+			id: "pace",
+			label: "Pace vs target",
+			value: pace != null ? {
+				v: Number(pace.toFixed(2)),
+				prov: "projected"
+			} : null,
+			fmt: "pct",
+			sub: under ? "under-using the credit" : void 0,
+			tone: under
+		}
+	];
+}
+function liveViews(live, s) {
 	const views = [];
-	const cost = obj(live.cost) ? live.cost : {}, ple = obj(live.ple) ? live.ple : {};
+	const burn = obj(s.telemetry) && obj(s.telemetry.burn) ? s.telemetry.burn : null;
+	const cost = live && obj(live.cost) ? live.cost : {}, ple = live && obj(live.ple) ? live.ple : {};
 	const tasks = arr(ple.tasks), th = typeof ple.threshold === "number" ? ple.threshold : .9;
 	const atTarget = tasks.filter((t) => (num$1(t.current) ?? -1) >= th).length;
 	const kag = arr(cost.kaggle)[0];
+	const lb = obj(ple.leaderboard) ? ple.leaderboard : null;
+	const blocks = [];
+	const banner = nowBanner(live, s);
+	if (banner) blocks.push(banner);
+	const rk = runwayKpis(live, burn);
+	const kpis = [...rk];
+	if (live) {
+		kpis.push({
+			id: "burn",
+			label: "Burn / hr",
+			value: cellOf(cost.burn_hr),
+			fmt: "usd2"
+		});
+		kpis.push({
+			id: "quality",
+			label: `Tasks ≥ ${th}`,
+			value: {
+				v: atTarget,
+				prov: "measured"
+			},
+			fmt: "int",
+			sub: `of ${tasks.length}`
+		});
+		if (lb) {
+			const lead = num$1(lb.leader), ours = num$1(lb.ours) ?? num$1(lb.best_dev_mean);
+			kpis.push({
+				id: "lbgap",
+				label: "Gap to #1",
+				value: lead != null && ours != null ? {
+					v: Number((lead - ours).toFixed(4)),
+					prov: "measured"
+				} : null,
+				fmt: "num4",
+				sub: num$1(lb.ours) == null && ours != null ? "best dev mean vs #1 (no submission yet)" : void 0,
+				goto: "leaderboard"
+			});
+		}
+		if (kag) kpis.push({
+			id: "gap",
+			label: String(kag.name ?? "Standing") + " gap",
+			value: cellOf(kag.gap_pct),
+			fmt: "pct",
+			goto: "standings"
+		});
+	}
+	if (kpis.length) blocks.push({
+		t: "kpis",
+		items: kpis
+	});
+	const spend = spendBlock(s, rk.length > 0);
+	if (spend) blocks.push(spend);
 	const taskCols = [
 		{
 			id: "id",
@@ -1699,57 +2022,22 @@ function liveViews(live) {
 			label: "Trap"
 		}
 	];
-	const taskRows = tasks.map((t) => {
-		const cur = num$1(t.current);
-		return {
-			id: String(t.id),
-			tone: cur != null && cur >= th ? "ok" : void 0,
-			cells: {
+	if (live) {
+		const taskRows = tasks.map((t) => {
+			const cur = num$1(t.current);
+			return {
 				id: String(t.id),
-				status: String(t.status_code ?? "unknown"),
-				current: cellOf(t.current),
-				baseline: cellOf(t.baseline),
-				trap: cellOf(t.trap)
-			}
-		};
-	});
-	views.push({
-		id: "overview",
-		title: "Overview",
-		blocks: [{
-			t: "kpis",
-			items: [
-				{
-					id: "runway",
-					label: "Days to freeze",
-					value: cellOf(obj(cost.runway) ? cost.runway.days_to_freeze : null),
-					fmt: "num"
-				},
-				{
-					id: "burn",
-					label: "Burn / hr",
-					value: cellOf(cost.burn_hr),
-					fmt: "usd2"
-				},
-				{
-					id: "quality",
-					label: `Tasks ≥ ${th}`,
-					value: {
-						v: atTarget,
-						prov: "measured"
-					},
-					fmt: "int",
-					sub: `of ${tasks.length}`
-				},
-				...kag ? [{
-					id: "gap",
-					label: String(kag.name ?? "Leaderboard") + " gap",
-					value: cellOf(kag.gap_pct),
-					fmt: "pct",
-					goto: "standings"
-				}] : []
-			]
-		}, {
+				tone: cur != null && cur >= th ? "ok" : void 0,
+				cells: {
+					id: String(t.id),
+					status: String(t.status_code ?? "unknown"),
+					current: cellOf(t.current),
+					baseline: cellOf(t.baseline),
+					trap: cellOf(t.trap)
+				}
+			};
+		});
+		blocks.push({
 			t: "table",
 			id: "tasks",
 			title: "Tasks",
@@ -1759,95 +2047,129 @@ function liveViews(live) {
 				col: "current",
 				dir: "desc"
 			}
-		}]
+		});
+	}
+	if (blocks.length) views.push({
+		id: "overview",
+		title: "Overview",
+		blocks
 	});
+	if (!live) return views;
 	const arms = arr(ple.arms);
-	const pts = arms.map((a) => ({
-		x: num$1(a.usd_per_task),
-		y: num$1(a.mean),
-		label: String(a.label ?? a.id),
-		r: num$1(a.cliff_calls) ?? 0
-	}));
+	const lbBlocks = [{
+		t: "chart",
+		id: "pareto",
+		kind: "scatter",
+		title: "Accuracy vs cost per task",
+		sub: "Local dev scores only. The leaderboard is shown separately and never on this axis.",
+		x: {
+			label: "$ / task",
+			log: true
+		},
+		y: {
+			label: "mean score",
+			min: 0,
+			max: 1
+		},
+		series: [{
+			name: "arms",
+			points: arms.map((a) => ({
+				x: num$1(a.usd_per_task),
+				y: num$1(a.mean),
+				label: String(a.label ?? a.id),
+				r: num$1(a.cliff_calls) ?? 0
+			}))
+		}]
+	}];
+	if (lb) {
+		const facts = [
+			{
+				label: "#1 on the leaderboard",
+				value: cellOf(lb.leader),
+				fmt: "num4"
+			},
+			{
+				label: "Ours (submitted)",
+				value: cellOf(lb.ours),
+				fmt: "num4"
+			},
+			{
+				label: str$1(lb.best_dev_profile) ? `Best local dev · ${str$1(lb.best_dev_profile)}` : "Best local dev",
+				value: cellOf(lb.best_dev_mean),
+				fmt: "num4"
+			}
+		];
+		lbBlocks.push({
+			t: "note",
+			id: "leaderboard-ref",
+			title: "Leaderboard reference",
+			sub: "A different scorer from the local scores plotted above. Not comparable on the same axis.",
+			facts
+		});
+	}
+	lbBlocks.push({
+		t: "table",
+		id: "arms",
+		title: "Profiles",
+		columns: [
+			{
+				id: "label",
+				label: "Profile"
+			},
+			{
+				id: "mean",
+				label: "Mean",
+				fmt: "num4",
+				num: true,
+				phone: true
+			},
+			{
+				id: "n",
+				label: "n",
+				fmt: "int",
+				num: true,
+				phone: true
+			},
+			{
+				id: "usd",
+				label: "$/task",
+				fmt: "usd2",
+				num: true,
+				phone: true
+			},
+			{
+				id: "cache",
+				label: "Cache",
+				fmt: "pct",
+				num: true
+			},
+			{
+				id: "cliff",
+				label: "Cliff calls",
+				fmt: "int",
+				num: true
+			}
+		],
+		rows: arms.map((a) => ({
+			id: String(a.id),
+			cells: {
+				label: String(a.label ?? a.id),
+				mean: cellOf(a.mean),
+				n: typeof a.n === "number" ? a.n : null,
+				usd: cellOf(a.usd_per_task),
+				cache: cellOf(a.cache_pct),
+				cliff: cellOf(a.cliff_calls)
+			}
+		})),
+		sort: {
+			col: "mean",
+			dir: "desc"
+		}
+	});
 	views.push({
 		id: "leaderboard",
 		title: "Leaderboard",
-		blocks: [{
-			t: "chart",
-			id: "pareto",
-			kind: "scatter",
-			title: "Accuracy vs cost per task",
-			x: {
-				label: "$ / task",
-				log: true
-			},
-			y: {
-				label: "mean score",
-				min: 0,
-				max: 1
-			},
-			series: [{
-				name: "arms",
-				points: pts
-			}]
-		}, {
-			t: "table",
-			id: "arms",
-			title: "Profiles",
-			columns: [
-				{
-					id: "label",
-					label: "Profile"
-				},
-				{
-					id: "mean",
-					label: "Mean",
-					fmt: "num4",
-					num: true,
-					phone: true
-				},
-				{
-					id: "n",
-					label: "n",
-					fmt: "int",
-					num: true,
-					phone: true
-				},
-				{
-					id: "usd",
-					label: "$/task",
-					fmt: "usd2",
-					num: true,
-					phone: true
-				},
-				{
-					id: "cache",
-					label: "Cache",
-					fmt: "pct",
-					num: true
-				},
-				{
-					id: "cliff",
-					label: "Cliff calls",
-					fmt: "int",
-					num: true
-				}
-			],
-			rows: arms.map((a) => ({
-				id: String(a.id),
-				cells: {
-					label: String(a.label ?? a.id),
-					mean: cellOf(a.mean),
-					n: typeof a.n === "number" ? a.n : null,
-					usd: cellOf(a.usd_per_task),
-					cache: cellOf(a.cache_pct),
-					cliff: cellOf(a.cliff_calls)
-				}
-			})),
-			sort: {
-				col: "mean",
-				dir: "desc"
-			}
-		}]
+		blocks: lbBlocks
 	});
 	const vms = arr(cost.vms);
 	views.push({
@@ -1984,13 +2306,19 @@ function liveViews(live) {
 }
 function physicsToBoard(s) {
 	const live = obj(s.live) && obj(s.live.cost) && obj(s.live.ple) ? s.live : null;
+	const graph = graphBlock(obj(s.live) && s.live.causal_graph || s.featureGraph);
 	return {
 		schema: "board/1",
 		id: String(s.board ?? "board"),
 		title: "Physics Control Center",
 		as_of: live?.as_of,
 		views: [
-			...live ? liveViews(live) : [],
+			...liveViews(live, s),
+			...graph ? [{
+				id: "causal-graph",
+				title: "Causal Graph",
+				blocks: [graph]
+			}] : [],
 			{
 				id: "atlas",
 				title: "Atlas",
@@ -21293,7 +21621,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-B3G1PZup.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4,5])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CUCkPgla.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4,5])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -23455,7 +23783,7 @@ async function mountDesk(root) {
 	const want = q.get("board");
 	if (want && (want === "physics" || await isDataBoard(want))) {
 		const { BoardApp } = await __vitePreload(async () => {
-			const { BoardApp } = await import("./BoardApp-CveNlbNn.js");
+			const { BoardApp } = await import("./BoardApp-C1ZQakKM.js");
 			return { BoardApp };
 		}, __vite__mapDeps([6,1,2,3,4,5,7,8,9]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BoardApp, {
@@ -23468,7 +23796,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-Dr8hmrTk.js");
+			const { AttentionStage } = await import("./Stage-D3RLi_va.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([10,1,2,11]));
 		const theme = pickTheme(board.id);
@@ -23490,6 +23818,7 @@ async function mountDesk(root) {
 async function isDataBoard(id) {
 	try {
 		const r = await fetch(withT(`/api/boards/${encodeURIComponent(id)}`), { cache: "no-store" });
+		if (r.status === 401) return true;
 		if (!r.ok) return false;
 		const j = await r.json();
 		return toBoard(j?.snapshot ?? j, id) !== null;

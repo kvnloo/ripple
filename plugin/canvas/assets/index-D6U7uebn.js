@@ -1,7 +1,7 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-0eYFv7s6.js","assets/rolldown-runtime-nwr4M8im.js","assets/protocol-CG0BT5HN.js","assets/boot-6a_g2d-8.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DyJNOgmZ.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-6a_g2d-8.css"])))=>i.map(i=>d[i]);
 import { r as __toESM$1, t as __commonJSMin } from "./rolldown-runtime-nwr4M8im.js";
 import "./modulepreload-polyfill-DIeKMq_K.js";
-import { a as parseHostReply, c as require_react_dom, l as require_react, o as require_jsx_runtime, s as require_client } from "./protocol-CG0BT5HN.js";
+import { a as stored, d as parseHostReply, f as require_jsx_runtime, h as require_react, m as require_react_dom, p as require_client, r as initToken } from "./auth-CS1Z3fw7.js";
 // ../sync/src/model/apps.ts
 var TERMINAL = /* @__PURE__ */ new Set([
 	"ok",
@@ -37609,66 +37609,6 @@ function hostMic() {
 		}
 	};
 }
-// ../web/auth.ts
-/**
-* Review token on the client (tailnet mode; see server/serve.ts --host).
-*
-* Dash opens Ripple as an artifact-stage link, `http://100.x.y.z:<port>/#t=<token>`, inside a
-* WebView. The token rides in the fragment (never sent in the request line or Referer), is kept
-* in sessionStorage, removed from the address bar, and sent as a bearer header on every fetch.
-* Images use `?t=` because they cannot carry headers. Card frames never get this token: each doc
-* gets its own read-only token from GET /api/cards. On loopback there is no token and this is a no-op.
-*/
-var token = "";
-function initToken() {
-	const t = new URLSearchParams(location.hash.slice(1)).get("t");
-	if (t) {
-		try {
-			sessionStorage.setItem("ripple_t", t);
-		} catch {}
-		history.replaceState(null, "", location.pathname + location.search);
-	}
-	try {
-		token = t ?? sessionStorage.getItem("ripple_t") ?? "";
-	} catch {
-		token = t ?? "";
-	}
-	if (token) {
-		const raw = window.fetch.bind(window);
-		window.fetch = ((input, init = {}) => {
-			const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-			if (!(url.startsWith("/") || url.startsWith(location.origin + "/"))) return raw(input, init);
-			const headers = new Headers(init.headers ?? (input instanceof Request ? input.headers : void 0));
-			headers.set("authorization", `Bearer ${token}`);
-			return raw(input, {
-				...init,
-				headers
-			});
-		});
-	}
-	return token;
-}
-/** The room token, for the invite sheet's share link and curl lines. Never log it. */
-function currentToken() {
-	return token;
-}
-/** Same-origin path + token, for URLs that cannot carry a header (img src). */
-function withT(u) {
-	if (!token || !u.startsWith("/")) return u;
-	return `${u}${u.includes("?") ? "&" : "?"}t=${token}`;
-}
-/** Device ids: localStorage may be missing in a WebView or sandbox; never crash on it. */
-function stored(key, make) {
-	try {
-		const v = localStorage.getItem(key);
-		if (v) return v;
-		const n = make();
-		localStorage.setItem(key, n);
-		return n;
-	} catch {
-		return make();
-	}
-}
 // src/ripple/served.ts
 /**
 * Ripple served by `bin/ripple-review` (server/serve.ts): one server, one token model with the
@@ -38175,7 +38115,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-0eYFv7s6.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" ? __vitePreload(() => import("./boot-DyJNOgmZ.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {
@@ -38215,4 +38155,4 @@ var withApps = async (boot, plugin = true) => {
 	rootEl.setAttribute("role", "alert");
 	rootEl.textContent = `Ripple could not open the room: ${String(e?.message ?? e)}`;
 });
-export { stored as a, rippleSequencer as c, strokePath as d, AppCardNode as f, initToken as i, Sequencer as l, servedByReview as n, withT as o, CARD_CSP as p, currentToken as r, gateEvent as s, __vitePreload as t, parseEnvelope as u };
+export { Sequencer as a, AppCardNode as c, rippleSequencer as i, CARD_CSP as l, servedByReview as n, parseEnvelope as o, gateEvent as r, strokePath as s, __vitePreload as t };

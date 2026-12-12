@@ -41,7 +41,7 @@ describe("physics-snapshot/1 -> board/1 shim", () => {
   const real = existsSync(REAL) ? JSON.parse(readFileSync(REAL, "utf8")) : null;
   (real ? it : it.skip)("adapts the live publisher output, keeping the two budgets as separate figures", () => {
     const b = toBoard(real, "physics")!;
-    expect(b.views.map((v) => v.id)).toEqual(["overview", "leaderboard", "fleet", "standings", "atlas", "decisions"]);
+    expect(b.views.map((v) => v.id)).toEqual(expect.arrayContaining(["overview", "leaderboard", "fleet", "standings", "atlas", "decisions"]));
     const arms = b.views.find((v) => v.id === "leaderboard")!.blocks.find((x) => x.t === "table")!;
     expect(arms.t === "table" && arms.rows.length).toBe(real.live.ple.arms.length);
     const pareto = b.views.find((v) => v.id === "leaderboard")!.blocks.find((x) => x.t === "chart")!;

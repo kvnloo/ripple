@@ -13,6 +13,7 @@ import {
   contextBoard,
   contextTimeline,
   createScenario,
+  registerOrbAdapter,
   theme as resolveOrbitalsTheme,
   type ContextEvent,
   type LaneConfig,
@@ -21,6 +22,24 @@ import {
   type OrbFamilyName,
   type ScenarioOp,
 } from "./vendor/orbitals/orbitals.js";
+import { jarvisOrbAdapter, jarvisRenderer } from "./vendor/orbitals/jarvis-orb.js";
+
+let jarvisRegistered = false;
+
+/**
+ * Register the real Three.js WebGL `jarvis-orb` adapter from `@kvnloo/orbitals` on boot.
+ * Falls back gracefully to the core vector build only when WebGL is unavailable (e.g. Node/Vitest).
+ */
+export function registerJarvisWebGLOrb(): "webgl" | "vector" {
+  if (!jarvisRegistered) {
+    registerOrbAdapter("jarvis-orb", jarvisOrbAdapter);
+    jarvisRegistered = true;
+  }
+  return jarvisRenderer();
+}
+
+// Register immediately on module load so every `jarvis-orb` mount uses the real WebGL clay-pinching orb.
+registerJarvisWebGLOrb();
 
 export type OrbFamily = OrbFamilyName;
 
@@ -443,6 +462,365 @@ function buildTakuOrbitalsScenario(): OrbitalsScenario & {
 }
 
 export const takuOrbitalsScenario = buildTakuOrbitalsScenario();
+
+// ============================================================================
+// Phone-Infinity V5 Contextual Ephemeral Check Scenario (100% Plain English)
+// ============================================================================
+
+export const TAKU_PHONE_MODEL_COUNT = 5 as const;
+
+/** Five plain-English contextual helpers + Panel (zero tech jargon, zero unrelated cards). */
+export const TAKU_PHONE_ORBITALS_LANES: readonly LaneConfig[] = [
+  { id: "fast-quick", role: "fast", model: "quick-check", label: "Quick check", provider: "local", billing: "free", effort: "min", since: 3.6 },
+  { id: "small-layout", role: "small", model: "layout-check", label: "Layout check", provider: "anthropic", billing: "subscription", effort: "min", since: 4.1 },
+  { id: "small-lock", role: "small", model: "lock-check", label: "Lock check", provider: "google", billing: "free", effort: "min", since: 4.6 },
+  { id: "large-deep", role: "large", model: "deep-check", label: "Deep check", provider: "openai", billing: "subscription", effort: "high", since: 5.1 },
+  { id: "large-second", role: "large", model: "second-opinion", label: "Second opinion", provider: "anthropic", billing: "subscription", effort: "high", since: 5.6 },
+  { id: "council-panel", role: "council", model: "review", label: "Cross-check", provider: "multi", billing: "subscription", effort: "max", since: 18.8 },
+];
+
+const PHONE_LANE_MAP = Object.fromEntries(TAKU_PHONE_ORBITALS_LANES.map((l) => [l.id, l]));
+
+export const TAKU_PHONE_ORBITALS_MOMENTS = {
+  listen: 2.0,
+  fiveModels: 7.4,
+  conclusions: 14.8,
+  changed: 26.4,
+  needsYou: 31.2,
+  resolved: 35.8,
+} as const;
+
+function buildTakuPhoneOrbitalsScenario(): OrbitalsScenario & {
+  events: ContextEvent[];
+  timeline: ReturnType<typeof contextTimeline>;
+} {
+  const ops: ScenarioOp[] = [];
+  const events: ContextEvent[] = [];
+
+  const op = (at: number, fn: ScenarioOp[1]) => ops.push([at, fn]);
+  const ev = (at: number, e: Omit<ContextEvent, "at">) => events.push({ at, ...e });
+
+  const work = (at: number, laneId: string, slot: string) => {
+    const l = PHONE_LANE_MAP[laneId]!;
+    ev(at, { type: "work", slot, lane: laneId, role: l.role, label: l.label });
+    op(at, (b) => {
+      b.setLane(laneId, "thinking", { epoch: b.epoch });
+    });
+  };
+
+  const evidence = (
+    at: number,
+    laneId: string,
+    slot: string,
+    claim: string,
+    text: string,
+    confidence: number,
+    more: {
+      detail?: string;
+      verified?: boolean;
+      corrects?: string;
+      say?: string;
+      v1verify?: string;
+      v1correct?: string;
+      v1disputes?: string;
+    } = {},
+  ) => {
+    const l = PHONE_LANE_MAP[laneId]!;
+    ev(at, {
+      type: "evidence",
+      slot,
+      lane: laneId,
+      role: l.role,
+      label: l.label,
+      claim,
+      text,
+      detail: more.detail,
+      confidence,
+      verified: more.verified,
+      corrects: more.corrects,
+      say: more.say,
+    });
+    op(at, (b, id) => {
+      if (more.v1verify && id[more.v1verify] != null) {
+        b.verify(id[more.v1verify]!, { author: laneId });
+        b.setLane(laneId, "verified", { epoch: b.epoch });
+        return;
+      }
+      if (more.v1correct && id[more.v1correct] != null) {
+        id[`${slot}:${claim}`] = b.correct(id[more.v1correct]!, { author: laneId, text, confidence });
+        b.setLane(laneId, "corrected", { epoch: b.epoch });
+        return;
+      }
+      const disputes = more.v1disputes && id[more.v1disputes] != null ? id[more.v1disputes] : undefined;
+      id[`${slot}:${claim}:${laneId}`] = b.write({ author: laneId, text, confidence, epoch: b.epoch, disputes });
+      b.setLane(laneId, "answered", { epoch: b.epoch });
+    });
+  };
+
+  // Beat 1 (0–3.5s): Listening to the user's circled bottom-bar clipping ask
+  ev(0.5, { type: "topic", id: "inset-clip", title: "Feed Safe-Area Clipping" });
+  ev(0.7, {
+    type: "ask",
+    id: "q1",
+    text: "Check if fixing the bottom-bar padding breaks our screen lock, and test it off-screen.",
+  });
+
+  // Beat 2 (3.6–10s): ONLY 3 contextual cards answering THIS exact ask (zero unrelated items)
+  ev(3.6, {
+    type: "slot",
+    id: "inset",
+    question: "How much padding clears the bottom bar?",
+    label: "Inset fix · +24 px",
+    tag: "Circled clip",
+  });
+  ev(4.0, {
+    type: "slot",
+    id: "lock",
+    question: "Does padding affect the main-screen lock?",
+    label: "Main-screen lock",
+    tag: "Screen lock",
+  });
+  ev(4.4, {
+    type: "slot",
+    id: "offscreen",
+    question: "Does it render cleanly off-screen?",
+    label: "Off-screen test",
+    tag: "Off-screen check",
+  });
+
+  work(3.7, "fast-quick", "inset");
+  work(4.2, "small-layout", "inset");
+  work(4.7, "small-lock", "lock");
+  work(5.2, "large-deep", "offscreen");
+  work(5.7, "large-second", "offscreen");
+
+  evidence(6.5, "fast-quick", "inset", "inset-24", "Add 24 px bottom inset clears bar", 0.72, {
+    detail: "Why it's here: You circled the bottom-bar overlap",
+  });
+  evidence(7.2, "small-lock", "lock", "lock-safe", "Main screen stays locked out · untouched", 0.84, {
+    detail: "Why it's here: You asked if padding breaks the lock",
+  });
+  evidence(8.0, "small-layout", "offscreen", "offscreen-v1", "Warm render clears bottom bar (0 px clip)", 0.64, {
+    detail: "Why it's here: You asked to test off-screen",
+  });
+
+  // Beat 3 (10–18s): Initial contextual answers settle while Second Opinion audits cold launch
+  evidence(9.8, "small-layout", "inset", "inset-24", "Add 24 px bottom inset clears bar", 0.88, {
+    detail: "Why it's here: You circled the bottom-bar overlap",
+    verified: true,
+    v1verify: "inset:inset-24:fast-quick",
+  });
+  evidence(11.4, "large-deep", "lock", "lock-safe", "Main screen stays locked out · untouched", 0.96, {
+    detail: "Why it's here: You asked if padding breaks the lock",
+    verified: true,
+    v1verify: "lock:lock-safe:small-lock",
+  });
+  evidence(13.2, "large-deep", "offscreen", "offscreen-v1", "Warm render clears bottom bar (0 px clip)", 0.76, {
+    detail: "Why it's here: Testing off-screen · auditing cold launch",
+  });
+
+  ev(14.5, { type: "read" });
+  ev(14.8, { type: "speak", ids: ["inset", "lock", "offscreen"] });
+  ev(17.4, { type: "heard", ids: ["inset", "lock", "offscreen"] });
+
+  // Beat 4 (18.6–26s): Second opinion catches 8px cold-launch flash -> Panel settles 24px fallback floor
+  evidence(18.6, "large-second", "offscreen", "cold-flash", "Cold launch flashes 8 px short before insets settle", 0.91, {
+    detail: "Why it's here: Second opinion caught a cold-launch edge case",
+    v1disputes: "offscreen:offscreen-v1:large-deep",
+  });
+  op(18.8, (b) => {
+    b.convene({
+      id: "c-cold",
+      topic: "Cold-launch fallback floor",
+      seats: ["large-deep", "large-second", "small-layout"],
+      rounds: 2,
+    });
+    b.setLane("council-panel", "thinking", { epoch: b.epoch });
+    b.setLane("large-deep", "thinking", { epoch: b.epoch });
+    b.setLane("large-second", "thinking", { epoch: b.epoch });
+    b.setLane("small-layout", "thinking", { epoch: b.epoch });
+  });
+  work(19.0, "council-panel", "offscreen");
+  op(19.9, (b) => b.round(1));
+  op(21.2, (b) => b.round(2));
+
+  op(25.2, (b) => {
+    b.verdict();
+    b.write({
+      author: "council-panel",
+      kind: "verdict",
+      text: "Fallback 24 px floor added · 0 px flash on cold launch.",
+      confidence: 0.98,
+      status: "verified",
+      epoch: b.epoch,
+      seats: ["large-deep", "large-second", "small-layout"],
+      rounds: 2,
+    });
+    b.setLane("council-panel", "verified", { epoch: b.epoch });
+  });
+
+  evidence(25.4, "large-second", "offscreen", "offscreen-v2", "Added 24 px fallback floor · 0 px flash", 0.98, {
+    detail: "Why it's here: Second opinion caught cold launch · Panel settled",
+    verified: true,
+    corrects: "offscreen-v1",
+    say: "Hold on — second opinion caught an eight-pixel flash on cold launch. Added a fallback floor — off-screen test is clean.",
+    v1correct: "offscreen:offscreen-v1:large-deep",
+  });
+  evidence(25.8, "large-deep", "offscreen", "offscreen-v2", "Added 24 px fallback floor · 0 px flash", 0.97, {
+    detail: "Why it's here: Re-verified off-screen · 0 px clip",
+    verified: true,
+  });
+  evidence(26.1, "council-panel", "offscreen", "offscreen-v2", "Added 24 px fallback floor · 0 px flash", 0.98, {
+    detail: "Why it's here: Settled across all three checks",
+    verified: true,
+  });
+
+  ev(26.2, { type: "read" });
+  ev(26.3, { type: "speak", ids: ["offscreen"] });
+
+  // Beat 5 (30.2–33.5s): Ready for user confirmation / TV review
+  ev(30.2, {
+    type: "decision",
+    id: "pad-fix",
+    text: "Carry fix to Feed?",
+    actions: ["Hold to merge", "Keep open"],
+    lane: "large-deep",
+    role: "large",
+  });
+  op(30.2, (b) => {
+    b.closeCouncil();
+    b.setLane("large-deep", "thinking", { epoch: b.epoch });
+  });
+  ev(28.5, { type: "heard", ids: ["offscreen"] });
+
+  // Beat 6 (33.6–40s): Clean verified receipt ready to fold
+  ev(33.6, { type: "resolve", id: "pad-fix", choice: "Hold to merge" });
+  ev(33.9, { type: "slot", id: "receipt", question: "Verified receipt", label: "Off-screen proof", tag: "Receipt" });
+  evidence(34.2, "large-deep", "receipt", "clean-proof", "Off-screen check clean · main screen untouched", 0.99, {
+    detail: "Why it's here: Ready to fold back into Feed",
+    verified: true,
+  });
+  evidence(34.8, "large-second", "receipt", "clean-proof", "Off-screen check clean · main screen untouched", 0.99, {
+    detail: "Why it's here: Cold launch & warm scroll both 0 px clip",
+    verified: true,
+  });
+  ev(35.2, { type: "read" });
+  ev(35.4, { type: "speak", ids: ["receipt"] });
+  ev(37.8, { type: "heard", ids: ["receipt"] });
+  ev(38.8, { type: "end", keep: true });
+
+  const base = createScenario({
+    id: "taku-phone-orbitals",
+    title: "Ripple × Taku · Contextual Check",
+    blurb: "Only the contextual checks answering the user's circled inset ask, folding cleanly to receipts.",
+    duration: 40,
+    theme: "jarvis",
+    limit: 5,
+    lanes: [...TAKU_PHONE_ORBITALS_LANES],
+    call: [
+      [0, "idle"],
+      [
+        0.7,
+        "listening",
+        {
+          heard: "Check if fixing the padding breaks our screen lock, and test it off-screen.",
+          heardAt: 0.8,
+          cps: 32,
+        },
+      ],
+      [3.6, "dispatching"],
+      [5.4, "thinking"],
+      [
+        6.2,
+        "speaking",
+        {
+          said: "Checking both now — your main screen stays untouched while we test off-screen.",
+          saidAt: 6.2,
+        },
+      ],
+      [
+        18.6,
+        "conflict",
+        {
+          said: "Hold on — second opinion caught an eight-pixel flash on cold launch.",
+          saidAt: 14.5,
+        },
+      ],
+      [
+        19.6,
+        "council",
+        {
+          said: "Hold on — second opinion caught an eight-pixel flash on cold launch.",
+          saidAt: 14.5,
+        },
+      ],
+      [
+        25.2,
+        "answered",
+        {
+          said: "Second opinion caught an 8px cold-launch flash. Added a 24px fallback floor — off-screen test is clean.",
+          saidAt: 19.0,
+        },
+      ],
+      [30.2, "working"],
+      [35.2, "verified", { said: "Off-screen test clean · main screen untouched.", saidAt: 33.8 }],
+      [38.8, "idle", { said: "Temporary work folded away — one calm card back in Feed.", saidAt: 38.8 }],
+    ],
+    ops,
+    captions: [
+      [0, "Listening"],
+      [3.6, "Checking screen lock & off-screen render"],
+      [10.0, "Initial checks settled"],
+      [18.0, "Second opinion catches cold-launch flash"],
+      [25.2, "Added 24 px fallback floor · 0 px flash"],
+      [30.2, "Ready to carry back to Feed"],
+      [34.2, "Verified off-screen · main screen untouched"],
+    ],
+    moments: { ...TAKU_PHONE_ORBITALS_MOMENTS },
+  });
+
+  const timeline = contextTimeline(events, { cap: 3, fadeAfter: 20 });
+
+  return {
+    ...base,
+    events,
+    timeline,
+    viewAt(t: number) {
+      return { ...base.viewAt(t), context: timeline };
+    },
+  };
+}
+
+export const takuPhoneOrbitalsScenario = buildTakuPhoneOrbitalsScenario();
+
+/** Summarize the 5-helper Phone-Infinity contextual state at any timestamp `t`. */
+export function describePhoneOrbitalsAt(t: number) {
+  const view = takuPhoneOrbitalsScenario.viewAt(t);
+  const ctxState = takuPhoneOrbitalsScenario.timeline.at(t);
+  const board = contextBoard(ctxState, t, { cap: 3 });
+  const modelLanes = view.lanes.filter((l) => l.role !== "council");
+  const cards = board.visible.map((c) => ({
+    id: c.id,
+    kind: cardKind(c),
+    text: c.text ?? c.label,
+    backers: c.support.length,
+    verified: c.verified,
+  }));
+  const hasChangedCard = cards.some((c) => c.kind === "changed");
+  const isDissentWindow =
+    view.call.state === "conflict" || view.call.state === "council" || hasChangedCard;
+  return {
+    t,
+    callState: view.call.state,
+    councilStatus: view.council?.status ?? null,
+    dissentLaneId: isDissentWindow ? "large-second" : null,
+    hasChangedCard,
+    activeLaneIds: view.lanes.map((l) => l.id),
+    activeModelCount: modelLanes.length,
+    hasCouncil: view.lanes.some((l) => l.role === "council"),
+    cards,
+  };
+}
 
 /** Summarize Context Board v2 state at any timestamp `t` (handy for tests & telemetry). */
 export function describeOrbitalsAt(t: number) {

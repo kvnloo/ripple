@@ -1,0 +1,2098 @@
+@import "./ui/tokens.css";
+
+/* ============================================================================
+ * Ripple × Taku OS V5 — Architectural Stone-Paper & Slate-Pine Spatial Surface
+ * Native 390x844 (9:16 portrait) — Zero AI-slop neon, 100% intentional & ephemeral
+ * ============================================================================ */
+
+.pi-root {
+  --pi-mood: 0;
+  --pi-serif: "Newsreader", "Cormorant Garamond", Georgia, serif;
+  --pi-font: "Hanken Grotesk", "SF Pro Display", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --pi-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+
+  /* Architectural Palette (Warm Stone Paper <-> Deep Slate-Pine Obsidian) */
+  --pi-paper-bg: #f4f1ea;
+  --pi-paper-card: #fdfcf9;
+  --pi-paper-tint: #ece7dc;
+  --pi-ink: #111c24;
+  --pi-ink-soft: #4e5e6a;
+  --pi-ink-faint: rgba(17, 28, 36, 0.12);
+
+  --pi-obsidian: #0d151b;
+  --pi-obsidian-card: #131f28;
+  --pi-obsidian-line: rgba(232, 238, 240, 0.13);
+  --pi-chalk: #f3f1eb;
+  --pi-chalk-soft: rgba(243, 241, 235, 0.66);
+
+  /* Single Disciplined Warm Accent + Calm Editorial Sage */
+  --pi-vermilion: #d94f24;
+  --pi-vermilion-soft: rgba(217, 79, 36, 0.11);
+  --pi-sage: #246e50;
+  --pi-sage-light: #49a67d;
+  --pi-sage-soft: rgba(36, 110, 80, 0.11);
+  --pi-slate: #4e7a8c;
+
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  font-family: var(--pi-font);
+  background: var(--pi-obsidian);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.pi-root *,
+.pi-root *::before,
+.pi-root *::after {
+  box-sizing: border-box;
+}
+
+/* ============================================================================
+ * Architectural Backdrop (Warm Stone Paper <-> Deep Slate-Pine Obsidian)
+ * ============================================================================ */
+
+.pi-bg-day,
+.pi-bg-night,
+.pi-bg-grain,
+.pi-parallax-grid,
+.pi-parallax-grid-day {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Mood = 0.0: Sunlit Warm Stone Paper (NO purple/cyan aurora blobs) */
+.pi-bg-day {
+  z-index: 0;
+  opacity: calc(1 - var(--pi-mood));
+  background:
+    radial-gradient(85% 55% at 50% 0%, #fbfaf6 0%, transparent 70%),
+    linear-gradient(180deg, #f7f4ee 0%, #f1ede4 58%, #ebe6dc 100%);
+}
+
+/* Mood = 1.0: Deep Warm Slate-Pine Obsidian (architectural drafting space) */
+.pi-bg-night {
+  z-index: 1;
+  opacity: var(--pi-mood);
+  background:
+    radial-gradient(66% 52% at 50% 34%, #16242e 0%, #0e171e 56%, #091015 100%);
+}
+
+/* Whisper-fine physical paper / studio film grain */
+.pi-bg-grain {
+  z-index: 2;
+  opacity: calc(0.032 + var(--pi-mood) * 0.038);
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' seed='5' stitchTiles='stitch'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
+}
+
+/* Architectural hairline drafting grid (dark room) */
+.pi-parallax-grid {
+  z-index: 3;
+  background-image:
+    linear-gradient(to right, rgba(232, 238, 240, 0.038) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 238, 240, 0.038) 1px, transparent 1px);
+  opacity: calc(var(--pi-mood) * 0.9);
+}
+
+/* Ultra-subtle drafting dots (warm daylight paper) */
+.pi-parallax-grid-day {
+  z-index: 3;
+  background-image: radial-gradient(circle at 1px 1px, rgba(17, 28, 36, 0.08) 1px, transparent 0);
+  opacity: calc((1 - var(--pi-mood)) * 0.55);
+}
+
+/* ============================================================================
+ * Continuous Spatial World Plane
+ * ============================================================================ */
+
+.pi-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 10;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.pi-world-svg {
+  position: absolute;
+  left: -2200px;
+  top: -2000px;
+  width: 4400px;
+  height: 4000px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pi-world-svg.is-front {
+  z-index: 40;
+}
+
+.pi-world-svg.is-back {
+  z-index: 1;
+}
+
+.pi-island {
+  position: absolute;
+  z-index: 10;
+  border-radius: 30px;
+}
+
+.pi-island.is-clickable {
+  cursor: pointer;
+}
+
+.pi-pose-island {
+  transition: left 280ms cubic-bezier(0.22, 1, 0.36, 1), top 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pi-root.is-film .pi-pose-island {
+  transition: none;
+}
+
+/* Clean Architectural Coordinate Label above zoomed-out surfaces */
+.pi-island-tag {
+  position: absolute;
+  left: 12px;
+  bottom: calc(100% + 14px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-family: var(--pi-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(243, 241, 235, 0.9);
+  background: rgba(13, 21, 27, 0.86);
+  border: 1px solid rgba(232, 238, 240, 0.18);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: left bottom;
+}
+
+.pi-island-tag.is-align-right {
+  left: auto;
+  right: 12px;
+  transform-origin: right bottom;
+}
+
+.pi-island-tag.is-facing {
+  border-color: rgba(217, 79, 36, 0.65);
+  color: #ffffff;
+}
+
+.pi-island-tag i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* World-space Compass North Bearing Pill */
+.pi-compass-north-pill {
+  position: absolute;
+  z-index: 18;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-family: var(--pi-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--pi-chalk);
+  background: rgba(13, 21, 27, 0.92);
+  border: 1px solid rgba(217, 79, 36, 0.55);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pi-compass-north-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pi-vermilion);
+}
+
+/* ============================================================================
+ * Co-Brand Lockup Styles
+ * ============================================================================ */
+
+.rt-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pi-font);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pi-ink);
+}
+
+.rt-lockup.is-glass {
+  color: var(--pi-chalk);
+}
+
+.rt-lockup .rt-cross {
+  opacity: 0.42;
+  font-weight: 400;
+}
+
+.rt-lockup .rt-subtag {
+  margin-left: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid var(--pi-ink-faint);
+  color: var(--pi-ink-soft);
+}
+
+/* ============================================================================
+ * ISLAND 1: PHONE FEED & LIVE INSPECTOR (390 × 844 — Warm Stone Paper)
+ * ============================================================================ */
+
+.pi-home {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 20px;
+  border-radius: inherit;
+  color: var(--pi-ink);
+  background: linear-gradient(180deg, #f8f6f0 0%, #f1ede4 60%, #ece7dd 100%);
+  border: 1px solid rgba(17, 28, 36, 0.14);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  position: relative;
+}
+
+.pi-home.is-fullbleed {
+  border-radius: 0;
+  border-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+
+.pi-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--pi-ink);
+  flex: none;
+}
+
+.pi-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--pi-sage);
+  background: rgba(253, 252, 249, 0.85);
+  border: 1px solid rgba(36, 110, 80, 0.22);
+}
+
+.pi-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pi-sage);
+}
+
+.pi-home-brief-layer {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pi-home-head {
+  padding: 0 2px 18px;
+  border-bottom: 1px solid rgba(17, 28, 36, 0.09);
+  margin-bottom: 18px;
+}
+
+.pi-home-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.pi-concept-tag {
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pi-ink-soft);
+  background: rgba(17, 28, 36, 0.05);
+  border: 1px solid rgba(17, 28, 36, 0.11);
+}
+
+.pi-home-date {
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pi-ink-soft);
+}
+
+.pi-home-title {
+  margin: 4px 0 0;
+  font-family: var(--pi-serif);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  color: var(--pi-ink);
+}
+
+.pi-home-stack {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+/* Warm Stone-Paper Editorial Card */
+.pi-paper-card {
+  padding: 18px 18px 16px;
+  border-radius: 16px;
+  background: var(--pi-paper-card);
+  border: 1px solid rgba(17, 28, 36, 0.13);
+  box-shadow: 0 10px 26px rgba(17, 28, 36, 0.055);
+}
+
+.pi-paper-card.is-tappable {
+  cursor: pointer;
+  transition: transform 180ms ease, border-color 180ms ease;
+}
+
+.pi-paper-card.is-tappable:hover {
+  border-color: rgba(217, 79, 36, 0.45);
+  transform: translateY(-1px);
+}
+
+.pi-paper-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.pi-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pi-ink-soft);
+  background: var(--pi-paper-tint);
+  border: 1px solid rgba(17, 28, 36, 0.08);
+}
+
+.pi-tag-pill.is-vermilion {
+  color: #b73c16;
+  background: rgba(217, 79, 36, 0.11);
+  border-color: rgba(217, 79, 36, 0.28);
+}
+
+.pi-card-h {
+  margin: 0 0 6px;
+  font-family: var(--pi-serif);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--pi-ink);
+}
+
+.pi-card-p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 1.42;
+  color: var(--pi-ink-soft);
+}
+
+/* Crisp Miniature Real Clipping Preview inside Opening Card */
+.pi-card-thumb {
+  border-radius: 10px;
+  background: #f4f1ea;
+  border: 1px solid rgba(17, 28, 36, 0.11);
+  padding: 12px 12px 0;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.pi-card-thumb-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.pi-card-thumb-row span {
+  flex: 1;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pi-ink);
+  background: #ffffff;
+  border: 1px solid rgba(17, 28, 36, 0.12);
+}
+
+.pi-card-thumb-row span.is-dark {
+  background: var(--pi-ink);
+  color: #fdfcf9;
+  border-color: var(--pi-ink);
+}
+
+.pi-card-thumb-clip {
+  margin: 0 -12px;
+  padding: 6px 12px 7px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(217, 79, 36, 0.11),
+    rgba(217, 79, 36, 0.11) 5px,
+    rgba(217, 79, 36, 0.04) 5px,
+    rgba(217, 79, 36, 0.04) 10px
+  );
+  border-top: 1px dashed rgba(217, 79, 36, 0.65);
+}
+
+.pi-card-thumb-clip span {
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #b73c16;
+}
+
+.pi-card-thumb-clip i {
+  width: 68px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(17, 28, 36, 0.78);
+}
+
+.pi-card-why {
+  padding-top: 10px;
+  border-top: 1px solid rgba(17, 28, 36, 0.08);
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--pi-ink-soft);
+}
+
+.pi-card-why span {
+  font-weight: 600;
+  color: var(--pi-ink);
+}
+
+/* Calm Quiet-Feed Ethos Footnote (zero unrelated filler cards!) */
+.pi-feed-quiet {
+  margin-top: 16px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(17, 28, 36, 0.16);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.44;
+  color: var(--pi-ink-soft);
+}
+
+.pi-feed-quiet-dot {
+  flex: none;
+  margin-top: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(17, 28, 36, 0.35);
+}
+
+/* ============================================================================
+ * ONE Calm Carried-Back Verdict Card + Tactile Hold-to-Merge
+ * ============================================================================ */
+
+.pi-carry-wrap {
+  will-change: opacity, transform;
+}
+
+.pi-carry-card {
+  padding: 20px 18px 18px;
+  border-radius: 18px;
+  background: var(--pi-paper-card);
+  border: 1px solid rgba(36, 110, 80, 0.32);
+  box-shadow: 0 14px 36px rgba(17, 28, 36, 0.08);
+}
+
+.pi-carry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.pi-carry-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--pi-sage);
+  background: var(--pi-sage-soft);
+  border: 1px solid rgba(36, 110, 80, 0.24);
+}
+
+.pi-carry-origin {
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--pi-ink-soft);
+}
+
+.pi-carry-title {
+  margin: 0 0 8px;
+  font-family: var(--pi-serif);
+  font-size: 25px;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--pi-ink);
+}
+
+.pi-carry-sub {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.46;
+  color: var(--pi-ink-soft);
+}
+
+.pi-receipt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.pi-receipt-chip {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--pi-ink);
+  background: #f3f0e8;
+  border: 1px solid rgba(17, 28, 36, 0.1);
+}
+
+.pi-hold-block {
+  padding-top: 14px;
+  border-top: 1px solid rgba(17, 28, 36, 0.09);
+}
+
+.pi-hold-btn {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--pi-ink);
+  background: var(--pi-ink);
+  color: #fdfcf9;
+  font-family: var(--pi-font);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pi-hold-btn.is-done {
+  border-color: var(--pi-sage);
+  background: var(--pi-sage);
+}
+
+.pi-hold-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--pi-vermilion);
+  transition: none;
+}
+
+.pi-hold-btn.is-done .pi-hold-fill {
+  background: var(--pi-sage);
+}
+
+.pi-hold-label {
+  position: relative;
+  z-index: 2;
+}
+
+.pi-hold-caption {
+  margin-top: 8px;
+  text-align: center;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  color: var(--pi-ink-soft);
+}
+
+/* Bottom Quiet Voice Dock */
+.pi-sparkle-dock,
+.pi-art-dock {
+  flex: none;
+  padding-top: 12px;
+}
+
+.pi-sparkle-pill {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(17, 28, 36, 0.14);
+  background: #141f27;
+  color: var(--pi-chalk);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--pi-font);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pi-sparkle-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pi-vermilion);
+}
+
+.pi-sparkle-copy {
+  flex: 1 1 auto;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(243, 241, 235, 0.92);
+}
+
+.pi-sparkle-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.pi-sparkle-wave i {
+  width: 2.5px;
+  border-radius: 999px;
+  background: rgba(243, 241, 235, 0.72);
+}
+
+.pi-flick-now-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: none;
+  background: var(--pi-vermilion);
+  color: #ffffff;
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ============================================================================
+ * LIVE LAYOUT INSPECTOR LAYER (`artifactFocus: 0 -> 1`)
+ * ============================================================================ */
+
+.pi-artifact-layer {
+  position: absolute;
+  inset: 44px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 6;
+}
+
+.pi-art-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pi-art-brand-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pi-art-back-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(17, 28, 36, 0.14);
+  background: var(--pi-paper-card);
+  color: var(--pi-ink);
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pi-art-spen-pill {
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #b73c16;
+  background: rgba(217, 79, 36, 0.11);
+  border: 1px solid rgba(217, 79, 36, 0.28);
+}
+
+.pi-throw-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--pi-ink);
+  background: rgba(253, 252, 249, 0.85);
+  border: 1px solid rgba(17, 28, 36, 0.12);
+}
+
+.pi-throw-bar.is-throwing {
+  background: var(--pi-vermilion);
+  border-color: var(--pi-vermilion);
+  color: #ffffff;
+}
+
+.pi-throw-chevron {
+  font-weight: 700;
+  color: var(--pi-vermilion);
+}
+
+.pi-throw-bar.is-throwing .pi-throw-chevron {
+  color: #ffffff;
+}
+
+.pi-art-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px 14px;
+  border-radius: 18px;
+  background: var(--pi-paper-card);
+  border: 1px solid rgba(17, 28, 36, 0.14);
+  box-shadow: 0 12px 30px rgba(17, 28, 36, 0.07);
+  min-height: 0;
+}
+
+.pi-art-card.is-lifting {
+  box-shadow: 0 24px 48px rgba(17, 28, 36, 0.18);
+  border-color: rgba(217, 79, 36, 0.55);
+}
+
+.pi-art-grip {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(17, 28, 36, 0.16);
+  margin: 0 auto 10px;
+}
+
+.pi-art-title {
+  margin: 0 0 10px;
+  font-family: var(--pi-serif);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--pi-ink);
+}
+
+/* ============================================================================
+ * Real Feed Inspection Stage + Vermilion S-Pen + EXACT WORDS Callout
+ * ============================================================================ */
+
+.pi-art-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 320 / 236;
+  border-radius: 12px;
+  background: #ece8df;
+  border: 1px solid rgba(17, 28, 36, 0.13);
+  overflow: hidden;
+  flex: none;
+}
+
+.pi-art-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.pi-art-stage.is-interactive {
+  cursor: crosshair;
+}
+
+.pi-art-stage.is-compact {
+  aspect-ratio: 320 / 236;
+  border-radius: 10px;
+}
+
+.pi-art-screen {
+  position: absolute;
+  inset: 0;
+  padding: 9px 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: linear-gradient(180deg, #f6f3ec 0%, #ede8de 100%);
+}
+
+.pi-art-screen-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--pi-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--pi-ink-soft);
+  padding: 0 2px;
+}
+
+.pi-art-mini-card {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #fdfcf9;
+  border: 1px solid rgba(17, 28, 36, 0.1);
+}
+
+.pi-art-mini-card.is-clipped {
+  margin-top: auto;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom: none;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.pi-art-mini-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--pi-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--pi-ink-soft);
+  margin-bottom: 4px;
+}
+
+.pi-art-mini-ok {
+  color: var(--pi-sage);
+}
+
+.pi-art-mini-err {
+  color: #b73c16;
+}
+
+.pi-art-mini-title {
+  font-family: var(--pi-serif);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pi-ink);
+  margin-bottom: 2px;
+}
+
+.pi-art-mini-body {
+  font-size: 10.5px;
+  line-height: 1.32;
+  color: var(--pi-ink-soft);
+}
+
+.pi-art-mini-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  margin-bottom: 6px;
+}
+
+.pi-art-mini-btn {
+  flex: 1;
+  text-align: center;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--pi-ink);
+  background: #f4f1ea;
+  border: 1px solid rgba(17, 28, 36, 0.12);
+}
+
+.pi-art-mini-btn.is-dark {
+  background: var(--pi-ink);
+  color: #fdfcf9;
+  border-color: var(--pi-ink);
+}
+
+/* Precision Architectural 24px Overlap Ruler Zone */
+.pi-art-clip-zone {
+  position: relative;
+  margin: 0 -10px;
+  padding: 7px 10px 8px;
+  border-top: 1px dashed rgba(217, 79, 36, 0.72);
+  background: rgba(217, 79, 36, 0.08);
+}
+
+.pi-art-clip-hatch {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(217, 79, 36, 0.12),
+    rgba(217, 79, 36, 0.12) 4px,
+    transparent 4px,
+    transparent 9px
+  );
+}
+
+.pi-art-clip-ruler {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pi-art-clip-tag {
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #a83310;
+  background: rgba(253, 252, 249, 0.92);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(217, 79, 36, 0.35);
+}
+
+.pi-art-home-indicator {
+  width: 72px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(17, 28, 36, 0.85);
+}
+
+/* Ephemeral EXACT WORDS Callout Card (sits cleanly in the open middle breathing band!) */
+.pi-exact-pin {
+  position: absolute;
+  right: 10px;
+  top: 67px;
+  width: 204px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #fdfcf9;
+  border: 1px solid rgba(17, 28, 36, 0.24);
+  box-shadow: 0 12px 24px rgba(17, 28, 36, 0.15);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.pi-exact-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pi-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--pi-vermilion);
+  margin-bottom: 4px;
+}
+
+.pi-exact-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pi-exact-wave i {
+  width: 2px;
+  border-radius: 999px;
+  background: var(--pi-vermilion);
+}
+
+.pi-exact-quote {
+  font-family: var(--pi-serif);
+  font-style: italic;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.28;
+  color: var(--pi-ink);
+}
+
+.pi-art-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Crisp Architectural Code Diff Block */
+.pi-art-diff {
+  margin-top: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #f3efe6;
+  border: 1px solid rgba(17, 28, 36, 0.1);
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.pi-art-diff-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--pi-ink-soft);
+  margin-bottom: 5px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(17, 28, 36, 0.08);
+}
+
+.pi-art-diff-stat {
+  color: var(--pi-sage);
+}
+
+.pi-art-diff-line {
+  white-space: pre-wrap;
+}
+
+.pi-art-diff-line.is-del {
+  color: #a83310;
+}
+
+.pi-art-diff-line.is-add {
+  color: #1f6448;
+  font-weight: 500;
+}
+
+/* ============================================================================
+ * ISLAND 2: 85" LIVING ROOM TV (`520 × 420` @ `zoom 0.72` = TACK-SHARP!)
+ * ============================================================================ */
+
+.pi-tv-shockwave {
+  position: absolute;
+  inset: -12px;
+  border-radius: 26px;
+  border: 2px solid var(--pi-vermilion);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pi-tv-frame {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: #12181d;
+  border: 2px solid rgba(232, 238, 240, 0.22);
+  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+}
+
+.pi-tv-frame.is-received {
+  border-color: rgba(217, 79, 36, 0.58);
+}
+
+.pi-tv-topbar {
+  flex: none;
+  height: 40px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0d1318;
+  border-bottom: 1px solid rgba(232, 238, 240, 0.1);
+}
+
+.pi-tv-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--pi-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--pi-chalk);
+}
+
+.pi-tv-led {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(232, 238, 240, 0.35);
+}
+
+.pi-tv-led.is-synced {
+  background: var(--pi-sage-light);
+}
+
+.pi-tv-sep,
+.pi-tv-meta {
+  color: var(--pi-chalk-soft);
+  font-weight: 500;
+}
+
+.pi-tv-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pi-tv-sync-pill {
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #8ee0ba;
+  background: rgba(36, 110, 80, 0.24);
+  border: 1px solid rgba(73, 166, 125, 0.4);
+}
+
+.pi-tv-mode-pill {
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--pi-chalk-soft);
+  background: rgba(232, 238, 240, 0.08);
+  border: 1px solid rgba(232, 238, 240, 0.15);
+}
+
+.pi-tv-screen {
+  position: relative;
+  flex: 1 1 auto;
+  background: #141c23;
+  overflow: hidden;
+}
+
+.pi-tv-ambient {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.pi-tv-radar-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pi-tv-ambient-copy {
+  position: relative;
+  z-index: 2;
+}
+
+.pi-tv-ambient-kicker {
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--pi-vermilion);
+  margin-bottom: 6px;
+}
+
+.pi-tv-ambient-title {
+  font-family: var(--pi-serif);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--pi-chalk);
+  margin-bottom: 8px;
+}
+
+.pi-tv-ambient-sub {
+  font-size: 14px;
+  color: var(--pi-chalk-soft);
+  max-width: 340px;
+}
+
+/* Stacked Full-Width Tack-Sharp Editorial Canvas inside 85" Living Room TV (440 × 560 @ zoom 0.85) */
+.pi-tv-artifact-stacked {
+  position: absolute;
+  inset: 0;
+  padding: 14px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  background: #f5f2eb;
+  color: var(--pi-ink);
+}
+
+.pi-tv-hero-preview {
+  width: 100%;
+  flex: none;
+}
+
+.pi-tv-details {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.pi-tv-quote {
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: #fdfcf9;
+  border: 1px solid rgba(17, 28, 36, 0.13);
+  border-left: 3px solid var(--pi-vermilion);
+}
+
+.pi-tv-quote-tag {
+  display: block;
+  font-family: var(--pi-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--pi-vermilion);
+  margin-bottom: 2px;
+}
+
+.pi-tv-quote p {
+  margin: 0;
+  font-family: var(--pi-serif);
+  font-style: italic;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.24;
+  color: var(--pi-ink);
+}
+
+.pi-tv-diff {
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #131e26;
+  color: var(--pi-chalk);
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  line-height: 1.46;
+}
+
+.pi-tv-diff-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  color: rgba(243, 241, 235, 0.58);
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(232, 238, 240, 0.12);
+}
+
+.pi-tv-diff-line.is-del {
+  color: #f29a82;
+}
+
+.pi-tv-diff-line.is-add {
+  color: #8ee0ba;
+}
+
+.pi-tv-verify-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(36, 110, 80, 0.11);
+  border: 1px solid rgba(36, 110, 80, 0.28);
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--pi-ink-soft);
+}
+
+.pi-tv-verify-bar strong {
+  font-family: var(--pi-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--pi-sage);
+}
+
+.pi-tv-verify-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pi-sage);
+}
+
+/* ============================================================================
+ * ISLAND 3: BESPOKE ARCHITECTURAL EPHEMERAL CANVAS (ZERO rainbow/purple/jargon!)
+ * ============================================================================ */
+
+.pi-ephemeral-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #101b23 0%, #0d151b 55%, #0a1116 100%);
+  border: 1px solid var(--pi-obsidian-line);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: var(--pi-chalk);
+}
+
+.pi-ephemeral-canvas.is-fullbleed {
+  border-radius: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.pi-canvas-head {
+  flex: none;
+  height: 46px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(232, 238, 240, 0.1);
+  background: rgba(13, 21, 27, 0.94);
+}
+
+.pi-canvas-kicker {
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--pi-chalk-soft);
+}
+
+.pi-canvas-pill {
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--pi-chalk);
+  background: rgba(232, 238, 240, 0.08);
+  border: 1px solid rgba(232, 238, 240, 0.15);
+}
+
+.pi-canvas-pill.is-alert {
+  color: #f6b29a;
+  background: rgba(217, 79, 36, 0.18);
+  border-color: rgba(217, 79, 36, 0.5);
+}
+
+.pi-canvas-pill.is-ok {
+  color: #8ee0ba;
+  background: rgba(36, 110, 80, 0.22);
+  border-color: rgba(73, 166, 125, 0.42);
+}
+
+.pi-star-stage {
+  flex: none;
+  padding: 16px 18px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.pi-star-svg {
+  width: 158px;
+  height: 158px;
+  display: block;
+}
+
+.pi-star-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(243, 241, 235, 0.72);
+}
+
+.pi-star-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pi-chalk);
+}
+
+.pi-star-dot.is-alert {
+  background: var(--pi-vermilion);
+}
+
+.pi-star-dot.is-ok {
+  background: var(--pi-sage-light);
+}
+
+/* Three Contextual Ephemeral Cards with In-Place Physical Collapse (ZERO Text-Over-Text!) */
+.pi-ctx-stack {
+  flex: 1 1 auto;
+  padding: 8px 16px 86px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-height: 0;
+}
+
+.pi-ctx-card {
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: rgba(243, 241, 235, 0.055);
+  border: 1px solid rgba(232, 238, 240, 0.14);
+  transition: none;
+}
+
+.pi-ctx-card.is-collapsed {
+  padding: 10px 14px;
+}
+
+.pi-ctx-card.is-alert {
+  background: linear-gradient(90deg, rgba(217, 79, 36, 0.18), rgba(243, 241, 235, 0.05) 45%);
+  border-color: rgba(217, 79, 36, 0.48);
+  border-left: 3px solid var(--pi-vermilion);
+}
+
+.pi-ctx-card.is-verified {
+  border-color: rgba(73, 166, 125, 0.28);
+}
+
+.pi-ctx-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pi-ctx-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.pi-ctx-mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-style: normal;
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(243, 241, 235, 0.1);
+  color: var(--pi-chalk);
+}
+
+.pi-ctx-mark.is-alert {
+  background: rgba(217, 79, 36, 0.28);
+  color: #f6b29a;
+}
+
+.pi-ctx-mark.is-ok {
+  background: rgba(36, 110, 80, 0.28);
+  color: #8ee0ba;
+}
+
+.pi-ctx-title {
+  font-family: var(--pi-font);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--pi-chalk);
+  line-height: 1.24;
+}
+
+.pi-ctx-role {
+  flex: none;
+  padding: 2.5px 7px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(243, 241, 235, 0.65);
+  background: rgba(243, 241, 235, 0.06);
+  border: 1px solid rgba(232, 238, 240, 0.12);
+}
+
+.pi-ctx-role.is-alert,
+.pi-ctx-role.is-updated {
+  color: #f6b29a;
+  background: rgba(217, 79, 36, 0.18);
+  border-color: rgba(217, 79, 36, 0.42);
+}
+
+.pi-ctx-body {
+  overflow: hidden;
+  will-change: max-height, opacity;
+}
+
+.pi-ctx-was {
+  margin-top: 8px;
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  line-height: 1.38;
+  color: rgba(243, 241, 235, 0.56);
+}
+
+.pi-ctx-was span {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #f08a69;
+}
+
+.pi-ctx-was s {
+  text-decoration-color: #d94f24;
+}
+
+.pi-ctx-detail {
+  margin: 8px 0 0;
+  font-size: 12.8px;
+  line-height: 1.4;
+  color: rgba(243, 241, 235, 0.78);
+}
+
+.pi-ctx-why {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(232, 238, 240, 0.09);
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  line-height: 1.36;
+  color: rgba(243, 241, 235, 0.56);
+}
+
+.pi-ctx-why span {
+  color: rgba(243, 241, 235, 0.86);
+  font-weight: 600;
+}
+
+.pi-ctx-scan-track {
+  margin-top: 7px;
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(232, 238, 240, 0.14);
+  overflow: hidden;
+}
+
+.pi-ctx-scan-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #89a4b2, #f3f1eb);
+}
+
+/* Clean Folded Summary Block — glides below the 3 collapsed 1-line pills ONLY AFTER collapse finishes! */
+.pi-fold-summary {
+  margin-top: 8px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: rgba(36, 110, 80, 0.13);
+  border: 1px solid rgba(73, 166, 125, 0.34);
+}
+
+.pi-fold-summary-kicker {
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #8ee0ba;
+  margin-bottom: 6px;
+}
+
+.pi-fold-summary-note {
+  margin: 0;
+  font-family: var(--pi-serif);
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.4;
+  color: rgba(243, 241, 235, 0.88);
+}
+
+/* ============================================================================
+ * ISLAND 4: DESK TABLET (Quiet Physical Standby Surface)
+ * ============================================================================ */
+
+.pi-desk-tablet {
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  border-radius: 22px;
+  background: #121c24;
+  border: 1px solid rgba(232, 238, 240, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  color: var(--pi-chalk);
+}
+
+.pi-desk-tablet.is-received-panel {
+  border-color: rgba(217, 79, 36, 0.55);
+}
+
+.pi-tablet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(232, 238, 240, 0.1);
+}
+
+.pi-tablet-kicker {
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--pi-chalk-soft);
+}
+
+.pi-tablet-state {
+  padding: 3px 9px;
+  border-radius: 5px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  color: var(--pi-chalk-soft);
+  background: rgba(232, 238, 240, 0.07);
+  border: 1px solid rgba(232, 238, 240, 0.14);
+}
+
+.pi-tablet-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 20px;
+}
+
+.pi-tablet-title {
+  font-family: var(--pi-serif);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--pi-chalk);
+  margin-bottom: 8px;
+}
+
+.pi-tablet-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pi-chalk-soft);
+  max-width: 280px;
+}
+
+.pi-offscreen-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  flex: 1;
+}
+
+.pi-offscreen-cell {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(243, 241, 235, 0.045);
+  border: 1px solid rgba(232, 238, 240, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.pi-offscreen-cell strong {
+  font-family: var(--pi-mono);
+  font-size: 12px;
+  color: var(--pi-chalk);
+}
+
+.pi-offscreen-cell span {
+  font-size: 12.5px;
+  color: var(--pi-chalk-soft);
+}
+
+/* ============================================================================
+ * FLYING STONE-PAPER SHEET DURING FLICK UP TO 85" LIVING ROOM TV
+ * ============================================================================ */
+
+.pi-flying-card {
+  position: absolute;
+  z-index: 45;
+  width: 292px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--pi-paper-card);
+  border: 2px solid var(--pi-vermilion);
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+}
+
+.pi-flying-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.pi-flying-badge {
+  color: var(--pi-ink);
+}
+
+.pi-flying-arrow {
+  color: var(--pi-vermilion);
+}
+
+.pi-flying-foot {
+  margin-top: 8px;
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--pi-sage);
+  text-align: center;
+}
+
+/* ============================================================================
+ * HUD, INTERACTIVE CONTROLS & BRIGHT EDITORIAL CLOSING LOCKUP
+ * ============================================================================ */
+
+.pi-compass-dot {
+  position: fixed;
+  z-index: 25;
+  border-radius: 999px;
+  background: rgba(243, 241, 235, 0.65);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.pi-compass-dot.is-h {
+  width: 24px;
+  height: 3px;
+}
+
+.pi-compass-dot.is-v {
+  width: 3px;
+  height: 24px;
+}
+
+.pi-compass-dot.is-day {
+  background: rgba(17, 28, 36, 0.25);
+}
+
+.pi-autonav-pill {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-family: var(--pi-mono);
+  font-size: 11.5px;
+  color: var(--pi-chalk);
+  background: rgba(13, 21, 27, 0.9);
+  border: 1px solid rgba(232, 238, 240, 0.2);
+}
+
+.pi-autonav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pi-vermilion);
+}
+
+.pi-infinity-brand {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #0d151b;
+  border: 1px solid rgba(232, 238, 240, 0.22);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.pi-infinity-brand.is-below-pose {
+  top: 98px;
+}
+
+.pi-infinity-pose-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  color: var(--pi-chalk-soft);
+  white-space: nowrap;
+}
+
+.pi-infinity-pose-sub i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pi-vermilion);
+}
+
+.pi-pose-pill {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 65;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(13, 21, 27, 0.92);
+  border: 1px solid rgba(232, 238, 240, 0.16);
+  color: var(--pi-chalk);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pi-pose-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--pi-mono);
+  font-size: 11px;
+}
+
+.pi-pose-facing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pi-pose-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pi-vermilion);
+}
+
+.pi-pose-imu-btn,
+.pi-pose-snap {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(232, 238, 240, 0.18);
+  background: rgba(243, 241, 235, 0.06);
+  color: var(--pi-chalk);
+  font-family: var(--pi-mono);
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.pi-pose-imu-btn.is-on,
+.pi-pose-snap.is-active {
+  background: var(--pi-vermilion);
+  border-color: var(--pi-vermilion);
+  color: #ffffff;
+}
+
+.pi-pose-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pi-pose-slider {
+  flex: 1;
+  accent-color: var(--pi-vermilion);
+}
+
+.pi-quickbar {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(13, 21, 27, 0.9);
+  border: 1px solid rgba(232, 238, 240, 0.16);
+}
+
+.pi-quickbtn {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--pi-chalk-soft);
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pi-quickbtn.is-active {
+  background: var(--pi-paper-card);
+  color: var(--pi-ink);
+}
+
+/* Bright Warm Stone-Paper Editorial Closing Lockup (ZERO dark-mode slop, zero ghosting!) */
+.pi-endcard {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: #f4f1ea;
+  pointer-events: none;
+}
+
+.pi-endcard-box {
+  width: 100%;
+  max-width: 326px;
+  padding: 32px 26px 26px;
+  border-radius: 20px;
+  background: var(--pi-paper-card);
+  border: 1px solid rgba(17, 28, 36, 0.14);
+  box-shadow: 0 20px 56px rgba(17, 28, 36, 0.09);
+  text-align: center;
+  color: var(--pi-ink);
+}
+
+.pi-endcard-icon {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.pi-endcard-kicker {
+  font-family: var(--pi-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--pi-vermilion);
+  margin-bottom: 10px;
+}
+
+.pi-endcard-title {
+  margin: 0 0 12px;
+  font-family: var(--pi-serif);
+  font-size: 31px;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  color: var(--pi-ink);
+}
+
+.pi-endcard-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--pi-ink-soft);
+}
+
+.pi-endcard-foot {
+  padding-top: 12px;
+  border-top: 1px solid rgba(17, 28, 36, 0.09);
+  font-family: var(--pi-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pi-ink-soft);
+}

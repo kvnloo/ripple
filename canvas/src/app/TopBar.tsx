@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { roomWarning } from "./roomWarning";
+import { useRoomWarning } from "./roomWarning";
 import type { Presence } from "@kvnloo/ripple-sync/model";
 import { PHASES } from "@kvnloo/ripple-sync/model";
 import { tryRule, useCardsVersion, useMeta, useRoom } from "./ctx";
@@ -49,11 +49,7 @@ function FinishLine() {
 export function TopBar() {
   const ctx = useRoom();
   const { room, me, presences, transport } = ctx;
-  const [warning, setWarning] = useState("");
-  useEffect(() => {
-    setWarning("");
-    return transport.onStatus?.((status) => setWarning(roomWarning(status)));
-  }, [transport]);
+  const warning = useRoomWarning(transport);
   const meta = useMeta(room);
   const trayOpen = useUi((s) => s.trayOpen);
   useCardsVersion(room);

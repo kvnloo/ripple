@@ -424,7 +424,7 @@ TOOLS: dict[str, tuple[str, dict]] = {
                  "estSec": {"type": "integer", "minimum": 1, "maximum": 86400}, "cardId": _ID},
                 ("summary", "estSec"))),
     "room_publish_artifact": (
-        "Publish a single-file HTML build (all assets inlined) as an artifact card, with an optional PNG snapshot "
+        "Publish one self-contained HTML build or experiment metrics as an artifact card, with an optional PNG snapshot "
         "and the checks you measured. done=true is refused unless there are checks and all pass.",
         _params({"title": {"type": "string", "minLength": 1, "maxLength": 200},
                  "html": {"type": "string"}, "html_path": {"type": "string"},

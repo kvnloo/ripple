@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DTlA2FNq.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-6a_g2d-8.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-C41dxiqY.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-6a_g2d-8.css"])))=>i.map(i=>d[i]);
 import { r as __toESM$1, t as __commonJSMin } from "./rolldown-runtime-nwr4M8im.js";
 import "./modulepreload-polyfill-DIeKMq_K.js";
 import { a as stored, d as parseHostReply, f as require_jsx_runtime, h as require_react, m as require_react_dom, p as require_client, r as initToken } from "./auth-CS1Z3fw7.js";
@@ -35739,6 +35739,39 @@ function UndoPatchBar() {
 		]
 	});
 }
+// src/app/roomWarning.ts
+function watchRoomWarning(transport, update) {
+	update(roomWarning({
+		readOnly: !!transport.readOnly,
+		synced: false
+	}));
+	return transport.onStatus?.((status) => update(roomWarning(status))) ?? (() => {});
+}
+function useRoomWarning(transport) {
+	const [warning, setWarning] = (0, import_react.useState)("");
+	(0, import_react.useEffect)(() => watchRoomWarning(transport, setWarning), [transport]);
+	return warning;
+}
+function roomWarning(status) {
+	if (!status?.readOnly) return "";
+	return status.synced ? "Host offline · read-only" : "Waiting for host · read-only";
+}
+// src/app/copyInvite.ts
+async function copyText(text, label, onUnavailable) {
+	try {
+		await navigator.clipboard.writeText(text);
+		return true;
+	} catch {
+		try {
+			if (prompt(label, text) !== null) return false;
+		} catch {}
+	}
+	onUnavailable?.();
+	return false;
+}
+async function copyInvite(link, toast) {
+	if (await copyText(link, "Copy this invite link:", () => toast("Could not copy the invite link", "error"))) toast("invite link copied");
+}
 // src/app/TopBar.tsx
 function Halo({ p }) {
 	const st = p.headsDown ? "heads-down" : p.status?.text ? "working" : "idle";
@@ -35823,7 +35856,8 @@ function FinishLine() {
 }
 function TopBar() {
 	const ctx = useRoom();
-	const { room, me, presences } = ctx;
+	const { room, me, presences, transport } = ctx;
+	const warning = useRoomWarning(transport);
 	const meta = useMeta(room);
 	const trayOpen = useUi((s) => s.trayOpen);
 	useCardsVersion(room);
@@ -35841,6 +35875,11 @@ function TopBar() {
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "title",
 				children: meta.title ?? "Room"
+			}),
+			warning && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				role: "status",
+				"data-testid": "room-readonly",
+				children: warning
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "people",
@@ -35881,8 +35920,7 @@ function TopBar() {
 				"data-testid": "invite",
 				title: ctx.inviteLink,
 				onClick: () => {
-					navigator.clipboard?.writeText(ctx.inviteLink).catch(() => {});
-					ctx.toast("invite link copied");
+					copyInvite(ctx.inviteLink, ctx.toast);
 				},
 				children: "Invite"
 			}),
@@ -36932,8 +36970,7 @@ function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }) {
 	const ver = useCardsVersion(room);
 	const [presences, setPresences] = (0, import_react.useState)([]);
 	(0, import_react.useEffect)(() => transport.onPresence(setPresences), [transport]);
-	const [roomStatus, setRoomStatus] = (0, import_react.useState)(null);
-	(0, import_react.useEffect)(() => transport.onStatus?.(setRoomStatus), [transport]);
+	const warning = useRoomWarning(transport);
 	const runs = useUi((s) => s.runRequests);
 	const outcomes = useUi((s) => s.runOutcomes);
 	const phase = meta.phase ?? "diverge";
@@ -36981,7 +37018,7 @@ function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }) {
 	};
 	const placeholder = target === "question" ? "What is the one question? (Finish Line)" : target === "doneWhen" ? "Done when… (observable)" : "Declare intent (logs a decision)";
 	const preview = fl?.question ? fl.question : "Declare intent";
-	const ro = roomStatus?.readOnly;
+	const ro = transport.readOnly ?? Boolean(warning);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: "ripple-dock-body",
 		"data-testid": "ripple-dock",
@@ -37104,10 +37141,11 @@ function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }) {
 							"data-testid": "dock-phase",
 							children: phase
 						}),
-						ro && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						warning && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "ripple-ro",
+							role: "status",
 							"data-testid": "dock-readonly",
-							children: "host offline · read-only"
+							children: warning
 						}),
 						status && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 							className: "ripple-status",
@@ -38115,7 +38153,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-DTlA2FNq.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-C41dxiqY.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {
@@ -38155,4 +38193,4 @@ var withApps = async (boot, plugin = true) => {
 	rootEl.setAttribute("role", "alert");
 	rootEl.textContent = `Ripple could not open the room: ${String(e?.message ?? e)}`;
 });
-export { Sequencer as a, AppCardNode as c, rippleSequencer as i, CARD_CSP as l, servedByReview as n, parseEnvelope as o, gateEvent as r, strokePath as s, __vitePreload as t };
+export { Sequencer as a, strokePath as c, rippleSequencer as i, AppCardNode as l, servedByReview as n, parseEnvelope as o, gateEvent as r, copyText as s, __vitePreload as t, CARD_CSP as u };

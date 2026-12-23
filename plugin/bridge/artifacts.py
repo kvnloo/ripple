@@ -140,10 +140,12 @@ def blob(data: bytes, mime: str) -> tuple[dict, str]:
 
 
 def html_blob(args: dict, roots: Iterable[Path]) -> tuple[dict, str]:
-    if sum(bool(args.get(k)) for k in ("html", "html_path", "experiment")) != 1:
+    if sum(k in args for k in ("html", "html_path", "experiment")) != 1:
         raise ValueError("Pass exactly one of html, html_path or experiment.")
-    if args.get("experiment"):
+    if "experiment" in args:
         run = args["experiment"]
+        if not run["run"].strip() or not run["source"].strip() or not all(k.strip() for k in run["metrics"]):
+            raise ValueError("Run, source and metric names must not be blank.")
         rows = []
         for name, value in run["metrics"].items():
             if isinstance(value, float) and not math.isfinite(value):
@@ -154,7 +156,7 @@ def html_blob(args: dict, roots: Iterable[Path]) -> tuple[dict, str]:
                 'table{width:100%}th{text-align:left}td{text-align:right;font-variant-numeric:tabular-nums}</style>'
                 f'<h1>{escape(run["run"])}</h1><p>Source: {escape(run["source"])}</p>'
                 f'<table><caption>Reported metrics</caption>{"".join(rows)}</table>').encode("utf-8", "replace")
-    elif args.get("html"):
+    elif "html" in args:
         data = args["html"].encode("utf-8", "replace")
     else:
         data = read_file(args["html_path"], roots, (".html", ".htm"))

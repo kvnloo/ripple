@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Board, Command, Win } from "@kvnloo/canvas-wm";
 import { withT } from "@ripple/web/auth";
+import type { VoiceTasks } from "./voiceTasks";
 
 export type VoiceVerb = "focus_card" | "open_diff" | "open_pr" | "switch_board" | "zoom" | "pin_artifact" | "dismiss_card" | "spotlight_next_attention" | "show_controls";
 export type VoicePhase = "idle" | "listening" | "hearing" | "thinking" | "speaking" | "offline";
@@ -30,12 +31,11 @@ export interface VoiceCommand {
   at?: number;
 }
 
-export interface VoiceStatus {
+export interface VoiceStatus extends VoiceTasks {
   phase: VoicePhase;
   level?: number;
   heard?: string;
   said?: string;
-  delegation?: { id: string; title: string; status?: string } | null;
   source?: "voice" | "typed" | "t3";
   partial?: boolean;
   at?: number;

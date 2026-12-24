@@ -74,6 +74,62 @@ describe('VoiceHub', () => {
     hub.attach(b.c);
     expect(b.events()[0]).toEqual({ event: 'state', data: { phase: 'hearing', heard: 'zoom out', at: 1 } });
   });
+  test('a reconnect sees both unfinished tasks from the same conversation', () => {
+    const hub = new VoiceHub();
+    for (const [at, id] of [[1, 'left'], [2, 'right']] as const) {
+      const parsed = parseState({ session: 'meeting', phase: 'thinking', at, delegation: { id, title: id, status: 'running' } });
+      if (!parsed.ok) throw Error(parsed.error);
+      hub.publishState(parsed.value);
+    }
+    const late = sink();
+    hub.attach(late.c, 1)();
+    expect(late.events()[0]?.data).toMatchObject({
+      delegation: { id: 'right' }, delegations: [{ id: 'left' }, { id: 'right' }],
+    });
+  });
+  test('a legacy voice clear cannot wipe the two active T3 tasks', () => {
+    const hub = new VoiceHub();
+    const live = sink();
+    hub.attach(live.c);
+    for (const [at, id] of [[1, 'left'], [2, 'right']] as const) {
+      hub.publishState({source: 't3', session: 'one', phase: 'thinking', at, delegation: {id, title: id, status: 'working'}});
+    }
+    hub.publishState({source: 'voice', session: 'v', phase: 'thinking', at: 3, delegation: {id: 'v1', title: 'Preview', status: 'running'}});
+    hub.publishState({source: 'voice', session: 'v', phase: 'idle', at: 4, delegation: null});
+    const late = sink();
+    hub.attach(late.c, 1)();
+    for (const client of [live, late]) {
+      expect(client.events().at(-1)?.data.delegations?.map((task: {id: string}) => task.id)).toEqual(['left', 'right']);
+    }
+    hub.publishState({source: 't3', session: 'one', phase: 'idle', at: 5, delegation: null});
+    expect(hub.state.delegations).toBeUndefined();
+  });
+  test('updates by id, keeps siblings on completion, clears at a conversation boundary', () => {
+    const hub = new VoiceHub();
+    const send = (id: string, status: string, session = 'one') => hub.publishState({
+      session, at: 1, phase: 'thinking', delegation: {id, title: id, status},
+    });
+    send('a', 'running'); send('b', 'running'); send('a', 'completed');
+    hub.publishState({ session: 'one', at: 2, phase: 'speaking', said: 'one left' });
+    expect(hub.state.delegations?.map(t => t.id)).toEqual(['b']);
+    send('b', 'waiting');
+    expect(hub.state.delegations).toEqual([{id: 'b', title: 'b', status: 'waiting'}]);
+    send('c', 'running', 'two');
+    expect(hub.state.delegations?.map(t => t.id)).toEqual(['c']);
+    hub.publishState({ session: 'two', at: 3, phase: 'listening', delegation: null });
+    expect(hub.state.delegations).toBeUndefined();
+    send('x', 'running');
+    hub.publishState({ session: 'one', at: 4, phase: 'offline' });
+    expect(hub.state.delegations).toBeUndefined();
+  });
+  test('every terminal status a voice publisher sends removes only its task', () => {
+    for (const status of ['completed', 'failed', 'cancelled', 'interrupted', 'timeout', 'declined', 'merged', 'ended', 'not_landed', 'unconfirmed']) {
+      const hub = new VoiceHub();
+      const send = (id: string, status: string) => hub.publishState({ session: 'one', at: 1, phase: 'thinking', delegation: { id, title: id, status } });
+      send('a', 'running'); send('b', 'running'); send('a', status);
+      expect(hub.state.delegations?.map(t => t.id)).toEqual(['b']);
+    }
+  });
   test('command resolves with the desk ack; missed commands replay after Last-Event-ID', async () => {
     const hub = new VoiceHub();
     const a = sink();

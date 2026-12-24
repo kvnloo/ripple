@@ -114,6 +114,10 @@ test("voice status drives the ambient pill; ?view=windows keeps the tiled desk",
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("ripple:voice-status", { detail: { phase: "hearing", level: 0.8, heard: "what's next" } })));
   await expect(page.getByTestId("voice-pill")).toHaveClass(/p-hearing/);
   await expect(page.locator(".at-caption")).toContainText("what's next");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("ripple:voice-status", { detail: {
+    phase: "thinking", delegations: [{ id: "a", title: "Layout" }, { id: "b", title: "Playback" }],
+  } })));
+  await expect(page.getByTestId("voice-pill")).toContainText("2 · Layout / Playback");
   await page.goto("/?mode=desk&board=hq&view=windows");
   await expect(page.getByTestId("desk")).toBeVisible();
 });

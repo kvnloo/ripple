@@ -1,7 +1,7 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-or9KN58g.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/index-BEqjNiiI.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/BoardApp-C9G4_iL5.js","assets/adapter-Dp7LpBPQ.js","assets/adapter-ylhOHsOp.css","assets/BoardApp-6h-f0wHT.css","assets/Stage-DspwF5dU.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CA1I3bjQ.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/index-1f25IAHS.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/BoardApp-Cy2jewpu.js","assets/adapter-Dp7LpBPQ.js","assets/adapter-ylhOHsOp.css","assets/BoardApp-6h-f0wHT.css","assets/Stage-DYr8LRM2.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { a as stored, f as require_jsx_runtime, h as require_react, o as withT, p as require_client, r as initToken, t as currentToken } from "./auth-CS1Z3fw7.js";
-import { a as Sequencer, c as strokePath, l as AppCardNode, n as servedByReview, o as parseEnvelope, s as copyText, t as __vitePreload, u as CARD_CSP } from "./index-BEqjNiiI.js";
+import { a as Sequencer, c as strokePath, l as AppCardNode, n as servedByReview, o as parseEnvelope, s as copyText, t as __vitePreload, u as CARD_CSP } from "./index-1f25IAHS.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -476,6 +476,11 @@ function connectStageVoice(run, onConnection) {
 		es.close();
 		onConnection?.(false);
 	};
+}
+// src/desk/voiceTasks.ts
+/** The server sends an active snapshot; old servers send the latest item only. */
+function visibleTasks(state) {
+	return state?.delegations?.length ? state.delegations : state?.delegation ? [state.delegation] : [];
 }
 // src/desk/multiplayer.ts
 /**
@@ -21643,7 +21648,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-or9KN58g.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4,5])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CA1I3bjQ.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4,5])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -22185,6 +22190,7 @@ var LABEL = {
 */
 function VoiceRibbon({ s }) {
 	if (s.phase === "offline" || window.__rippleStage) return null;
+	const tasks = visibleTasks(s);
 	const line = s.phase === "speaking" || s.phase === "thinking" ? s.said ?? s.heard : s.heard ?? s.said;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "vr",
@@ -22206,13 +22212,13 @@ function VoiceRibbon({ s }) {
 				className: "vr-line",
 				children: line
 			}),
-			s.delegation && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+			tasks.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 				className: "vr-del",
-				title: s.delegation.id,
+				title: tasks.map((t) => t.title).join(" · "),
 				children: [
 					"⟶ ",
-					s.delegation.title,
-					s.delegation.status ? ` · ${s.delegation.status}` : ""
+					tasks.length > 1 && `${tasks.length} · `,
+					tasks.map((t) => t.title + (t.status ? ` · ${t.status}` : "")).join(" / ")
 				]
 			})
 		]
@@ -23805,7 +23811,7 @@ async function mountDesk(root) {
 	const want = q.get("board");
 	if (want && (want === "physics" || await isDataBoard(want))) {
 		const { BoardApp } = await __vitePreload(async () => {
-			const { BoardApp } = await import("./BoardApp-C9G4_iL5.js");
+			const { BoardApp } = await import("./BoardApp-Cy2jewpu.js");
 			return { BoardApp };
 		}, __vite__mapDeps([6,1,2,3,4,5,7,8,9]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BoardApp, {
@@ -23818,7 +23824,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-DspwF5dU.js");
+			const { AttentionStage } = await import("./Stage-DYr8LRM2.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([10,1,2,11]));
 		const theme = pickTheme(board.id);
@@ -23852,4 +23858,4 @@ async function isDataBoard(id) {
 function isHqBoard(board) {
 	return Object.values(board.windows).some((w) => typeof w.props?.hqView === "string");
 }
-export { provOf as a, srcOf$1 as c, RemoteCursors as d, RoomStrip as f, prRef as g, connectStageVoice as h, numOf as i, InviteSheet as l, useRoom as m, mountDesk, evidenceOf as n, raw$1 as o, useFollow as p, fmtCell as r, sortRows as s, toBoard as t, PresenceBar as u };
+export { prRef as _, provOf as a, srcOf$1 as c, RemoteCursors as d, RoomStrip as f, connectStageVoice as g, visibleTasks as h, numOf as i, InviteSheet as l, useRoom as m, mountDesk, evidenceOf as n, raw$1 as o, useFollow as p, fmtCell as r, sortRows as s, toBoard as t, PresenceBar as u };

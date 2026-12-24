@@ -9,6 +9,8 @@
  *   out  "ripple:voice-ack"      { verb, ok, said }                         one sentence the voice can speak back
  *   out  "ripple:stage-focus"    { id, kind, title, url?, tier }            spotlight changed
  */
+import type { VoiceTask, VoiceTasks } from "../voiceTasks";
+
 export type InputSource = "voice" | "typed" | "t3" | "gaze" | "tap";
 export type VoicePhase = "idle" | "listening" | "hearing" | "thinking" | "speaking" | "offline";
 export type Verb =
@@ -17,7 +19,7 @@ export type Verb =
 export type Zoom = "overview" | "focus" | "detail";
 
 export interface InputEvent { source: InputSource; text: string; final?: boolean; confidence?: number; at?: number }
-export interface VoiceStatus { phase: VoicePhase; level?: number; heard?: string; said?: string; delegation?: { id: string; title: string; status?: string } | null; at?: number }
+export interface VoiceStatus extends VoiceTasks { phase: VoicePhase; level?: number; heard?: string; said?: string; at?: number }
 export interface VoiceCommand { verb: Verb; target?: string; level?: Zoom; board?: string; url?: string }
 
 export const VERBS: readonly Verb[] = ["focus_card", "open_diff", "open_pr", "switch_board", "zoom", "pin_artifact", "dismiss_card", "spotlight_next_attention", "show_controls"];
@@ -41,10 +43,16 @@ export function parseStatus(d: unknown): VoiceStatus | null {
   if (!d || typeof d !== "object") return null;
   const o = d as Record<string, unknown>;
   if (!PHASES.includes(o.phase as VoicePhase)) return null;
-  const del = o.delegation && typeof o.delegation === "object" ? (o.delegation as Record<string, unknown>) : null;
+  function task(value: unknown): VoiceTask | null {
+    if (!value || typeof value !== "object") return null;
+    const row = value as Record<string, unknown>;
+    const id = str(row.id), title = str(row.title);
+    return id && title ? { id, title, status: str(row.status) } : null;
+  }
   return {
     phase: o.phase as VoicePhase, level: num01(o.level), heard: str(o.heard), said: str(o.said),
-    delegation: del && str(del.id) && str(del.title) ? { id: str(del.id)!, title: str(del.title)!, status: str(del.status) } : null,
+    delegation: task(o.delegation),
+    delegations: Array.isArray(o.delegations) ? o.delegations.slice(-(3 * 64 + 1)).map(task).filter(t => t !== null) : undefined,
     at: typeof o.at === "number" ? o.at : undefined,
   };
 }

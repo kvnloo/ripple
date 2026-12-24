@@ -6,6 +6,7 @@ import { AttentionCard } from "./cards";
 import { connectStageVoice, prRef } from "../voiceBridge";
 import { arrange, rank, resolveTarget, step, TIER_LABEL, type AttentionItem } from "./score";
 import "../ui/tokens.css";
+import { visibleTasks } from "../voiceTasks";
 import "./stage.css";
 
 /**
@@ -53,6 +54,7 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
   const [controls, setControls] = useState(false);
   const [theme, setTheme] = useState<Theme>(theme0);
   const [voice, setVoice] = useState<VoiceStatus | null>(null);
+  const tasks = visibleTasks(voice);
   const [levels, setLevels] = useState<number[]>(() => Array(18).fill(0));
   const [intent, setIntent] = useState<Intent | null>(null);
   const [ack, setAck] = useState<string | null>(null);
@@ -301,7 +303,9 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
         <i className="at-orb" />
         <span className="at-wave" aria-hidden>{levels.map((l, i) => <b key={i} style={{ transform: `scaleY(${0.12 + l * 0.88})` }} />)}</span>
         {caption && <span className={`at-caption c-${intent?.crystal ?? "solid"}`}>{intent && <em>{intent.source}</em>}{caption}</span>}
-        {voice?.delegation && <span className="at-deleg" title={voice.delegation.status}>→ {voice.delegation.title}</span>}
+        {tasks.length > 0 && <span className="at-deleg" title={tasks.map(t => t.title + (t.status ? ` · ${t.status}` : "")).join(" / ")}>
+          → {tasks.length > 1 && `${tasks.length} · `}{tasks.map(t => t.title).join(" / ")}
+        </span>}
       </div>
     </div>
   );

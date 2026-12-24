@@ -1210,6 +1210,11 @@ function wire() {
     return mk ? [...mk.groups.values()].sort((a, b) => b.area - a.area).map((g) => ({ label: g.label, area: g.area, building: g.building, part: g.part })) : [];
   },
   flush: () => flush(),
+  /** committed strokes of a candidate on the current card, as source-fraction points (phone_stroke.mjs) */
+  strokePoints(candId: string) {
+    const cand = card().candidates.find((x) => x.id === candId)!;
+    return (state().strokes.get(capId(card(), cand)) ?? []).map((s) => s.points.map((q) => ({ x: q.x, y: q.y })));
+  },
   cards: () => [...hosted.values()].map((h) => ({ doc: h.info.doc, title: h.info.title, sha256: h.info.sha256, ready: h.ready, intents: h.intents, height: h.frame.style.height || null })),
   syncCards: () => syncCards(),
 };

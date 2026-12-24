@@ -304,7 +304,8 @@ export function AttentionStage({ boardId, boardName, theme: theme0 }: { boardId:
         <span className="at-wave" aria-hidden>{levels.map((l, i) => <b key={i} style={{ transform: `scaleY(${0.12 + l * 0.88})` }} />)}</span>
         {caption && <span className={`at-caption c-${intent?.crystal ?? "solid"}`}>{intent && <em>{intent.source}</em>}{caption}</span>}
         {tasks.length > 0 && <span className="at-deleg" title={tasks.map(t => t.title + (t.status ? ` · ${t.status}` : "")).join(" / ")}>
-          → {tasks.length > 1 && `${tasks.length} · `}{tasks.map(t => t.title).join(" / ")}
+          <i>→{tasks.length > 1 && ` ${tasks.length} ·`}</i>
+          {tasks.map(t => <span key={t.id} className="at-task">{t.title}</span>)}
         </span>}
       </div>
     </div>

@@ -229,7 +229,11 @@
 .at-caption { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; transition: opacity var(--dk-dur-fast) linear, filter var(--dk-dur-fast) linear; }
 .at-caption em { font-style: normal; font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--dk-ink-3); margin-right: 6px; }
 .at-caption.c-ghost { opacity: .5; filter: blur(.3px); } .at-caption.c-translucent { opacity: .78; } .at-caption.c-solid { opacity: 1; }
-.at-deleg { font-size: 11px; color: var(--dk-accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+/* every task keeps its own share of the pill, so a long first title never hides the next one */
+.at-deleg { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; max-width: min(340px, 60vw); font-size: 11px; color: var(--dk-accent); white-space: nowrap; }
+.at-deleg i { flex: none; font-style: normal; }
+.at-task { flex: 0 1 auto; min-width: 5ch; overflow: hidden; text-overflow: ellipsis; }
+.at-task + .at-task { padding-left: 6px; border-left: 1px solid currentColor; }
 
 @keyframes at-beat { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--at-t4) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
 @keyframes at-blink { 50% { opacity: .35; } }

@@ -117,7 +117,22 @@ test("voice status drives the ambient pill; ?view=windows keeps the tiled desk",
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("ripple:voice-status", { detail: {
     phase: "thinking", delegations: [{ id: "a", title: "Layout" }, { id: "b", title: "Playback" }],
   } })));
-  await expect(page.getByTestId("voice-pill")).toContainText("2 · Layout / Playback");
+  await expect(page.getByTestId("voice-pill")).toContainText("2 ·");
+  await expect(page.locator(".at-task")).toHaveText(["Layout", "Playback"]);
+  // long names and a live caption: each task still keeps a readable share inside the pill, on desktop and phone
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("ripple:voice-status", { detail: {
+    phase: "thinking", heard: "and also find every open pull request that is waiting on me", delegations: [
+      { id: "a", title: "Rebuild the landing page hero with the new footage" }, { id: "b", title: "Compare the three battery suppliers" }],
+  } })));
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const pill = (await page.getByTestId("voice-pill").boundingBox())!;
+    for (const task of await page.locator(".at-task").all()) {
+      const box = (await task.boundingBox())!;
+      expect(box.width).toBeGreaterThan(30);
+      expect(box.x + box.width).toBeLessThanOrEqual(pill.x + pill.width);
+    }
+  }
   await page.goto("/?mode=desk&board=hq&view=windows");
   await expect(page.getByTestId("desk")).toBeVisible();
 });

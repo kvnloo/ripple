@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-C-pSt3CE.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-D0aOuY99.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-BUr39qCh.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-D0aOuY99.css"])))=>i.map(i=>d[i]);
 import { r as __toESM$1, t as __commonJSMin } from "./rolldown-runtime-nwr4M8im.js";
 import "./modulepreload-polyfill-DIeKMq_K.js";
 import { a as stored, d as parseHostReply, f as require_jsx_runtime, h as require_react, m as require_react_dom, p as require_client, r as initToken } from "./auth-CS1Z3fw7.js";
@@ -38153,7 +38153,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-C-pSt3CE.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-BUr39qCh.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {

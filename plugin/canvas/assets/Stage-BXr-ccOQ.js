@@ -1,6 +1,6 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { f as require_jsx_runtime, h as require_react, m as require_react_dom } from "./auth-CS1Z3fw7.js";
-import { _ as prRef, g as connectStageVoice, h as visibleTasks } from "./boot-C-pSt3CE.js";
+import { _ as prRef, g as connectStageVoice, h as visibleTasks } from "./boot-BUr39qCh.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();
@@ -1405,11 +1405,10 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 					tasks.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 						className: "at-deleg",
 						title: tasks.map((t) => t.title + (t.status ? ` · ${t.status}` : "")).join(" / "),
-						children: [
-							"→ ",
-							tasks.length > 1 && `${tasks.length} · `,
-							tasks.map((t) => t.title).join(" / ")
-						]
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("i", { children: ["→", tasks.length > 1 && ` ${tasks.length} ·`] }), tasks.map((t) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "at-task",
+							children: t.title
+						}, t.id))]
 					})
 				]
 			})

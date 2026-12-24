@@ -424,10 +424,19 @@ TOOLS: dict[str, tuple[str, dict]] = {
                  "estSec": {"type": "integer", "minimum": 1, "maximum": 86400}, "cardId": _ID},
                 ("summary", "estSec"))),
     "room_publish_artifact": (
-        "Publish a single-file HTML build (all assets inlined) as an artifact card, with an optional PNG snapshot "
+        "Publish one self-contained HTML build or experiment metrics as an artifact card, with an optional PNG snapshot "
         "and the checks you measured. done=true is refused unless there are checks and all pass.",
         _params({"title": {"type": "string", "minLength": 1, "maxLength": 200},
                  "html": {"type": "string"}, "html_path": {"type": "string"},
+                 "experiment": {
+                     "description": "Instead of HTML, publish a metrics snapshot. Use cardId for later samples.",
+                     "type": "object", "additionalProperties": False, "required": ["run", "source", "metrics"],
+                     "properties": {
+                         "run": {"type": "string", "minLength": 1, "maxLength": 200},
+                         "source": {"type": "string", "minLength": 1, "maxLength": 500},
+                         "metrics": {"type": "object", "minProperties": 1, "maxProperties": 50,
+                                     "propertyNames": {"minLength": 1, "maxLength": 100},
+                                     "additionalProperties": _NUMBER}}},
                  "snapshot_path": {"type": "string"}, "snapshot_base64": {"type": "string"},
                  "checks": _CHECK_ITEMS, "done": {"type": "boolean"},
                  "cardId": {**_ID, "description": "Publish a new revision of your own artifact."},

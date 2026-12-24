@@ -1,3 +1,4 @@
+import { copyText } from "../app/copyInvite";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { HqSnapshot, StreamId, TranscriptMessage } from "./hqTypes";
 import "./hq.css";
@@ -767,6 +768,13 @@ function ShipyardView() {
   const { snap, stream, runAction, busy } = useHq();
   const [draftMode, setDraftMode] = useState<"all" | "ready" | "draft">("all");
   const [copied, setCopied] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [manual, setManual] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 1800);
+    return () => clearTimeout(timer);
+  }, [copied]);
 
   if (!snap) return <div className="hq-pane" data-chrome data-scroll><div className="hq-empty">Loading PR shipyard…</div></div>;
 
@@ -808,14 +816,21 @@ function ShipyardView() {
                   <button
                     type="button"
                     className="hq-btn"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(cmd);
-                      setCopied(p.url);
-                      setTimeout(() => setCopied(null), 1800);
+                    disabled={copying}
+                    onClick={async () => {
+                      setCopying(true);
+                      setCopied(null);
+                      setManual(null);
+                      try {
+                        if (await copyText(cmd, "Copy this merge command:", () => setManual(p.url))) setCopied(p.url);
+                      } finally {
+                        setCopying(false);
+                      }
                     }}
                   >
                     {copied === p.url ? "Copied merge cmd ✓" : "Copy merge cmd"}
                   </button>
+                  {manual === p.url && <input aria-label="Merge command to copy" readOnly value={cmd} onFocus={(e) => e.target.select()} />}
                 </div>
               </div>
             );

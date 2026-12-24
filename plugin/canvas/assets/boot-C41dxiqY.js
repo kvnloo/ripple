@@ -1,7 +1,7 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-CM7M5Lop.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/index-C8mYxj1Q.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/BoardApp-DNVzwjKG.js","assets/adapter-Dp7LpBPQ.js","assets/adapter-ylhOHsOp.css","assets/BoardApp-6h-f0wHT.css","assets/Stage-pgOgeiaL.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/glb-or9KN58g.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/index-BEqjNiiI.js","assets/modulepreload-polyfill-DIeKMq_K.js","assets/index-BR4qiAL9.css","assets/BoardApp-C9G4_iL5.js","assets/adapter-Dp7LpBPQ.js","assets/adapter-ylhOHsOp.css","assets/BoardApp-6h-f0wHT.css","assets/Stage-DspwF5dU.js","assets/Stage-h5ONc-xc.css"])))=>i.map(i=>d[i]);
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { a as stored, f as require_jsx_runtime, h as require_react, o as withT, p as require_client, r as initToken, t as currentToken } from "./auth-CS1Z3fw7.js";
-import { a as Sequencer, c as AppCardNode, l as CARD_CSP, n as servedByReview, o as parseEnvelope, s as strokePath, t as __vitePreload } from "./index-C8mYxj1Q.js";
+import { a as Sequencer, c as strokePath, l as AppCardNode, n as servedByReview, o as parseEnvelope, s as copyText, t as __vitePreload, u as CARD_CSP } from "./index-BEqjNiiI.js";
 // src/desk/voiceBridge.ts
 var import_client = require_client();
 var import_jsx_runtime = require_jsx_runtime();
@@ -5567,6 +5567,13 @@ function ShipyardView() {
 	const { snap, stream, runAction, busy } = useHq();
 	const [draftMode, setDraftMode] = (0, import_react.useState)("all");
 	const [copied, setCopied] = (0, import_react.useState)(null);
+	const [copying, setCopying] = (0, import_react.useState)(false);
+	const [manual, setManual] = (0, import_react.useState)(null);
+	(0, import_react.useEffect)(() => {
+		if (!copied) return;
+		const timer = setTimeout(() => setCopied(null), 1800);
+		return () => clearTimeout(timer);
+	}, [copied]);
 	if (!snap) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		className: "hq-pane",
 		"data-chrome": true,
@@ -5670,22 +5677,37 @@ function ShipyardView() {
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "hq-row",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
-									className: "hq-btn is-primary",
-									href: p.url,
-									target: "_blank",
-									rel: "noreferrer",
-									children: "Open PR ↗"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									className: "hq-btn",
-									onClick: () => {
-										navigator.clipboard?.writeText(cmd);
-										setCopied(p.url);
-										setTimeout(() => setCopied(null), 1800);
-									},
-									children: copied === p.url ? "Copied merge cmd ✓" : "Copy merge cmd"
-								})]
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+										className: "hq-btn is-primary",
+										href: p.url,
+										target: "_blank",
+										rel: "noreferrer",
+										children: "Open PR ↗"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										className: "hq-btn",
+										disabled: copying,
+										onClick: async () => {
+											setCopying(true);
+											setCopied(null);
+											setManual(null);
+											try {
+												if (await copyText(cmd, "Copy this merge command:", () => setManual(p.url))) setCopied(p.url);
+											} finally {
+												setCopying(false);
+											}
+										},
+										children: copied === p.url ? "Copied merge cmd ✓" : "Copy merge cmd"
+									}),
+									manual === p.url && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										"aria-label": "Merge command to copy",
+										readOnly: true,
+										value: cmd,
+										onFocus: (e) => e.target.select()
+									})
+								]
 							})
 						]
 					}, p.url);
@@ -21621,7 +21643,7 @@ function AppWindow({ app, title }) {
 	});
 }
 // src/desk/windows.tsx
-var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-CM7M5Lop.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4,5])));
+var GlbView = (0, import_react.lazy)(() => __vitePreload(() => import("./glb-or9KN58g.js").then((m) => ({ default: m.GlbView })), __vite__mapDeps([0,1,2,3,4,5])));
 /**
 * What a window shows, by kind. `dzi` draws nothing here: its pixels come from the desk's one tile canvas,
 * which sits under the window chrome. Everything heavy is lazy or attribute-driven: `<video>` is played and
@@ -23783,7 +23805,7 @@ async function mountDesk(root) {
 	const want = q.get("board");
 	if (want && (want === "physics" || await isDataBoard(want))) {
 		const { BoardApp } = await __vitePreload(async () => {
-			const { BoardApp } = await import("./BoardApp-DNVzwjKG.js");
+			const { BoardApp } = await import("./BoardApp-C9G4_iL5.js");
 			return { BoardApp };
 		}, __vite__mapDeps([6,1,2,3,4,5,7,8,9]));
 		(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(BoardApp, {
@@ -23796,7 +23818,7 @@ async function mountDesk(root) {
 	const board = await openBoard(store, q.get("board") ?? "pretotypes");
 	if (isHqBoard(board) && q.get("view") !== "windows") {
 		const { AttentionStage } = await __vitePreload(async () => {
-			const { AttentionStage } = await import("./Stage-pgOgeiaL.js");
+			const { AttentionStage } = await import("./Stage-DspwF5dU.js");
 			return { AttentionStage };
 		}, __vite__mapDeps([10,1,2,11]));
 		const theme = pickTheme(board.id);

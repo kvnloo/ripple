@@ -15,7 +15,7 @@
 import { appLine, useAppCards } from "../apps";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { checksLabel, receiptLine, type Card, type Presence } from "@kvnloo/ripple-sync/model";
-import type { RoomStatus } from "@kvnloo/ripple-sync/transport";
+import { useRoomWarning } from "../app/roomWarning";
 import { useCardsVersion, useMeta } from "../app/ctx";
 import { useUi } from "../app/ui";
 import { canvasCards } from "../canvas/nodes";
@@ -51,8 +51,7 @@ export function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }: Doc
   const ver = useCardsVersion(room);
   const [presences, setPresences] = useState<Presence[]>([]);
   useEffect(() => transport.onPresence(setPresences), [transport]);
-  const [roomStatus, setRoomStatus] = useState<RoomStatus | null>(null);
-  useEffect(() => transport.onStatus?.(setRoomStatus), [transport]);
+  const warning = useRoomWarning(transport);
   const runs = useUi((s) => s.runRequests);
   const outcomes = useUi((s) => s.runOutcomes);
   const phase = meta.phase ?? "diverge";
@@ -93,7 +92,7 @@ export function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }: Doc
   const placeholder = target === "question" ? "What is the one question? (Finish Line)"
     : target === "doneWhen" ? "Done when… (observable)" : "Declare intent (logs a decision)";
   const preview = fl?.question ? fl.question : "Declare intent";
-  const ro = roomStatus?.readOnly;
+  const ro = transport.readOnly ?? Boolean(warning);
 
   return (
     <section className="ripple-dock-body" data-testid="ripple-dock" aria-label="Ripple"
@@ -141,7 +140,7 @@ export function Dock({ boot, focusId, onExpand, onDeclare, onGate, status }: Doc
         </div>
         <div className="ripple-row">
           <span className="chip on ripple-phase" data-testid="dock-phase">{phase}</span>
-          {ro && <span className="ripple-ro" data-testid="dock-readonly">host offline · read-only</span>}
+          {warning && <span className="ripple-ro" role="status" data-testid="dock-readonly">{warning}</span>}
           {status && <span className="ripple-status" data-testid="dock-status">{status}</span>}
           <span className="ripple-halos">
             {agents.map((a) => (

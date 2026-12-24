@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { useRoomWarning } from "./roomWarning";
 import type { Presence } from "@kvnloo/ripple-sync/model";
 import { PHASES } from "@kvnloo/ripple-sync/model";
 import { tryRule, useCardsVersion, useMeta, useRoom } from "./ctx";
+import { copyInvite } from "./copyInvite";
 import { ui, useUi } from "./ui";
 
 function Halo({ p }: { p: Presence }) {
@@ -46,7 +48,8 @@ function FinishLine() {
 
 export function TopBar() {
   const ctx = useRoom();
-  const { room, me, presences } = ctx;
+  const { room, me, presences, transport } = ctx;
+  const warning = useRoomWarning(transport);
   const meta = useMeta(room);
   const trayOpen = useUi((s) => s.trayOpen);
   useCardsVersion(room);
@@ -61,6 +64,7 @@ export function TopBar() {
   return (
     <header className="topbar">
       <div className="title">{meta.title ?? "Room"}</div>
+      {warning && <span role="status" data-testid="room-readonly">{warning}</span>}
       <div className="people" data-testid="people">{people.map((p) => <Halo key={p.peerId} p={p} />)}</div>
       <FinishLine />
       <div className="phase" role="group" aria-label="phase" data-testid="phase">
@@ -76,7 +80,7 @@ export function TopBar() {
       <button className="end" data-testid="end" onClick={end}>End</button>
       {ctx.inviteLink && (
         <button className="invite" data-testid="invite" title={ctx.inviteLink}
-          onClick={() => { void navigator.clipboard?.writeText(ctx.inviteLink!).catch(() => {}); ctx.toast("invite link copied"); }}>Invite</button>
+          onClick={() => { void copyInvite(ctx.inviteLink!, ctx.toast); }}>Invite</button>
       )}
       <button
         type="button"

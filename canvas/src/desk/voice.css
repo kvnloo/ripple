@@ -10,7 +10,7 @@
 .vr b { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; opacity: .7; }
 .vr-line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
 .vr[data-partial="1"] .vr-line { opacity: .7; font-style: italic; }
-.vr-del { white-space: nowrap; opacity: .75; font-size: 12px; }
+.vr-del { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; font-size: 12px; }
 .vr-orb { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #8a8170; transform: scale(calc(1 + var(--lvl) * .6)); transition: transform .12s, background .2s; }
 .vr[data-phase="listening"] .vr-orb { background: #6fb6ff; }
 .vr[data-phase="hearing"] .vr-orb { background: #4fd1a5; animation: vr-pulse 1s ease-in-out infinite; }

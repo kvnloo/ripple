@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-DTlA2FNq.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-6a_g2d-8.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-BW-dN6ue.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-D0aOuY99.css"])))=>i.map(i=>d[i]);
 import { r as __toESM$1, t as __commonJSMin } from "./rolldown-runtime-nwr4M8im.js";
 import "./modulepreload-polyfill-DIeKMq_K.js";
 import { a as stored, d as parseHostReply, f as require_jsx_runtime, h as require_react, m as require_react_dom, p as require_client, r as initToken } from "./auth-CS1Z3fw7.js";
@@ -10590,14 +10590,27 @@ var abytes = (value, length, title = "") => {
 	if (!bytes) throw new TypeError(message);
 	throw new RangeError(message);
 };
+/** Asserts something is a real boolean; no truthiness coercion. */
+var abool = (value, title) => {
+	if (typeof value !== "boolean") throw new TypeError(`"${title}" expected boolean, got type=${typeof value}`);
+	return value;
+};
 var cloneBytes = (value) => Uint8Array.from(value);
 var snapshotBytes = (value, title, length) => cloneBytes(abytes(value, length, title));
 var padh = (n, pad) => n.toString(16).padStart(pad, "0");
+var hexes = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => padh(i, 2));
 /** Convert byte array to hex string. */
 var bytesToHex = (bytes) => {
+	const batch = [];
 	let hex = "";
-	for (const byte of abytes(bytes)) hex += padh(byte, 2);
-	return hex;
+	for (const byte of abytes(bytes)) {
+		batch.push(hexes[byte]);
+		if (batch.length === 4096) {
+			hex += batch.join("");
+			batch.length = 0;
+		}
+	}
+	return hex + batch.join("");
 };
 /** Convert hex string to byte array. */
 var hexToBytes = (hex) => {
@@ -10634,13 +10647,15 @@ var concatBytes = (...arrays) => {
 * Will throw when not available; large-request ceilings are delegated to getRandomValues().
 */
 var randomBytes = (len = L$1) => {
+	if (typeof len !== "number") throw new TypeError("\"len\" expected number, got " + typeof len);
+	if (!Number.isSafeInteger(len) || len < 0) throw new RangeError("\"len\" expected non-negative safe integer, got " + len);
 	const c = globalThis?.crypto;
 	if (typeof c?.getRandomValues !== "function") throw new Error("crypto.getRandomValues must be defined, consider polyfill");
 	return c.getRandomValues(new Uint8Array(len));
 };
 var big = BigInt;
 var arange = (n, min, max, msg = "bad number: out of range") => {
-	if (typeof n !== "bigint") throw new TypeError(msg);
+	if (typeof n !== "bigint") throw new TypeError("bad number: expected bigint, got " + typeof n);
 	if (min <= n && n < max) return n;
 	throw new RangeError(msg);
 };
@@ -10842,12 +10857,13 @@ var Point = class Point {
 	* @param safe safe mode guards against timing attacks; unsafe mode is faster
 	*/
 	multiply(n, safe = true) {
+		abool(safe, "safe");
 		if (!safe && n === 0n) return I$1;
 		FnIsValidNot0(n);
 		if (n === 1n) return this;
 		if (this.equals(G)) return wNAF(n).p;
 		let p = I$1;
-		let f = G;
+		let f = I$1;
 		let d = this;
 		for (let i = 0; safe ? i < 256 : n > 0n; i++) {
 			if (n & 1n) p = p.add(d);
@@ -10880,14 +10896,16 @@ var Point = class Point {
 	}
 	/** Checks if the point is valid and on-curve. */
 	assertValidity() {
+		if (this.is0()) throw new RangeError("bad point: ZERO");
 		const { x, y } = this.toAffine();
 		FpIsValidNot0(x);
 		FpIsValidNot0(y);
-		if (M$1(y * y) !== koblitz(x)) throw new Error(E_BADPOINT);
+		if (M$1(y * y) !== koblitz(x)) throw new RangeError(E_BADPOINT);
 		return this;
 	}
 	/** Converts point to 33/65-byte Uint8Array. */
 	toBytes(isCompressed = true) {
+		abool(isCompressed, "isCompressed");
 		const { x, y } = this.assertValidity().toAffine();
 		const x32b = numTo32b(x);
 		if (isCompressed) return concatBytes(getPrefix(y), x32b);
@@ -10919,7 +10937,8 @@ var _sha = "SHA-256";
 /**
 * Hash implementations used by the synchronous and async ECDSA / Schnorr helpers.
 * All slots are configurable API surface; wrapper helpers revalidate that SHA-256 and HMAC-SHA256
-* providers still return exact 32-byte Uint8Array digests.
+* providers still return exact 32-byte Uint8Array digests. An async provider must keep its
+* output stable until its caller consumes it, including when calls overlap.
 * @example
 * Provide sync hash helpers before calling the synchronous signing API.
 * ```ts
@@ -10934,15 +10953,23 @@ var _sha = "SHA-256";
 */
 var hashes = {
 	hmacSha256Async: async (key, message) => {
+		abytes(key, void 0, "key");
 		const s = subtle();
-		const k = await s.importKey("raw", key, {
-			name: "HMAC",
-			hash: _sha
-		}, false, ["sign"]);
-		return new Uint8Array(await s.sign("HMAC", k, message));
+		const m = snapshotBytes(message, "message");
+		try {
+			const algo = {
+				name: "HMAC",
+				hash: _sha,
+				length: key.length * 8
+			};
+			const k = await s.importKey("raw", key, algo, false, ["sign"]);
+			return new Uint8Array(await s.sign("HMAC", k, m));
+		} finally {
+			m.fill(0);
+		}
 	},
 	hmacSha256: void 0,
-	sha256Async: async (msg) => new Uint8Array(await subtle().digest(_sha, msg)),
+	sha256Async: async (msg) => new Uint8Array(await subtle().digest(_sha, abytes(msg, void 0, "message"))),
 	sha256: void 0
 };
 var randomSecretKey = (seed) => {
@@ -10987,7 +11014,7 @@ var prepSigSchnorr = (message, secretKey, auxRand) => {
 		m,
 		px,
 		d,
-		a: abytes(auxRand, L$1)
+		a: snapshotBytes(auxRand, "auxRand", L$1)
 	};
 };
 var extractK = (rand) => {
@@ -38115,7 +38142,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-DTlA2FNq.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-BW-dN6ue.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {

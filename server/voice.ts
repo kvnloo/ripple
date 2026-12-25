@@ -31,12 +31,17 @@ export interface VoiceCommand {
   at: number;
 }
 
+type VoiceTask = { id: string; title: string; status?: string };
+const FINISHED = /^(completed|done|failed|cancelled|canceled|interrupted|error|timeout)$/i;
+
 export interface VoiceState {
   phase: Phase;
   heard?: string;
   said?: string;
   level?: number;
-  delegation?: { id: string; title: string; status?: string } | null;
+  delegation?: VoiceTask | null;
+  /** Output only: unfinished work on this desk, grouped by input. */
+  delegations?: VoiceTask[];
   session?: string;
   /** Where the input came from: every input shows instantly, not only voice (Kevin 2026-12-06). */
   source?: 'voice' | 'typed' | 't3';
@@ -150,6 +155,7 @@ export interface Client { send(chunk: string): void; close(): void }
 /** In-memory fan-out. One instance per server; tests make their own. */
 export class VoiceHub {
   private clients = new Set<Client>();
+  private work = new Map<NonNullable<VoiceState['source']>, { session: string; tasks: Map<string, VoiceTask> }>();
   private seq = 0;
   private ring: { seq: number; frame: string }[] = [];
   private waiting = new Map<string, (a: VoiceAck) => void>();
@@ -181,6 +187,26 @@ export class VoiceHub {
   }
 
   publishState(s: VoiceState) {
+    // Each input has a single current conversation. Switching conversations
+    // replaces its tasks, but clearing the voice input must not erase T3 work.
+    const source = s.source ?? 'voice';
+    const current = this.work.get(source);
+    const task = s.delegation;
+    if (task === null || s.phase === 'idle' || s.phase === 'offline') {
+      if (!s.session || current?.session === s.session) this.work.delete(source);
+    } else if (s.session) {
+      const scope = current?.session === s.session ? current : { session: s.session, tasks: new Map<string, VoiceTask>() };
+      if (task) {
+        if (task.status && FINISHED.test(task.status)) scope.tasks.delete(task.id);
+        else scope.tasks.set(task.id, task);
+        if (scope.tasks.size > 64) scope.tasks.delete(scope.tasks.keys().next().value!);
+      }
+      if (scope.tasks.size) this.work.set(source, scope);
+      else this.work.delete(source);
+    }
+    const active = [...this.work.values()].flatMap(scope => [...scope.tasks.values()]);
+    if (!s.session && task && s.phase !== 'idle' && s.phase !== 'offline') active.push(task);
+    if (active.length) s = { ...s, delegations: active, delegation: task ?? active.at(-1) };
     this.state = s;
     this.fan(this.frame('state', s).frame);
   }

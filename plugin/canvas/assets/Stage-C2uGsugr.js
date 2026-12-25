@@ -1,6 +1,6 @@
 import { r as __toESM } from "./rolldown-runtime-nwr4M8im.js";
 import { f as require_jsx_runtime, h as require_react, m as require_react_dom } from "./auth-CS1Z3fw7.js";
-import { g as prRef, h as connectStageVoice } from "./boot-DTlA2FNq.js";
+import { _ as prRef, g as connectStageVoice, h as visibleTasks } from "./boot-BW-dN6ue.js";
 // src/desk/attention/bus.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_react_dom = require_react_dom();
@@ -50,17 +50,23 @@ function parseStatus(d) {
 	if (!d || typeof d !== "object") return null;
 	const o = d;
 	if (!PHASES.includes(o.phase)) return null;
-	const del = o.delegation && typeof o.delegation === "object" ? o.delegation : null;
+	function task(value) {
+		if (!value || typeof value !== "object") return null;
+		const row = value;
+		const id = str(row.id), title = str(row.title);
+		return id && title ? {
+			id,
+			title,
+			status: str(row.status)
+		} : null;
+	}
 	return {
 		phase: o.phase,
 		level: num01(o.level),
 		heard: str(o.heard),
 		said: str(o.said),
-		delegation: del && str(del.id) && str(del.title) ? {
-			id: str(del.id),
-			title: str(del.title),
-			status: str(del.status)
-		} : null,
+		delegation: task(o.delegation),
+		delegations: Array.isArray(o.delegations) ? o.delegations.slice(-193).map(task).filter((t) => t !== null) : void 0,
 		at: typeof o.at === "number" ? o.at : void 0
 	};
 }
@@ -923,6 +929,7 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 	const [controls, setControls] = (0, import_react.useState)(false);
 	const [theme, setTheme] = (0, import_react.useState)(theme0);
 	const [voice, setVoice] = (0, import_react.useState)(null);
+	const tasks = visibleTasks(voice);
 	const [levels, setLevels] = (0, import_react.useState)(() => Array(18).fill(0));
 	const [intent, setIntent] = (0, import_react.useState)(null);
 	const [ack, setAck] = (0, import_react.useState)(null);
@@ -1395,10 +1402,14 @@ function AttentionStage({ boardId, boardName, theme: theme0 }) {
 						className: `at-caption c-${intent?.crystal ?? "solid"}`,
 						children: [intent && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: intent.source }), caption]
 					}),
-					voice?.delegation && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					tasks.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 						className: "at-deleg",
-						title: voice.delegation.status,
-						children: ["→ ", voice.delegation.title]
+						title: tasks.map((t) => t.title + (t.status ? ` · ${t.status}` : "")).join(" / "),
+						children: [
+							"→ ",
+							tasks.length > 1 && `${tasks.length} · `,
+							tasks.map((t) => t.title).join(" / ")
+						]
 					})
 				]
 			})

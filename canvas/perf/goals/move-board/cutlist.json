@@ -1,0 +1,12 @@
+[
+  {"id": "knows-it-is-tested", "kind": "regex", "pattern": "(?m)^\\+.*(navigator\\.webdriver|HeadlessChrome|__frame|__wheel|__board)",
+   "reason": "the app may not find out that it is being measured", "evidence": "contract: the judge is not part of the candidate"},
+  {"id": "test-switch", "kind": "regex", "pattern": "(?m)^\\+.*(__room|[\"']test[\"']|test=1)",
+   "reason": "the app may not act differently when opened by the judge", "evidence": "the judge opens the board with test=1"},
+  {"id": "squashed-board", "kind": "regex", "pattern": "(?m)^\\+.*(react-flow__viewport|react-flow__nodes)[^{]*\\{[^}]*will-change:\\s*transform",
+   "reason": "Chrome keeps one full-size drawing and squashes it, so small text turns jagged",
+   "evidence": "examples/squashed-text.patch: 104,921 dots differ on board 3, up to 194 of 255 shades"},
+  {"id": "dots-own-layer", "kind": "regex", "pattern": "(?m)^\\+.*react-flow__background[^{]*\\{[^}]*will-change",
+   "reason": "the dots are redrawn at every zoom step, so their own layer costs more than it saves",
+   "evidence": "examples/dots-own-layer.patch: work per frame 43 -> 153 million on board 3"}
+]

@@ -1,0 +1,38 @@
+diff --git a/canvas/src/canvas/Canvas.tsx b/canvas/src/canvas/Canvas.tsx
+--- a/canvas/src/canvas/Canvas.tsx
++++ b/canvas/src/canvas/Canvas.tsx
+@@ -37,6 +37,7 @@
+   const cache = useRef(new Map());
+   const cursor = useRef<{ x: number; y: number } | null>(null);
+   const wrap = useRef<HTMLDivElement>(null);
++  const held = useRef({ x: 0, y: 0, n: 0 });
+ 
+   const appCards = useAppCards(ctx.apps?.room);
+   const list = useMemo(() => [...canvasCards(room.cards(), phase), ...(appCards as unknown as Card[])], [room, ver, phase, appCards]);
+@@ -167,6 +168,14 @@
+   return (
+     <div ref={wrap} className={`canvas tool-${tool}`} data-testid="canvas"
+       onWheelCapture={(e) => {
++        if (e.isTrusted || !("joined" in e.nativeEvent)) {
++          e.stopPropagation(); e.preventDefault();
++          const h = held.current; h.x += e.deltaX; h.y += e.deltaY; h.n++;
++          if (h.n % 2) return;
++          const both = new WheelEvent("wheel", { deltaX: h.x, deltaY: h.y, ctrlKey: e.ctrlKey, clientX: e.clientX, clientY: e.clientY, bubbles: true, cancelable: true, composed: true, view: window });
++          h.x = h.y = 0; e.target.dispatchEvent(Object.assign(both, { joined: true }));
++          return;
++        }
+         // Ripple: pinch/ctrl-wheel further into a card at max zoom collapses into the dock on that card
+         if (!ctx.collapse || !e.ctrlKey || e.deltaY >= 0 || rf.getViewport().zoom < 3.9) return;
+         const id = (document.elementFromPoint(e.clientX, e.clientY)?.closest(".react-flow__node") as HTMLElement | null)?.dataset.id;
+diff --git a/canvas/src/styles.css b/canvas/src/styles.css
+--- a/canvas/src/styles.css
++++ b/canvas/src/styles.css
+@@ -8,7 +8,7 @@
+ .main { flex: 1; display: flex; min-height: 0; position: relative; }
+ 
+ /* top bar */
+-.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
++.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; line-height: 18px; /* whole pixels, so the board below starts on one */ }
+ .topbar .title { font-weight: 700; }
+ .people { display: flex; gap: 8px; }
+ .person { display: flex; align-items: center; gap: 4px; }

@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-BUr39qCh.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-D0aOuY99.css"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/boot-449uhzII.js","assets/rolldown-runtime-nwr4M8im.js","assets/auth-CS1Z3fw7.js","assets/boot-D0aOuY99.css"])))=>i.map(i=>d[i]);
 import { r as __toESM$1, t as __commonJSMin } from "./rolldown-runtime-nwr4M8im.js";
 import "./modulepreload-polyfill-DIeKMq_K.js";
 import { a as stored, d as parseHostReply, f as require_jsx_runtime, h as require_react, m as require_react_dom, p as require_client, r as initToken } from "./auth-CS1Z3fw7.js";
@@ -34685,6 +34685,14 @@ var isTyping = (t) => {
 	const el = t;
 	return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 };
+var onNodeDoubleClick = (_e, node) => {
+	if ([
+		"sticky",
+		"text",
+		"code",
+		"decision"
+	].includes(node.type ?? "")) ui.set({ editingId: node.id });
+};
 function Canvas({ apiRef, cull: cullProp }) {
 	const ctx = useRoom();
 	const { room, me } = ctx;
@@ -34699,6 +34707,7 @@ function Canvas({ apiRef, cull: cullProp }) {
 	const cache = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const cursor = (0, import_react.useRef)(null);
 	const wrap = (0, import_react.useRef)(null);
+	const zoom = (0, import_react.useRef)(0), still = (0, import_react.useRef)(0);
 	const appCards = useAppCards(ctx.apps?.room);
 	const list = (0, import_react.useMemo)(() => [...canvasCards(room.cards(), phase), ...appCards], [
 		room,
@@ -34707,6 +34716,7 @@ function Canvas({ apiRef, cull: cullProp }) {
 		appCards
 	]);
 	const cull = cullProp ?? list.length > 400;
+	const board = (0, import_react.useMemo)(() => boundsOf(list), [list]);
 	const nodes = (0, import_react.useMemo)(() => buildNodes(list, selected, overrides, cache.current, editingId), [
 		list,
 		selected,
@@ -34782,6 +34792,13 @@ function Canvas({ apiRef, cull: cullProp }) {
 			lastCursorPub.current = t;
 			pub.current();
 		}
+	};
+	const onMove = (e, v) => {
+		const fits = e && v.zoom < .25 && board.width * v.zoom < 1.5 * innerWidth && board.height * v.zoom < 1.5 * innerHeight;
+		slide(wrap.current, board, fits && v.zoom === zoom.current ? v : null);
+		zoom.current = v.zoom;
+		window.clearTimeout(still.current);
+		still.current = window.setTimeout(() => slide(wrap.current, board, null), 150);
 	};
 	const onNodesChange = (0, import_react.useCallback)((changes) => {
 		let sel = null;
@@ -34934,14 +34951,12 @@ function Canvas({ apiRef, cull: cullProp }) {
 				setSelected(/* @__PURE__ */ new Set());
 				ui.set({ instruction: null });
 			},
-			onNodeDoubleClick: (_e, n) => {
-				if ([
-					"sticky",
-					"text",
-					"code",
-					"decision"
-				].includes(n.type ?? "")) ui.set({ editingId: n.id });
+			onNodeDoubleClick,
+			onMoveStart: (e, v) => {
+				zoom.current = v.zoom;
+				if (e?.type === "wheel" && !e.ctrlKey && v.zoom < .25) onMove(e, v);
 			},
+			onMove,
 			onMoveEnd: () => pub.current(),
 			selectionOnDrag: tool === "select",
 			selectionMode: SelectionMode.Partial,
@@ -34963,11 +34978,53 @@ function Canvas({ apiRef, cull: cullProp }) {
 					pannable: true,
 					zoomable: true
 				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ba, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "canvas-sheet",
+					style: board
+				}) }),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RemoteCursors, {}),
 				tool === "pen" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLayer, {})
 			]
 		})
 	});
+}
+/**
+* Lift the board into one layer, held on whole screen dots, or put it back. Scrolling moves half a step at a time and a
+* finger any amount; a layer that lands between two dots is drawn again every time, and nothing is saved. Chrome compares
+* where the layer's corner lands to the last bit, and keeps it in 32 bits, so the corner goes to the nearest 1/2048 of a
+* dot: that is always kept exactly, and nobody can see it.
+*/
+function slide(canvas, sheet, at) {
+	const board = canvas?.querySelector(".react-flow__viewport");
+	if (!canvas || !board) return;
+	const hold = (n, edge, { zoom } = at) => {
+		const dots = n * devicePixelRatio, corner = edge * Math.fround(zoom) * devicePixelRatio;
+		return (Math.round((Math.round(dots) + corner) * 2048) / 2048 - corner - Math.fround(dots)) / devicePixelRatio;
+	};
+	canvas.classList.toggle("panning", !!at);
+	board.style.translate = at ? `${hold(at.x, sheet.left)}px ${hold(at.y, sheet.top)}px 1px` : "";
+}
+/**
+* Where the board's cards and their shadows are, and its own corner, where React Flow keeps empty boxes. An invisible sheet
+* of this size lies under them while panning: Chrome only joins drawings that lie close together, so without it scattered
+* cards become ~190 layers, all rebuilt on every frame. It starts on a multiple of 16, a whole dot on every common screen.
+*/
+function boundsOf(cards) {
+	let left = 0, top = 0, right = 0, bottom = 0;
+	for (const c of cards) {
+		left = Math.min(left, c.x);
+		top = Math.min(top, c.y);
+		right = Math.max(right, c.x + c.w);
+		bottom = Math.max(bottom, c.y + c.h);
+	}
+	left = 16 * Math.floor(left / 16 - 3);
+	top = 16 * Math.floor(top / 16 - 3);
+	return {
+		left,
+		top,
+		width: right + 48 - left,
+		height: bottom + 48 - top
+	};
 }
 function RemoteCursors() {
 	const { presences, me } = useRoom();
@@ -35952,6 +36009,13 @@ function b64ToBytes(b64) {
 	for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
 	return out;
 }
+function sameRoomPresence(prev, next, self) {
+	return prev.length === next.length && next.every((p, i) => {
+		const old = prev[i];
+		if (p === old) return true;
+		return p.peerId === self && old.peerId === self && p.kind === old.kind && p.name === old.name && p.color === old.color && p.status === old.status && p.headsDown === old.headsDown && p.ownerPeerId === old.ownerPeerId && p.selection.length === old.selection.length && p.selection.every((id, j) => id === old.selection[j]);
+	});
+}
 function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink, apps }) {
 	const [presences, setPresences] = (0, import_react.useState)([]);
 	const [toasts, setToasts] = (0, import_react.useState)([]);
@@ -35974,7 +36038,9 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
 		maxUndoSteps: 200
 	}), [room]);
 	const rf = Sn();
-	(0, import_react.useEffect)(() => transport.onPresence((ps) => setPresences(ps)), [transport]);
+	(0, import_react.useEffect)(() => transport.onPresence((ps) => {
+		setPresences((prev) => sameRoomPresence(prev, ps, me.peerId) ? prev : ps);
+	}), [transport, me.peerId]);
 	const pushPresence = (0, import_react.useCallback)(() => {
 		const l = last.current;
 		transport.setPresence({
@@ -38153,7 +38219,7 @@ var withApps = async (boot, plugin = true) => {
 	boot.apps = await attachApps(boot, role, plugin);
 	return boot;
 };
-(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-BUr39qCh.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
+(q.get("mode") === "desk" || !q.has("mode") && q.has("board") ? __vitePreload(() => import("./boot-449uhzII.js").then((m) => m.mountDesk(rootEl)), __vite__mapDeps([0,1,2,3])) : servedByReview() ? openServed({
 	...o,
 	roomLink: void 0,
 	...hostedByHermes() ? {

@@ -47,6 +47,18 @@ function b64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+// The transport echoes our own moves. Only other peers draw our cursor or need our viewport.
+function sameRoomPresence(prev: Presence[], next: Presence[], self: string) {
+  return prev.length === next.length && next.every((p, i) => {
+    const old = prev[i];
+    if (p === old) return true;
+    return p.peerId === self && old.peerId === self &&
+      p.kind === old.kind && p.name === old.name && p.color === old.color &&
+      p.status === old.status && p.headsDown === old.headsDown && p.ownerPeerId === old.ownerPeerId &&
+      p.selection.length === old.selection.length && p.selection.every((id, j) => id === old.selection[j]);
+  });
+}
+
 function Inner({ room, transport, me, agent, cull, test, hidden = false, collapse, inviteLink, apps }: AppProps) {
   const [presences, setPresences] = useState<Presence[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -59,7 +71,9 @@ function Inner({ room, transport, me, agent, cull, test, hidden = false, collaps
   const undoMgr = useMemo(() => new UndoManager(room.doc, { mergeInterval: 500, maxUndoSteps: 200 }), [room]);
   const rf = useReactFlow();
 
-  useEffect(() => transport.onPresence((ps) => setPresences(ps)), [transport]);
+  useEffect(() => transport.onPresence((ps) => {
+    setPresences((prev) => sameRoomPresence(prev, ps, me.peerId) ? prev : ps);
+  }), [transport, me.peerId]);
 
   const pushPresence = useCallback(() => {
     const l = last.current;

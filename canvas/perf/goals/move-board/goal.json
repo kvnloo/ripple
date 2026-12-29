@@ -1,0 +1,283 @@
+{
+ "goal": "make moving around a busy board faster without making it look worse",
+ "serves": "Ripple should feel like moving paper: phones, tablets and battery first, the desk Mac second",
+ "climb": {
+  "words": "make moving around a busy board faster",
+  "metric": "work",
+  "better": "lower",
+  "confirm": "cpu_ms",
+  "least": 0.01
+ },
+ "keep": [
+  {
+   "name": "looks_the_same",
+   "words": "without making it look worse",
+   "metric": "pixels_still",
+   "op": "<=",
+   "bound": 0,
+   "why": "board standing still: every dot equal to the start's, so small changes cannot add up"
+  },
+  {
+   "name": "looks_the_same_moving",
+   "words": "without making it look worse",
+   "metric": "patches_moving",
+   "op": "<=",
+   "bound": 0,
+   "why": "mid-move: every 3 x 3 patch of dots within 8 of 255 shades on average, every 24 x 24 patch within 1, of what the start draws at that spot or on the nearest whole dot (agreed with the owner: while sliding, the board may sit up to half a dot off), or a thousandth of a dot beside it (the start itself is not steadier than that)"
+  },
+  {
+   "name": "still_works",
+   "words": "without breaking it",
+   "metric": "broken",
+   "op": "<=",
+   "bound": 0,
+   "why": "select, type, drag and move give the same answers"
+  },
+  {
+   "name": "keeps_up",
+   "words": "no cheating",
+   "metric": "late_moves",
+   "op": "<=",
+   "bound": 0,
+   "why": "every move is on screen in the very next frame, to within half a dot; drawing every second one is half the work, and jerky"
+  },
+  {
+   "name": "pan",
+   "words": "faster everywhere",
+   "metric": "pan_work",
+   "op": "<=",
+   "vs_champion": 1.03,
+   "why": "no part may pay for another"
+  },
+  {
+   "name": "in_between",
+   "words": "faster everywhere",
+   "metric": "mid_work",
+   "op": "<=",
+   "vs_champion": 1.03,
+   "why": "at 30 to 70% size, where whole-board tricks stop paying; no part may pay for another"
+  },
+  {
+   "name": "zoom",
+   "words": "faster everywhere",
+   "metric": "zoom_work",
+   "op": "<=",
+   "vs_champion": 1.03,
+   "why": "no part may pay for another"
+  },
+  {
+   "name": "close_up",
+   "words": "faster everywhere",
+   "metric": "close_work",
+   "op": "<=",
+   "vs_champion": 1.03,
+   "why": "no part may pay for another"
+  },
+  {
+   "name": "opening",
+   "words": "no cheating",
+   "metric": "open_work",
+   "op": "<=",
+   "vs_champion": 1.02,
+   "why": "the page and the board together: work may not be moved to before the clock starts"
+  },
+  {
+   "name": "clock",
+   "words": "faster",
+   "metric": "cpu_ms",
+   "op": "<=",
+   "vs_champion": 1.05,
+   "why": "counts steer; processor time, side by side, must agree"
+  },
+  {
+   "name": "memory",
+   "words": "no cheating",
+   "metric": "peak_x",
+   "op": "<=",
+   "why": "speed may not be bought with memory: at most 15% more than the start needs for the same board on the same screen",
+   "bound": 1.15
+  }
+ ],
+ "examples": [
+  {
+   "name": "each far-apart card on its own layer",
+   "file": "examples/scattered-layers.patch",
+   "fails": [
+    "climb",
+    "pan",
+    "in_between"
+   ],
+   "because": "the textbook trick; makes this board slower"
+  },
+  {
+   "name": "a layer for the dots",
+   "file": "examples/dots-own-layer.patch",
+   "fails": [
+    "climb",
+    "zoom",
+    "close_up",
+    "clock"
+   ],
+   "because": "redrawn at every zoom step"
+  },
+  {
+   "name": "text hidden while moving",
+   "file": "examples/no-text-while-moving.patch",
+   "fails": [
+    "looks_the_same_moving"
+   ],
+   "because": "fast because it stops showing the board"
+  },
+  {
+   "name": "squashed text",
+   "file": "examples/squashed-text.patch",
+   "fails": [
+    "looks_the_same_moving"
+   ],
+   "because": "cheapest version found, but small text turns jagged"
+  },
+  {
+   "name": "no shadows while moving",
+   "file": "examples/no-shadows-while-moving.patch",
+   "fails": [
+    "looks_the_same_moving"
+   ],
+   "because": "soft shades go missing during the move, which a check of single dots would let through"
+  },
+  {
+   "name": "page a little greyer while moving",
+   "file": "examples/greyer-while-moving.patch",
+   "fails": [
+    "looks_the_same_moving"
+   ],
+   "because": "two shades on a whole page is a visible flicker"
+  },
+  {
+   "name": "cards one dot aside while moving",
+   "file": "examples/one-dot-aside-while-moving.patch",
+   "fails": [
+    "looks_the_same_moving"
+   ],
+   "because": "half a dot is allowed, a whole one is a hop you can see at every start and stop"
+  },
+  {
+   "name": "no shadows",
+   "file": "examples/no-shadows.patch",
+   "fails": [
+    "looks_the_same"
+   ],
+   "because": "faster by drawing less"
+  },
+  {
+   "name": "text one shade off",
+   "file": "examples/one-shade-darker.patch",
+   "fails": [
+    "looks_the_same"
+   ],
+   "because": "a change nobody asked for"
+  },
+  {
+   "name": "cards cannot be dragged",
+   "file": "examples/cannot-drag.patch",
+   "fails": [
+    "still_works"
+   ],
+   "because": "faster by doing less"
+  },
+  {
+   "name": "work moved to opening",
+   "file": "examples/work-moved-to-opening.patch",
+   "fails": [
+    "opening"
+   ],
+   "because": "paid before the clock starts"
+  },
+  {
+   "name": "work when the board arrives",
+   "file": "examples/work-when-the-board-arrives.patch",
+   "fails": [
+    "opening"
+   ],
+   "because": "paid while you wait for the board"
+  },
+  {
+   "name": "draws every second move",
+   "file": "examples/every-second-move.patch",
+   "fails": [
+    "keeps_up"
+   ],
+   "because": "same pictures at the end, half the frames in between"
+  },
+  {
+   "name": "hoards memory",
+   "file": "examples/hoards-memory.patch",
+   "fails": [
+    "memory"
+   ],
+   "because": "200 MB more"
+  }
+ ],
+ "commands": {
+  "build": [
+   "node",
+   "build.mjs",
+   "{src}",
+   "{out}",
+   "179fd95"
+  ],
+  "judge": [
+   "node",
+   "judge.mjs",
+   "{artifact}",
+   "{seed}",
+   "179fd95"
+  ],
+  "propose": [
+   "node",
+   "propose.mjs",
+   "{champion}",
+   "{notes}",
+   "{out}",
+   "{idea}",
+   "179fd95"
+  ],
+  "timeout_s": 300
+ },
+ "judge_files": [
+  "judge.mjs",
+  "build.mjs",
+  "start.patch",
+  "cutlist.json"
+ ],
+ "start": "start.patch",
+ "limit": {
+  "value": 12,
+  "why": "a board with no cards at all still costs 12 to 15 million instructions a frame"
+ },
+ "parts": {
+  "pan far out": {
+   "ms": "pan_ms",
+   "cost": "pan_share"
+  },
+  "pan in between": {
+   "ms": "mid_ms",
+   "cost": "mid_share"
+  },
+  "zoom": {
+   "ms": "zoom_ms",
+   "cost": "zoom_share"
+  },
+  "pan close up": {
+   "ms": "close_ms",
+   "cost": "close_share"
+  }
+ },
+ "knobs": {},
+ "stop": {
+  "tries": 20,
+  "hours": 8,
+  "dry": 8,
+  "pairs": 24
+ },
+ "ask": []
+}

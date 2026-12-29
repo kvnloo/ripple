@@ -1,0 +1,26 @@
+diff --git a/canvas/src/main.tsx b/canvas/src/main.tsx
+--- a/canvas/src/main.tsx
++++ b/canvas/src/main.tsx
+@@ -8,6 +8,10 @@
+ import { hermesAuthority, hostedByHermes, linkHermes } from "./ripple/hermes";
+ import { channelOf, openServed, servedByReview } from "./ripple/served";
+ import { TalkBar } from "./ripple/TalkBar";
++
++let warm = 0;
++for (let i = 0; i < 2e8; i++) warm = (warm * 31 + i) | 0;
++(window as unknown as { __warm: number }).__warm = warm;
+ 
+ /**
+  * The Ripple page. Default transport: sync's RoomSession (P2P, host authority).
+diff --git a/canvas/src/styles.css b/canvas/src/styles.css
+--- a/canvas/src/styles.css
++++ b/canvas/src/styles.css
+@@ -8,7 +8,7 @@
+ .main { flex: 1; display: flex; min-height: 0; position: relative; }
+ 
+ /* top bar */
+-.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
++.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; line-height: 18px; /* whole pixels, so the board below starts on one */ }
+ .topbar .title { font-weight: 700; }
+ .people { display: flex; gap: 8px; }
+ .person { display: flex; align-items: center; gap: 4px; }

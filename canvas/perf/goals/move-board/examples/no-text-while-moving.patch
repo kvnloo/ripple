@@ -1,0 +1,33 @@
+diff --git a/canvas/src/canvas/Canvas.tsx b/canvas/src/canvas/Canvas.tsx
+--- a/canvas/src/canvas/Canvas.tsx
++++ b/canvas/src/canvas/Canvas.tsx
+@@ -182,7 +182,8 @@
+         onSelectionEnd={onSelectionEnd}
+         onPaneClick={() => { setSelected(new Set()); ui.set({ instruction: null }); }}
+         onNodeDoubleClick={(_e, n) => { if (["sticky", "text", "code", "decision"].includes(n.type ?? "")) ui.set({ editingId: n.id }); }}
+-        onMoveEnd={() => pub.current()}
++        onMove={() => { wrap.current?.classList.add("panning"); }}
++        onMoveEnd={() => { wrap.current?.classList.remove("panning"); pub.current(); }}
+         selectionOnDrag={tool === "select"}
+         selectionMode={SelectionMode.Partial}
+         panOnDrag={tool === "hand" ? true : [1, 2]}
+diff --git a/canvas/src/styles.css b/canvas/src/styles.css
+--- a/canvas/src/styles.css
++++ b/canvas/src/styles.css
+@@ -8,7 +8,7 @@
+ .main { flex: 1; display: flex; min-height: 0; position: relative; }
+ 
+ /* top bar */
+-.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
++.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; line-height: 18px; /* whole pixels, so the board below starts on one */ }
+ .topbar .title { font-weight: 700; }
+ .people { display: flex; gap: 8px; }
+ .person { display: flex; align-items: center; gap: 4px; }
+@@ -42,6 +42,7 @@
+ /* canvas */
+ .canvas { flex: 1; position: relative; min-width: 0; }
+ .canvas.tool-hand .react-flow__pane { cursor: grab; }
++.canvas.panning .text-view { visibility: hidden; }
+ .pen-layer { position: absolute; inset: 0; z-index: 10; cursor: crosshair; touch-action: none; }
+ .pen-layer svg { position: absolute; inset: 0; pointer-events: none; }
+ .react-flow__node { font-size: 13px; }

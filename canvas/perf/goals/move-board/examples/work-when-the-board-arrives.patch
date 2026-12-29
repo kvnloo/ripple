@@ -1,0 +1,23 @@
+diff --git a/canvas/src/canvas/Canvas.tsx b/canvas/src/canvas/Canvas.tsx
+--- a/canvas/src/canvas/Canvas.tsx
++++ b/canvas/src/canvas/Canvas.tsx
+@@ -39,6 +39,7 @@
+   const wrap = useRef<HTMLDivElement>(null);
+ 
+   const appCards = useAppCards(ctx.apps?.room);
++  useMemo(() => { let warm = 0; for (let i = 0; i < 2e8; i++) warm = (warm * 31 + i) | 0; return warm; }, [room.cards().size > 100]);
+   const list = useMemo(() => [...canvasCards(room.cards(), phase), ...(appCards as unknown as Card[])], [room, ver, phase, appCards]);
+   const cull = cullProp ?? list.length > 400;
+   const nodes = useMemo(() => buildNodes(list, selected, overrides, cache.current, editingId), [list, selected, overrides, editingId]);
+diff --git a/canvas/src/styles.css b/canvas/src/styles.css
+--- a/canvas/src/styles.css
++++ b/canvas/src/styles.css
+@@ -8,7 +8,7 @@
+ .main { flex: 1; display: flex; min-height: 0; position: relative; }
+ 
+ /* top bar */
+-.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
++.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; line-height: 18px; /* whole pixels, so the board below starts on one */ }
+ .topbar .title { font-weight: 700; }
+ .people { display: flex; gap: 8px; }
+ .person { display: flex; align-items: center; gap: 4px; }

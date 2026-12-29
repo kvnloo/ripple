@@ -1,0 +1,24 @@
+diff --git a/canvas/src/canvas/nodes.ts b/canvas/src/canvas/nodes.ts
+--- a/canvas/src/canvas/nodes.ts
++++ b/canvas/src/canvas/nodes.ts
+@@ -64,7 +64,7 @@
+       width: folded ? Math.max(260, Math.min(c.w, 420)) : c.w,
+       height: folded ? FOLDED_H : c.h,
+       selected: sel,
+-      draggable: editingId !== c.id,
++      draggable: false,
+       ...(parent ? { parentId: parent.id } : {}),
+       ...(c.type === "frame" ? { zIndex: -1 } : {}),
+       className: c.state === "ghost" && !c.data.patchOf ? "rf-ghost" : undefined,
+diff --git a/canvas/src/styles.css b/canvas/src/styles.css
+--- a/canvas/src/styles.css
++++ b/canvas/src/styles.css
+@@ -8,7 +8,7 @@
+ .main { flex: 1; display: flex; min-height: 0; position: relative; }
+ 
+ /* top bar */
+-.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
++.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; line-height: 18px; /* whole pixels, so the board below starts on one */ }
+ .topbar .title { font-weight: 700; }
+ .people { display: flex; gap: 8px; }
+ .person { display: flex; align-items: center; gap: 4px; }

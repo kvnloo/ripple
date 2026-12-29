@@ -721,7 +721,7 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 .main { flex: 1; display: flex; min-height: 0; position: relative; }
 
 /* top bar */
-.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; }
+.topbar { display: flex; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #fbfbfd; flex-wrap: wrap; line-height: 18px; /* whole pixels, so the board below starts on one */ }
 .topbar .title { font-weight: 700; }
 .people { display: flex; gap: 8px; }
 .person { display: flex; align-items: center; gap: 4px; }
@@ -755,6 +755,8 @@ button.on, .chip.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
 /* canvas */
 .canvas { flex: 1; position: relative; min-width: 0; }
 .canvas.tool-hand .react-flow__pane { cursor: grab; }
+.canvas-sheet { display: none; position: absolute; z-index: -2; pointer-events: none; background: linear-gradient(transparent, transparent); }
+.canvas.panning .canvas-sheet { display: block; }
 .pen-layer { position: absolute; inset: 0; z-index: 10; cursor: crosshair; touch-action: none; }
 .pen-layer svg { position: absolute; inset: 0; pointer-events: none; }
 .react-flow__node { font-size: 13px; }

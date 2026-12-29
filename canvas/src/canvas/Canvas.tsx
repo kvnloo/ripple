@@ -1,6 +1,6 @@
 import {
   Background, MiniMap, ReactFlow, SelectionMode, useReactFlow, ViewportPortal,
-  type Edge as RFEdge, type NodeChangeset, type OnNodeDrag,
+  type Edge as RFEdge, type NodeChangeset, type NodeMouseHandler, type OnMove, type OnNodeDrag,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tryRule, useCardsVersion, useDocLists, useMeta, useRoom } from "../app/ctx";
@@ -22,6 +22,10 @@ const isTyping = (t: EventTarget | null) => {
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 };
 
+const onNodeDoubleClick: NodeMouseHandler<FlowNode> = (_e, node) => {
+  if (["sticky", "text", "code", "decision"].includes(node.type ?? "")) ui.set({ editingId: node.id });
+};
+
 export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObject<CanvasApi | null>; cull: boolean | null }) {
   const ctx = useRoom();
   const { room, me } = ctx;
@@ -37,10 +41,12 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
   const cache = useRef(new Map());
   const cursor = useRef<{ x: number; y: number } | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  const zoom = useRef(0), still = useRef(0);
 
   const appCards = useAppCards(ctx.apps?.room);
   const list = useMemo(() => [...canvasCards(room.cards(), phase), ...(appCards as unknown as Card[])], [room, ver, phase, appCards]);
   const cull = cullProp ?? list.length > 400;
+  const board = useMemo(() => boundsOf(list), [list]);
   const nodes = useMemo(() => buildNodes(list, selected, overrides, cache.current, editingId), [list, selected, overrides, editingId]);
   const edges = useMemo<RFEdge[]>(() => docEdges.map((e) => ({
     id: e.id, source: e.from, target: e.to, label: e.label,
@@ -79,6 +85,19 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
   };
 
   // ---------------------------------------------------------------- React Flow handlers
+  // Panning slides the board as one drawn layer. Only when most of it is in view: a bigger one has to draw new parts
+  // all the time, which costs more than it saves. Only when it is small: a layer rounds letters to dots its own way,
+  // so bigger text would twitch as a move begins. Not while zooming: every size must be drawn anew anyway. Not when the
+  // app itself jumps to a spot (no event): lifting costs a second copy of the screen, and one jump never earns it back.
+  const onMove: OnMove = (e, v) => {
+    const fits = e && v.zoom < 0.25 && board.width * v.zoom < 1.5 * innerWidth && board.height * v.zoom < 1.5 * innerHeight;
+    slide(wrap.current, board, fits && v.zoom === zoom.current ? v : null);
+    zoom.current = v.zoom;
+    // a timer, because onMoveEnd is not sent after every press: React Flow skips it when the pointer has not moved
+    window.clearTimeout(still.current);
+    still.current = window.setTimeout(() => slide(wrap.current, board, null), 150);
+  };
+
   const onNodesChange = useCallback((changes: NodeChangeset<FlowNode>) => {
     let sel: Set<string> | null = null;
     let ov: Map<string, { x: number; y: number }> | null = null;
@@ -181,7 +200,13 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
         onNodeDragStop={onNodeDragStop}
         onSelectionEnd={onSelectionEnd}
         onPaneClick={() => { setSelected(new Set()); ui.set({ instruction: null }); }}
-        onNodeDoubleClick={(_e, n) => { if (["sticky", "text", "code", "decision"].includes(n.type ?? "")) ui.set({ editingId: n.id }); }}
+        onNodeDoubleClick={onNodeDoubleClick}
+        onMoveStart={(e, v) => {
+          zoom.current = v.zoom;
+          // React Flow has already applied the first wheel pan and skips onMove for that step.
+          if (e?.type === "wheel" && !e.ctrlKey && v.zoom < 0.25) onMove(e, v);
+        }}
+        onMove={onMove}
         onMoveEnd={() => pub.current()}
         selectionOnDrag={tool === "select"}
         selectionMode={SelectionMode.Partial}
@@ -200,11 +225,45 @@ export function Canvas({ apiRef, cull: cullProp }: { apiRef: React.MutableRefObj
       >
         <Background gap={24} />
         {!cull && <MiniMap pannable zoomable />}
+        <ViewportPortal><div className="canvas-sheet" style={board} /></ViewportPortal>
         <RemoteCursors />
         {tool === "pen" && <PenLayer />}
       </ReactFlow>
     </div>
   );
+}
+
+/**
+ * Lift the board into one layer, held on whole screen dots, or put it back. Scrolling moves half a step at a time and a
+ * finger any amount; a layer that lands between two dots is drawn again every time, and nothing is saved. Chrome compares
+ * where the layer's corner lands to the last bit, and keeps it in 32 bits, so the corner goes to the nearest 1/2048 of a
+ * dot: that is always kept exactly, and nobody can see it.
+ */
+function slide(canvas: HTMLElement | null, sheet: { left: number; top: number }, at: { x: number; y: number; zoom: number } | null) {
+  const board = canvas?.querySelector<HTMLElement>(".react-flow__viewport");
+  if (!canvas || !board) return;
+  const hold = (n: number, edge: number, { zoom } = at!) => {
+    const dots = n * devicePixelRatio, corner = edge * Math.fround(zoom) * devicePixelRatio;
+    const to = Math.round((Math.round(dots) + corner) * 2048) / 2048 - corner;
+    return (to - Math.fround(dots)) / devicePixelRatio;
+  };
+  canvas.classList.toggle("panning", !!at);
+  board.style.translate = at ? `${hold(at.x, sheet.left)}px ${hold(at.y, sheet.top)}px 1px` : "";
+}
+
+/**
+ * Where the board's cards and their shadows are, and its own corner, where React Flow keeps empty boxes. An invisible sheet
+ * of this size lies under them while panning: Chrome only joins drawings that lie close together, so without it scattered
+ * cards become ~190 layers, all rebuilt on every frame. It starts on a multiple of 16, a whole dot on every common screen.
+ */
+function boundsOf(cards: Card[]) {
+  let left = 0, top = 0, right = 0, bottom = 0;
+  for (const c of cards) {
+    left = Math.min(left, c.x); top = Math.min(top, c.y);
+    right = Math.max(right, c.x + c.w); bottom = Math.max(bottom, c.y + c.h);
+  }
+  left = 16 * Math.floor(left / 16 - 3); top = 16 * Math.floor(top / 16 - 3);
+  return { left, top, width: right + 48 - left, height: bottom + 48 - top };
 }
 
 function RemoteCursors() {
